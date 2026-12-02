@@ -145,13 +145,38 @@ def _branch_error(patch_paths, off, msg):
     return ips.Error(f'{who}: {msg}' if who else msg)
 
 
+def effective_segments(mod, image):
+    """PEANUTS: segment layout for write_nso(), extending .text into [mod.text_end, ro_off) and
+    .rodata into [ro_end, data_off) up to the last byte changed from mod.image (4-byte aligned,
+    clamped at the next segment's start so ro_off / data_off never move or overlap). Preserves
+    Switch code caves and read-only tables placed in inter-segment alignment padding."""
+    segs = list(mod.segments)
+    for i in (0, 1):
+        mo, sz = segs[i]
+        next_mo = segs[i + 1][0]
+        gap_start = mo + sz
+        if next_mo <= gap_start or len(image) < next_mo or len(mod.image) < next_mo:
+            continue
+        last = next((k for k in range(next_mo - 1, gap_start - 1, -1) if image[k] != mod.image[k]), None)
+        if last is not None:
+            new_end = min(next_mo, (last + 4) & ~3)
+            segs[i] = (mo, max(sz, new_end - mo))
+    return tuple(segs)
+
+
 def validate_branches(orig, patched, text_end, ro_off=None, mod_size=None, patch_paths=None):
-    """PEANUTS: reject any modified 4-byte instruction in [0, text_end) that branches to an
-    unpopulated 0x00000000 word or outside executable text inside the module (e.g. a broken branch
-    to an empty code cave, page-tail padding, rodata/data, or bss)."""
-    limit = min(text_end, len(orig), len(patched)) & ~3
+    """PEANUTS: reject any modified 4-byte instruction in executable text (including populated code
+    caves in [text_end, ro_off)) that branches to an unpopulated 0x00000000 word or outside
+    executable text inside the module (e.g. a broken branch to an empty code cave, page-tail
+    padding, rodata/data, or bss)."""
     img_end = min(len(orig), len(patched)) & ~3
-    rx = min((text_end + 0x3FFF) & ~0x3FFF, img_end) & ~3
+    eff_end = text_end
+    if ro_off is not None and ro_off > eff_end and ro_off <= img_end:
+        last = next((k for k in range(ro_off - 1, eff_end - 1, -1) if patched[k] != orig[k]), None)
+        if last is not None:
+            eff_end = max(eff_end, min(ro_off, (last + 4) & ~3))
+    limit = min(eff_end, img_end) & ~3
+    rx = min((eff_end + 0x3FFF) & ~0x3FFF, img_end) & ~3
     code_hi = min(rx, ro_off & ~3) if ro_off is not None and ro_off >= 0 else rx
     for off in range(0, limit, 4):
         w0 = struct.unpack_from('<I', orig, off)[0]
@@ -175,10 +200,12 @@ def validate_branches(orig, patched, text_end, ro_off=None, mod_size=None, patch
 
 def write_nso(mod, image, path):
     """A new NSO0 file at path: image's bytes (dm/tools/patch_ips.py's own apply_patches() output, or the
-    module's own image unmodified) stored uncompressed at mod's original segment layout, build ID and bss
-    unchanged, with every segment's hash-check flag cleared so nso.py's load() (and so patch_nso.py) accepts the
-    edited bytes without re-validating them against the original module's SHA-256 — see nso.py's
-    test_damaged_bytes_of_the_right_size for the same escape hatch this reuses."""
+    module's own image unmodified) stored uncompressed with effective_segments() (keeping mod's original
+    segment offsets, build ID and bss unchanged while extending text/ro sizes into alignment padding if
+    the patches populated code caves or read-only data there), and every segment's hash-check flag cleared
+    so nso.py's load() (and so patch_nso.py) accepts the edited bytes without re-validating them against
+    the original module's SHA-256 — see nso.py's test_damaged_bytes_of_the_right_size for the same
+    escape hatch this reuses."""
     if len(image) < mod.text_end:
         raise ips.Error('the patched image is shorter than the text segment: a patch cannot shrink a module')
     hdr = bytearray(0x100)
@@ -186,7 +213,7 @@ def write_nso(mod, image, path):
     hdr[0x40:0x60] = mod.build_id
     struct.pack_into('<I', hdr, 0x3c, mod.bss)
     body = b''
-    for i, (mo, sz) in enumerate(mod.segments):
+    for i, (mo, sz) in enumerate(effective_segments(mod, image)):
         seg = bytes(image[mo:mo + sz])
         if len(seg) != sz:
             raise ips.Error(f'segment {i} ({nso.NAMES[i]}) is {len(seg)} bytes at offset {mo:#x}, the module declares {sz:#x}')
@@ -215,7 +242,8 @@ def main(argv):
         return 0
     try:
         image = apply_patches(mod.image, paths)
-        validate_branches(mod.image, image, mod.text_end, ro_off=mod.segments[1][0],
+        ext_text_end = effective_segments(mod, image)[0][1]
+        validate_branches(mod.image, image, ext_text_end, ro_off=mod.segments[1][0],
                           mod_size=mod.segments[2][0] + mod.segments[2][1] + mod.bss, patch_paths=paths)
     except ips.Error as e:
         sys.exit(f'[RED] {e}')

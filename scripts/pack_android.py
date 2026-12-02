@@ -512,7 +512,8 @@ def apply_mod_patches(name, src, patch_dirs, out, changed=None):
         return src
     try:
         image = patch_ips.apply_patches(mod.image, paths)
-        patch_ips.validate_branches(mod.image, image, mod.text_end, ro_off=mod.segments[1][0],
+        ext_text_end = patch_ips.effective_segments(mod, image)[0][1]
+        patch_ips.validate_branches(mod.image, image, ext_text_end, ro_off=mod.segments[1][0],
                                     mod_size=mod.segments[2][0] + mod.segments[2][1] + mod.bss, patch_paths=paths)
     except ips_mod.Error as e:
         raise Error(f'{name}: {e}') from None
@@ -524,7 +525,7 @@ def apply_mod_patches(name, src, patch_dirs, out, changed=None):
     os.replace(tmp, dest)
     if changed is not None:
         import xmod
-        changed += xmod.changed_words(mod.image, image, mod.text_end)
+        changed += xmod.changed_words(mod.image, image, ext_text_end)
     print(f'mod: {len(paths)} exefs_patches applied to {name} (build {build_id16}): {", ".join(paths)}', flush=True)
     return dest
 

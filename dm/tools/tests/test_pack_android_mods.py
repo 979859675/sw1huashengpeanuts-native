@@ -143,6 +143,37 @@ class ApplyModPatches(unittest.TestCase):
             got = pa.apply_mod_patches('main', src, [patches], out)
             self.assertTrue(got.is_file())
 
+    def test_cave_in_text_padding_survives_apply_mod_patches_and_tracks_xmod_words(self):
+        raw = make_nso(segs=(bytes(len(TEXT)), RO, DATA), build_id=BUILD_ID)
+        mod = nso.load(raw)
+        mod_size = mod.segments[2][0] + mod.segments[2][1] + mod.bss
+        cave_off = mod.text_end + 0x100
+        far_from_cave = 0x14000000 | ((mod_size + 0x1000 - (cave_off + 4)) >> 2)
+        cave = struct.pack('<II', 0xD503201F, far_from_cave)   # nop; b <other module>
+        ro_end = mod.segments[1][0] + mod.segments[1][1]
+        ro_pad_off = ro_end + 0x18
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            src = d / 'main'; src.write_bytes(raw)
+            patches = d / 'patches'; patches.mkdir()
+            (patches / (BUILD_ID16 + '.ips')).write_bytes(ips.build([
+                (0x100 + 0x20, struct.pack('<I', 0x94000000 | ((cave_off - 0x20) >> 2))),
+                (0x100 + cave_off, cave),
+                (0x100 + ro_pad_off, b'CAVE_RO!'),
+            ]))
+            out = d / 'out'; out.mkdir()
+            changed = []
+            got = pa.apply_mod_patches('main', src, [patches], out, changed=changed)
+            m2 = nso.read(got)
+        self.assertEqual(m2.text_end, cave_off + len(cave))
+        self.assertEqual(bytes(m2.image[cave_off:cave_off + len(cave)]), cave)
+        self.assertEqual(bytes(m2.image[ro_pad_off:ro_pad_off + 8]), b'CAVE_RO!')
+        self.assertEqual(m2.segments[1][0], mod.segments[1][0])
+        self.assertEqual(m2.segments[2][0], mod.segments[2][0])
+        self.assertIn(0x20, changed)
+        self.assertIn(cave_off, changed)
+        self.assertIn(cave_off + 4, changed)
+
 
 class ModToolsKey(unittest.TestCase):
     def test_mod_tools_key_tracks_build_rows_only_and_patches(self):

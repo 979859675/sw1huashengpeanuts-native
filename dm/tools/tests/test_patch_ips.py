@@ -250,6 +250,46 @@ class WriteNso(unittest.TestCase):
             with self.assertRaises(ips.Error):
                 patch_ips.write_nso(mod, mod.image[:mod.text_end - 1], str(out))
 
+    def test_cave_in_text_padding_and_ro_padding_survive_write_nso(self):
+        mod = nso.load(make_nso())
+        edited = bytearray(mod.image)
+        cave_off = mod.text_end + 0x100
+        cave = struct.pack('<II', 0xD503201F, 0xD65F03C0)   # nop; ret
+        edited[cave_off:cave_off + len(cave)] = cave
+        ro_end = mod.segments[1][0] + mod.segments[1][1]
+        ro_pad_off = ro_end + 0x20
+        edited[ro_pad_off:ro_pad_off + 8] = b'RO_CONST'
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / 'out.nso'
+            patch_ips.write_nso(mod, edited, str(out))
+            m2 = nso.read(out)
+        self.assertEqual(m2.text_end, cave_off + len(cave))
+        self.assertEqual(m2.segments[1], (mod.segments[1][0], (ro_pad_off + 8) - mod.segments[1][0]))
+        self.assertEqual(m2.segments[2], mod.segments[2])
+        self.assertEqual(bytes(m2.image[cave_off:cave_off + len(cave)]), cave)
+        self.assertEqual(bytes(m2.image[ro_pad_off:ro_pad_off + 8]), b'RO_CONST')
+
+    def test_unaligned_and_boundary_gap_edits_align_and_clamp_to_next_segment(self):
+        mod = nso.load(make_nso())
+        ro_off = mod.segments[1][0]
+        edited_unaligned = bytearray(mod.image)
+        edited_unaligned[mod.text_end + 5] = 0xAA
+        edited_end = bytearray(mod.image)
+        edited_end[ro_off - 1] = 0xBB
+        edited_zero = bytearray(mod.image)
+        edited_zero[mod.text_end + 0x10:mod.text_end + 0x18] = b'\x00' * 8
+        with tempfile.TemporaryDirectory() as d:
+            p1, p2, p3 = Path(d) / '1.nso', Path(d) / '2.nso', Path(d) / '3.nso'
+            patch_ips.write_nso(mod, edited_unaligned, str(p1))
+            patch_ips.write_nso(mod, edited_end, str(p2))
+            patch_ips.write_nso(mod, edited_zero, str(p3))
+            m1, m2, m3 = nso.read(p1), nso.read(p2), nso.read(p3)
+        self.assertEqual(m1.text_end, mod.text_end + 8)
+        self.assertEqual(m1.image[mod.text_end + 5], 0xAA)
+        self.assertEqual(m2.text_end, ro_off)
+        self.assertEqual(m2.image[ro_off - 1], 0xBB)
+        self.assertEqual(m3.segments, mod.segments)
+
 
 class MainCli(unittest.TestCase):
     """patch_ips.py as a subprocess, the way a mod build would actually invoke it (ModBuild.java, by design)"""
@@ -376,6 +416,82 @@ class MainCli(unittest.TestCase):
                                 capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertTrue(out.exists())
+
+    def test_branch_to_cave_in_text_ro_padding_survives_cli_and_reloads(self):
+        text = bytearray(len(TEXT))
+        mod_src = make_nso(segs=(bytes(text), RO, DATA), build_id=BUILD_ID)
+        mod = nso.load(mod_src)
+        cave_off = mod.text_end + 0x170
+        cave = struct.pack('<II', 0xD503201F, 0xD65F03C0)   # nop; ret
+        bl_to_cave = 0x94000000 | ((cave_off - 0x20) >> 2)
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            src = d / 'main'; src.write_bytes(mod_src)
+            patches = d / 'patches'; patches.mkdir()
+            (patches / (BUILD_ID16 + '.ips')).write_bytes(ips.build([
+                (0x100 + 0x20, struct.pack('<I', bl_to_cave)),
+                (0x100 + cave_off, cave),
+            ]))
+            out = d / 'out.nso'
+            r = subprocess.run([sys.executable, str(REPO / 'dm/tools/patch_ips.py'), str(src), str(patches), str(out)],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            m2 = nso.read(out)
+        self.assertEqual(m2.text_end, cave_off + len(cave))
+        self.assertEqual(m2.segments[1][0], mod.segments[1][0])
+        self.assertEqual(bytes(m2.image[cave_off:cave_off + len(cave)]), cave)
+
+    def test_cave_past_16k_aligned_text_end_and_bad_branch_inside_cave(self):
+        # 16 KiB-aligned .text (0x4000) with a 4 KiB alignment padding gap before .rodata (0x5000)
+        hdr, segs = bytearray(0x100), (bytes(0x4000), RO, DATA)
+        hdr[:4] = b'NSO0'
+        hdr[0x40:0x60] = BUILD_ID
+        mo_list = (0, 0x5000, 0x6000)
+        body = b''
+        for i, (mo, s) in enumerate(zip(mo_list, segs)):
+            struct.pack_into('<III', hdr, 0x10 + i * 0x10, 0x100 + len(body), mo, len(s))
+            struct.pack_into('<I', hdr, 0x60 + 4 * i, len(s))
+            body += s
+        struct.pack_into('<I', hdr, 0xc, 0)
+        struct.pack_into('<I', hdr, 0x3c, 0x1000)
+        mod_src = bytes(hdr) + body
+        mod = nso.load(mod_src)
+        cave_off = 0x4100
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            src = d / 'main'; src.write_bytes(mod_src)
+            patches = d / 'patches'; patches.mkdir()
+            out = d / 'out.nso'
+            # Valid BL from 0x20 into cave at 0x4100 populated with RET
+            (patches / (BUILD_ID16 + '.ips')).write_bytes(ips.build([
+                (0x100 + 0x20, struct.pack('<I', 0x94000000 | ((cave_off - 0x20) >> 2))),
+                (0x100 + cave_off, struct.pack('<I', 0xD65F03C0)),
+            ]))
+            r = subprocess.run([sys.executable, str(REPO / 'dm/tools/patch_ips.py'), str(src), str(patches), str(out)],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            m2 = nso.read(out)
+            self.assertEqual(m2.text_end, 0x4104)
+            self.assertEqual(struct.unpack_from('<I', m2.image, cave_off)[0], 0xD65F03C0)
+            # Broken branch *inside* the cave targeting unpopulated 0x4200 (0x00000000) -> rejected
+            out.unlink()
+            (patches / (BUILD_ID16 + '.ips')).write_bytes(ips.build([
+                (0x100 + 0x20, struct.pack('<I', 0x94000000 | ((cave_off - 0x20) >> 2))),
+                (0x100 + cave_off, struct.pack('<I', 0x14000040)),
+            ]))
+            r_zero = subprocess.run([sys.executable, str(REPO / 'dm/tools/patch_ips.py'), str(src), str(patches), str(out)],
+                                    capture_output=True, text=True)
+            self.assertNotEqual(r_zero.returncode, 0)
+            self.assertIn('0x00000000', r_zero.stdout + r_zero.stderr)
+            # Broken branch *inside* the cave targeting .rodata (0x5010) -> rejected
+            (patches / (BUILD_ID16 + '.ips')).write_bytes(ips.build([
+                (0x100 + 0x20, struct.pack('<I', 0x94000000 | ((cave_off - 0x20) >> 2))),
+                (0x100 + cave_off, struct.pack('<I', 0x14000000 | ((0x5010 - cave_off) >> 2))),
+            ]))
+            r_ro = subprocess.run([sys.executable, str(REPO / 'dm/tools/patch_ips.py'), str(src), str(patches), str(out)],
+                                  capture_output=True, text=True)
+            self.assertNotEqual(r_ro.returncode, 0)
+            self.assertIn('outside executable text', r_ro.stdout + r_ro.stderr)
 
 
 if __name__ == '__main__':
