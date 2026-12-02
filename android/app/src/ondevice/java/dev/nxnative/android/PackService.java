@@ -954,15 +954,45 @@ public final class PackService extends Service {
                 File dir = log.getParentFile();
                 if (dir != null) dir.mkdirs();
                 Files.write(log.toPath(), new byte[0]);
-                File own = new File(pack, "shaders/v-" + BuildConfig.NX_DMSH_VK_CHAIN + "/" + dev.peanuts.mods.ModShaders.LIB), lib = own.isFile() ? own : Pack.playableLibrary(new File(pack), title);
-                // the shaders step's tools and workers (step above), and nothing a job's step left: its .nup descriptor, its kept scan, its hold
+                File packDir = new File(pack);
+                File normalPack = dev.peanuts.build.ModdedBuild.normalPackBeside(packDir);
+                File own = new File(packDir, "shaders/v-" + BuildConfig.NX_DMSH_VK_CHAIN + "/" + dev.peanuts.mods.ModShaders.LIB);
+                File normalOwn = normalPack == null ? null : new File(normalPack, "shaders/v-" + BuildConfig.NX_DMSH_VK_CHAIN + "/" + dev.peanuts.mods.ModShaders.LIB);
+                File lib = own.isFile() ? own : normalOwn != null && normalOwn.isFile() ? normalOwn : Pack.playableLibrary(packDir, title);
+                if (lib == null && normalPack != null) lib = Pack.playableLibrary(normalPack, title);
+                String gamePath = d.getString(dev.peanuts.mods.ModShaders.KEY_GAME, "");
+                File dump = gamePath != null && !gamePath.isEmpty() ? new File(gamePath) : null;
+                if (dump == null || !dump.exists()) {
+                    for (Game g : Game.load(this)) {
+                        if (g.titleId.equalsIgnoreCase(title) && (GameList.samePath(g.packDir, pack)
+                                || (normalPack != null && GameList.samePath(g.packDir, normalPack.getPath())))) {
+                            dump = new File(g.gameDir);
+                            break;
+                        }
+                    }
+                }
+                if (dump == null || !dump.exists()) {
+                    for (Game g : Game.load(this)) {
+                        if (g.titleId.equalsIgnoreCase(title) && g.gameDir != null && !g.gameDir.isEmpty() && new File(g.gameDir).exists()) {
+                            dump = new File(g.gameDir);
+                            break;
+                        }
+                    }
+                }
+                String[] nupFdOut = {""};
+                String gameRomfs = modShadersGameRomfs(dump, packDir, normalPack, nupFdOut);
+                String nupFd = nupFdOut[0];
+                // the shaders step's tools and workers (step above), and nothing a job's step left: its kept scan, its hold (while DM_NUP_FD / DM_NXIMPORT_LIB / DM_NX_KEYS allow reading Pack/ZsDic.pack.zs from the game's RomFS)
                 String meminfo = BuildMemory.readMeminfo();
                 BuildMemory.Plan mem = BuildMemory.plan(BuildMemory.meminfoMb(meminfo, "MemTotal"), BuildMemory.meminfoMb(meminfo, "MemAvailable"), 0, CpuCores.shaderWorkers());
                 String pyLib = ((dalvik.system.BaseDexClassLoader) getClassLoader()).findLibrary("python3.14");
                 String w = pyLib == null ? "" : "/system/bin/linker64 " + new File(PackNative.repo().getParentFile(), "python/bin/nxpack_worker").getPath();
                 String workers = String.valueOf(pyLib == null ? 1 : mem.workers);
-                String[][] env = {{"DM_GAME", title}, {"J", workers}, {"DM_SPLIT_WORKER", w}, {"LD_LIBRARY_PATH", pyLib == null ? "" : new File(pyLib).getParent()},
-                        {"DM_NUP_FD", ""}, {"DM_SPLIT_RESUME", ""}, {"PN_HOLD_FILE", ""}, {"TMPDIR", getCacheDir().getPath()}, {"PN_MOD_SHADERS_WORK", new File(getCacheDir(), "mod_shaders").getPath()},
+                String nxImp = pyLib == null ? null : ((dalvik.system.BaseDexClassLoader) getClassLoader()).findLibrary("nximport");
+                File nxKeys = dev.peanuts.PeanutsPrefs.keysFile(this);
+                String[][] env = {{"DM_GAME", title}, {"DM_GAME_ROMFS", gameRomfs}, {"J", workers}, {"DM_SPLIT_WORKER", w}, {"LD_LIBRARY_PATH", pyLib == null ? "" : new File(pyLib).getParent()},
+                        {"DM_NUP_FD", nupFd}, {"DM_NXIMPORT_LIB", nxImp == null ? "" : "libnximport.so"}, {"DM_NX_KEYS", nxKeys.isFile() ? nxKeys.getPath() : ""},
+                        {"DM_SPLIT_RESUME", ""}, {"PN_HOLD_FILE", ""}, {"TMPDIR", getCacheDir().getPath()}, {"PN_MOD_SHADERS_WORK", new File(getCacheDir(), "mod_shaders").getPath()},
                         {"XLATE", "libdmsh_xlate.so"}, {"SPIRV_VAL", "libSPIRV-Tools-shared.so"}, {"DMSH_VK_ZSTD_LEVEL", "3"}, {"DMSH_VK_XLATE_J", String.valueOf(Math.min(mem.xlate, 4))},
                         {"DMSH_VK_PROCS", String.valueOf(mem.workers)}, {"DMSH_VK_WORKER", w}, {"DMSH_VK_WORKERS", workers}};
                 for (String[] kv : env) PackEngine.setenv(kv[0], kv[1]);
@@ -1000,6 +1030,79 @@ public final class PackService extends Service {
             }
         }, "nxpack-mod-shaders");
         t.start();
+    }
+
+    private String modShadersGameRomfs(File dump, File packDir, File normalPack, String[] nupFdOut) {
+        if (dump == null || !dump.exists()) return "";
+        if (dev.peanuts.build.NspDirect.isDirect(dump)) return dev.peanuts.build.NspDirect.pythonRomfsPath(dump);
+        Pack pk = null;
+        try { pk = Pack.read(packDir); } catch (IOException | RuntimeException ignored) { }
+        if (pk == null && normalPack != null) try { pk = Pack.read(normalPack); } catch (IOException | RuntimeException ignored) { }
+        java.util.LinkedHashSet<String> specs = new java.util.LinkedHashSet<>();
+        if (Nup.isNup(dump)) {
+            String spec = null;
+            if (pk != null) try { spec = pk.romfsPath(dump); } catch (IOException | RuntimeException ignored) { }
+            if (spec == null) {
+                long nv = DumpLayout.newest(dump);
+                if (nv >= 0) spec = DumpLayout.path(dump, nv, "romfs");
+            }
+            if (spec != null && !spec.isEmpty()) {
+                int c = Math.max(spec.lastIndexOf(".nup:"), spec.lastIndexOf(".nsp:"));
+                File holder = c >= 0 ? new File(spec.substring(0, c + 4)) : dump;
+                try {
+                    if (Nup.picked(holder)) nupFdOut[0] = nupFd(holder) + ":" + holder.getAbsolutePath();
+                    else if (Nup.picked(dump)) nupFdOut[0] = nupFd(dump) + ":" + dump.getAbsolutePath();
+                } catch (IOException e) {
+                    Log.w(TAG, "mod shaders: nupFd " + holder + ": " + e.getMessage());
+                }
+                specs.add(spec);
+                if (!spec.endsWith(":base/romfs")) {
+                    try {
+                        File baseHolder = Nup.holder(dump, "base");
+                        if (baseHolder != null && (!Nup.picked(baseHolder) || baseHolder.equals(holder))) {
+                            Nup bn = Nup.open(baseHolder);
+                            Nup.Pkg bp = bn.find("base");
+                            if (bp != null && bp.romfsDir != Nup.NONE) specs.add(Nup.spec(baseHolder, "base", "romfs"));
+                        }
+                    } catch (IOException | RuntimeException ignored) { }
+                }
+            }
+            return String.join("\u001f", specs);
+        }
+        if (pk != null) {
+            try {
+                String r = pk.romfsPath(dump);
+                if (r != null && new File(r).exists()) specs.add(r);
+            } catch (IOException | RuntimeException ignored) { }
+            if (pk.romfsRel != null && !pk.romfsRel.isEmpty()) {
+                File rf = new File(dump, pk.romfsRel);
+                if (rf.isFile()) specs.add(rf.getPath());
+            }
+            try {
+                long v = Long.parseLong(pk.gameVersion(dump));
+                String vp = DumpLayout.path(dump, v, "romfs");
+                if (new File(vp).exists()) specs.add(vp);
+                if (v != 0) {
+                    String bp = DumpLayout.path(dump, 0, "romfs");
+                    if (new File(bp).exists()) specs.add(bp);
+                }
+            } catch (NumberFormatException ignored) { }
+        } else {
+            long nv = DumpLayout.newest(dump);
+            if (nv >= 0) {
+                String vp = DumpLayout.path(dump, nv, "romfs");
+                if (new File(vp).exists()) specs.add(vp);
+                if (nv != 0) {
+                    String bp = DumpLayout.path(dump, 0, "romfs");
+                    if (new File(bp).exists()) specs.add(bp);
+                }
+            }
+        }
+        File img = new File(dump, "RomFS.img");
+        if (img.isFile()) specs.add(img.getPath());
+        File dir = new File(dump, "romfs");
+        if (dir.isDirectory()) specs.add(dir.getPath());
+        return String.join("\u001f", specs);
     }
 
     private static void modShadersDone(Messenger to, int code, String line) {

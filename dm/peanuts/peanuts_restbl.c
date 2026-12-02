@@ -17,6 +17,7 @@
 #define ZSTD_CONTENTSIZE_UNKNOWN (0ULL - 1)
 #define ZSTD_CONTENTSIZE_ERROR   (0ULL - 2)
 typedef struct ZSTD_DCtx_s ZSTD_DStream;
+typedef struct ZSTD_DDict_s ZSTD_DDict;
 typedef struct ZSTD_inBuffer_s {
     const void *src;
     size_t size;
@@ -29,8 +30,12 @@ typedef struct ZSTD_outBuffer_s {
 } ZSTD_outBuffer;
 unsigned long long ZSTD_getFrameContentSize(const void *src, size_t srcSize);
 size_t ZSTD_decompress(void *dst, size_t dstCapacity, const void *src, size_t compressedSize);
+unsigned ZSTD_getDictID_fromFrame(const void *src, size_t srcSize);
+ZSTD_DDict *ZSTD_createDDict(const void *dictBuffer, size_t dictSize);
+size_t ZSTD_freeDDict(ZSTD_DDict *ddict);
 ZSTD_DStream *ZSTD_createDStream(void);
 size_t ZSTD_initDStream(ZSTD_DStream *zds);
+size_t ZSTD_DCtx_refDDict(ZSTD_DStream *dctx, const ZSTD_DDict *ddict);
 size_t ZSTD_decompressStream(ZSTD_DStream *zds, ZSTD_outBuffer *output, ZSTD_inBuffer *input);
 size_t ZSTD_freeDStream(ZSTD_DStream *zds);
 unsigned ZSTD_isError(size_t code);
@@ -52,6 +57,10 @@ struct Restbl {
     uint8_t *named;
     size_t nnamed;
 };
+
+static uint16_t rd16(const uint8_t *p) {
+    return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+}
 
 static uint32_t rd32(const uint8_t *p) {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
@@ -346,16 +355,43 @@ uint64_t restbl_content_size(const uint8_t *head, size_t n, uint64_t total) {
     return len == 2 ? v + 256 : v;
 }
 
+typedef struct {
+    uint32_t ids[16];
 #ifdef DM_NUP_ZSTD
-static uint8_t *restbl_zstd_decompress_stream(const void *z, size_t n, size_t *raw_out) {
+    ZSTD_DDict *dd[16];
+#endif
+    size_t count;
+} RestblDicts;
+
+#ifdef DM_NUP_ZSTD
+static const ZSTD_DDict *dicts_find(const RestblDicts *dicts, unsigned did) {
+    if (!dicts || !did) return NULL;
+    for (size_t i = 0; i < dicts->count; i++) {
+        if (dicts->ids[i] == did) return dicts->dd[i];
+    }
+    return NULL;
+}
+
+static uint8_t *restbl_zstd_decompress_dicts(const RestblDicts *dicts, const uint8_t *z, size_t n, size_t *raw_out) {
+    if (!z || n < 4 || rd32(z) != 0xFD2FB528u) return NULL;
+    unsigned did = ZSTD_getDictID_fromFrame(z, n);
+    const ZSTD_DDict *dd = NULL;
+    if (did) {
+        dd = dicts_find(dicts, did);
+        if (!dd) return NULL;
+    }
+    unsigned long long known = ZSTD_getFrameContentSize(z, n);
+    if (known == ZSTD_CONTENTSIZE_ERROR) return NULL;
+    if (known != ZSTD_CONTENTSIZE_UNKNOWN && known > RESTBL_MAX_RAW) return NULL;
+
     ZSTD_DStream *zs = ZSTD_createDStream();
     if (!zs) return NULL;
     size_t init_r = ZSTD_initDStream(zs);
-    if (ZSTD_isError(init_r)) {
+    if (ZSTD_isError(init_r) || (dd && ZSTD_isError(ZSTD_DCtx_refDDict(zs, dd)))) {
         ZSTD_freeDStream(zs);
         return NULL;
     }
-    size_t cap = n * 4 < 4096 ? 4096 : n * 4;
+    size_t cap = known != ZSTD_CONTENTSIZE_UNKNOWN ? (known ? (size_t)known : 1) : (n * 4 < 4096 ? 4096 : n * 4);
     if (cap > RESTBL_MAX_RAW) cap = RESTBL_MAX_RAW;
     uint8_t *buf = malloc(cap);
     if (!buf) {
@@ -393,6 +429,10 @@ static uint8_t *restbl_zstd_decompress_stream(const void *z, size_t n, size_t *r
     }
     *raw_out = out.pos;
     return buf;
+}
+
+static uint8_t *restbl_zstd_decompress_stream(const void *z, size_t n, size_t *raw_out) {
+    return restbl_zstd_decompress_dicts(NULL, (const uint8_t *)z, n, raw_out);
 }
 #endif
 
@@ -565,11 +605,270 @@ typedef struct {
     const Restbl *base;
     Restbl *out;
     const RestblBase *base_lookup;
+    const RestblDicts *dicts;
     SeenSet *seen;
     int merged;
     int raised;
     int estimated;
 } WalkCtx;
+
+typedef struct {
+    const char *name;
+    const uint8_t *data;
+    size_t len;
+} SarcMember;
+
+typedef struct {
+    SarcMember *ents;
+    size_t n;
+} SarcView;
+
+static const char *sarc_norm_name(const char *s) {
+    while (*s == '/') s++;
+    return s;
+}
+
+static int sarc_member_cmp(const void *a, const void *b) {
+    const SarcMember *ma = (const SarcMember *)a;
+    const SarcMember *mb = (const SarcMember *)b;
+    return strcmp(sarc_norm_name(ma->name), sarc_norm_name(mb->name));
+}
+
+static int sarc_parse(const uint8_t *buf, size_t n, SarcView *out) {
+    memset(out, 0, sizeof *out);
+    if (!buf || n < 0x28 || memcmp(buf, "SARC", 4) != 0) return 0;
+    uint16_t hdr_len = rd16(buf + 4);
+    uint16_t bom = rd16(buf + 6);
+    uint32_t data_off = rd32(buf + 12);
+    if (hdr_len != 0x14 || bom != 0xFEFF || data_off > n) return 0;
+
+    size_t sfat_off = hdr_len;
+    if (sfat_off + 12 > n || memcmp(buf + sfat_off, "SFAT", 4) != 0) return 0;
+    uint16_t sfat_hdr = rd16(buf + sfat_off + 4);
+    uint16_t count = rd16(buf + sfat_off + 6);
+    if (sfat_hdr < 12) return 0;
+
+    size_t entries_off = sfat_off + sfat_hdr;
+    uint64_t sfnt_off64 = (uint64_t)entries_off + (uint64_t)count * 16ull;
+    if (sfnt_off64 + 8ull > data_off) return 0;
+    size_t sfnt_off = (size_t)sfnt_off64;
+    if (memcmp(buf + sfnt_off, "SFNT", 4) != 0 || rd16(buf + sfnt_off + 4) < 8) return 0;
+
+    size_t names_off = sfnt_off + rd16(buf + sfnt_off + 4);
+    size_t names_end = data_off;
+    if (names_off > names_end) return 0;
+
+    if (!count) return 1;
+    out->ents = calloc(count, sizeof *out->ents);
+    if (!out->ents) return 0;
+
+    for (uint16_t i = 0; i < count; i++) {
+        const uint8_t *e = buf + entries_off + (size_t)i * 16u;
+        uint32_t name_word = rd32(e + 4);
+        uint32_t start = rd32(e + 8);
+        uint32_t end = rd32(e + 12);
+        if (!((name_word >> 24) & 1u)) continue;
+        size_t noff = (size_t)(name_word & 0xFFFFFFu) * 4u;
+        if (noff >= names_end - names_off) continue;
+        const char *nm = (const char *)(buf + names_off + noff);
+        if (!memchr(nm, 0, names_end - (names_off + noff))) continue;
+        if (start > end || (uint64_t)data_off + (uint64_t)end > n) continue;
+        out->ents[out->n++] = (SarcMember){nm, buf + data_off + start, (size_t)(end - start)};
+    }
+    return 1;
+}
+
+static void sarc_free(SarcView *s) {
+    free(s->ents);
+    s->ents = NULL;
+    s->n = 0;
+}
+
+static const SarcMember *sarc_find(const SarcView *sorted, const char *name) {
+    if (!sorted || !sorted->n || !name) return NULL;
+    SarcMember key = {name, NULL, 0};
+    return (const SarcMember *)bsearch(&key, sorted->ents, sorted->n, sizeof *sorted->ents, sarc_member_cmp);
+}
+
+static uint8_t *unpack_payload_alloc(const RestblDicts *dicts, const uint8_t *raw, size_t rn, size_t *out_n, int *owned) {
+    *owned = 0;
+    if (!raw || rn < 4) return NULL;
+    if (!memcmp(raw, "SARC", 4)) {
+        *out_n = rn;
+        return (uint8_t *)(uintptr_t)raw;
+    }
+#ifdef DM_NUP_ZSTD
+    if (rd32(raw) == 0xFD2FB528u) {
+        uint8_t *dec = restbl_zstd_decompress_dicts(dicts, raw, rn, out_n);
+        if (dec) *owned = 1;
+        return dec;
+    }
+#else
+    (void)dicts;
+#endif
+    return NULL;
+}
+
+static void dicts_load_from_sarc(RestblDicts *dicts, const uint8_t *zb, size_t zn) {
+#ifdef DM_NUP_ZSTD
+    if (!zb || zn < 4) return;
+    size_t sn = 0;
+    int owned = 0;
+    uint8_t *sb = unpack_payload_alloc(NULL, zb, zn, &sn, &owned);
+    if (!sb) return;
+    SarcView sv;
+    if (sarc_parse(sb, sn, &sv)) {
+        for (size_t i = 0; i < sv.n && dicts->count < 16; i++) {
+            const uint8_t *m = sv.ents[i].data;
+            size_t ml = sv.ents[i].len;
+            if (ml < 8 || rd32(m) != 0xEC30A437u) continue;
+            uint32_t did = rd32(m + 4);
+            if (!did || dicts_find(dicts, did)) continue;
+            ZSTD_DDict *dd = ZSTD_createDDict(m, ml);
+            if (dd) {
+                dicts->ids[dicts->count] = did;
+                dicts->dd[dicts->count] = dd;
+                dicts->count++;
+            }
+        }
+        sarc_free(&sv);
+    }
+    if (owned) free(sb);
+#else
+    (void)dicts; (void)zb; (void)zn;
+#endif
+}
+
+static void dicts_load(RestblDicts *dicts, const char *const *roots, size_t nroots, const RestblBase *base_lookup) {
+    memset(dicts, 0, sizeof *dicts);
+    for (size_t i = 0; i < nroots && dicts->count < 16; i++) {
+        if (!roots[i] || !*roots[i]) continue;
+        char p[1536];
+        if (snprintf(p, sizeof p, "%s/Pack/ZsDic.pack.zs", roots[i]) >= (int)sizeof p) continue;
+        size_t zn = 0;
+        uint8_t *zb = read_host_file(p, &zn, RESTBL_MAX_RAW);
+        if (zb) {
+            dicts_load_from_sarc(dicts, zb, zn);
+            free(zb);
+            if (dicts->count > 0) return;
+        }
+    }
+    if (base_lookup && base_lookup->read_file) {
+        size_t zn = 0;
+        uint8_t *zb = base_lookup->read_file(base_lookup->ctx, "Pack/ZsDic.pack.zs", &zn, RESTBL_MAX_RAW);
+        if (zb) {
+            dicts_load_from_sarc(dicts, zb, zn);
+            free(zb);
+        }
+    }
+}
+
+static void dicts_free(RestblDicts *dicts) {
+#ifdef DM_NUP_ZSTD
+    for (size_t i = 0; i < dicts->count; i++) ZSTD_freeDDict(dicts->dd[i]);
+#endif
+    memset(dicts, 0, sizeof *dicts);
+}
+
+static int is_sarc_pack_name(const char *rel) {
+    return rel && (ends_with(rel, ".pack") || ends_with(rel, ".pack.zs") || ends_with(rel, ".sarc") || ends_with(rel, ".sarc.zs"));
+}
+
+static uint8_t *read_base_pack(const RestblBase *base_lookup, const char *rel, size_t *len_out) {
+    if (!base_lookup || !base_lookup->read_file || !rel) return NULL;
+    uint8_t *b = base_lookup->read_file(base_lookup->ctx, rel, len_out, RESTBL_MAX_RAW);
+    if (b) return b;
+    char alt[1088];
+    size_t rl = strlen(rel);
+    if (ends_with(rel, ".zs") && rl > 3 && rl - 3 < sizeof alt) {
+        memcpy(alt, rel, rl - 3);
+        alt[rl - 3] = 0;
+        return base_lookup->read_file(base_lookup->ctx, alt, len_out, RESTBL_MAX_RAW);
+    }
+    if (!ends_with(rel, ".zs") && rl + 3 < sizeof alt) {
+        snprintf(alt, sizeof alt, "%s.zs", rel);
+        return base_lookup->read_file(base_lookup->ctx, alt, len_out, RESTBL_MAX_RAW);
+    }
+    return NULL;
+}
+
+static void inspect_sarc_pack(WalkCtx *ctx, const char *rel, const char *full) {
+    if (!strcmp(rel, "Pack/ZsDic.pack.zs")) return;
+    size_t fn = 0;
+    uint8_t *fb = read_host_file(full, &fn, RESTBL_MAX_RAW);
+    if (!fb) return;
+
+    size_t raw_n = 0;
+    int raw_owned = 0;
+    uint8_t *raw = unpack_payload_alloc(ctx->dicts, fb, fn, &raw_n, &raw_owned);
+    if (!raw) {
+        free(fb);
+        return;
+    }
+
+    SarcView ov;
+    if (!sarc_parse(raw, raw_n, &ov) || !ov.n) {
+        sarc_free(&ov);
+        if (raw_owned) free(raw);
+        free(fb);
+        return;
+    }
+
+    uint8_t *base_raw_file = NULL, *base_sarc_buf = NULL;
+    int base_sarc_owned = 0;
+    SarcView base_sv = {0};
+    int have_base = 0;
+    size_t bfn = 0;
+    base_raw_file = read_base_pack(ctx->base_lookup, rel, &bfn);
+    if (base_raw_file) {
+        size_t bsn = 0;
+        base_sarc_buf = unpack_payload_alloc(ctx->dicts, base_raw_file, bfn, &bsn, &base_sarc_owned);
+        if (base_sarc_buf && sarc_parse(base_sarc_buf, bsn, &base_sv)) {
+            if (base_sv.n > 1) qsort(base_sv.ents, base_sv.n, sizeof *base_sv.ents, sarc_member_cmp);
+            have_base = 1;
+        }
+    }
+
+    for (size_t i = 0; i < ov.n; i++) {
+        const SarcMember *m = &ov.ents[i];
+        const char *mname = sarc_norm_name(m->name);
+        if (!mname[0]) continue;
+        char mkey[1024];
+        restbl_key(mname, mkey, sizeof mkey);
+        int mc = restbl_is_mc(mname);
+        uint64_t new_size = mc ? (uint64_t)m->len : restbl_content_size(m->data, m->len < 18 ? m->len : 18, (uint64_t)m->len);
+
+        uint32_t entry = 0;
+        if (restbl_get(ctx->base, mkey, &entry)) {
+            const SarcMember *bm = have_base ? sarc_find(&base_sv, mname) : NULL;
+            uint32_t want;
+            if (bm) {
+                uint64_t old_size = mc ? (uint64_t)bm->len : restbl_content_size(bm->data, bm->len < 18 ? bm->len : 18, (uint64_t)bm->len);
+                want = restbl_grow(mkey, entry, old_size, new_size, mc);
+            } else {
+                want = restbl_estimate(mkey, mc ? new_size * 8 : new_size);
+            }
+            if (want > entry) ctx->raised += restbl_raise(ctx->out, mkey, want);
+        } else {
+            uint32_t want = restbl_estimate(mkey, mc ? new_size * 8 : new_size);
+            if (want) {
+                uint32_t cur = 0;
+                int existed = restbl_get(ctx->out, mkey, &cur);
+                if (restbl_raise(ctx->out, mkey, want)) {
+                    ctx->raised++;
+                    if (!existed) ctx->estimated++;
+                }
+            }
+        }
+    }
+
+    sarc_free(&base_sv);
+    if (base_sarc_owned) free(base_sarc_buf);
+    free(base_raw_file);
+    sarc_free(&ov);
+    if (raw_owned) free(raw);
+    free(fb);
+}
 
 static void walk_overlay(WalkCtx *ctx, const char *root_dir, const char *rel_prefix, int depth) {
     if (depth > 64) return;
@@ -643,10 +942,16 @@ static void walk_overlay(WalkCtx *ctx, const char *root_dir, const char *rel_pre
         } else {
             uint32_t want = restbl_estimate(key, mc ? new_size * 8 : new_size);
             if (want) {
-                ctx->estimated++;
-                ctx->raised += restbl_raise(ctx->out, key, want);
+                uint32_t cur = 0;
+                int existed = restbl_get(ctx->out, key, &cur);
+                if (restbl_raise(ctx->out, key, want)) {
+                    ctx->raised++;
+                    if (!existed) ctx->estimated++;
+                }
             }
         }
+
+        if (is_sarc_pack_name(rel)) inspect_sarc_pack(ctx, rel, full);
     }
     closedir(d);
 }
@@ -675,13 +980,16 @@ int restbl_prepare(const char *out_dir,
         return -1;
     }
 
+    RestblDicts dicts;
+    dicts_load(&dicts, roots, nroots, base_lookup);
     SeenSet seen = {0};
-    WalkCtx ctx = {base, out, base_lookup, &seen, 0, 0, 0};
+    WalkCtx ctx = {base, out, base_lookup, &dicts, &seen, 0, 0, 0};
     for (size_t i = 0; i < nroots; i++) {
         if (!roots[i] || !*roots[i]) continue;
         walk_overlay(&ctx, roots[i], "", 0);
     }
     seen_free(&seen);
+    dicts_free(&dicts);
     restbl_free(base);
 
     char target_dir[1280], target[1408], tmp[1424];

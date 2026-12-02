@@ -16,6 +16,7 @@ typedef struct Restbl Restbl;
 typedef struct {
     int (*lookup)(void *ctx, const char *guest_rel, uint64_t *total_out, uint8_t head_out[18], size_t *head_len_out);
     void *ctx;
+    uint8_t *(*read_file)(void *ctx, const char *guest_rel, size_t *len_out, size_t cap);
 } RestblBase;
 
 // Parse raw decompressed RESTBL bytes ("RESTBL" + u32 version, name_len, nhashed, nnamed).

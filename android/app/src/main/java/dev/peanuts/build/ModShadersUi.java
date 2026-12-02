@@ -49,6 +49,11 @@ public final class ModShadersUi {
      * when no mod needs it (the caller goes on at once). gameHome: where the game's mods are (ModRuntime.home). Main thread
      */
     public static boolean before(Activity a, String titleId, File packDir, File gameHome, boolean play, Runnable then) {
+        return before(a, titleId, packDir, gameHome, play, then, null);
+    }
+
+    /** Overload that forwards the title's game dump directory so the packer can resolve base-game zstd dictionaries (Pack/ZsDic.pack.zs). Main thread */
+    public static boolean before(Activity a, String titleId, File packDir, File gameHome, boolean play, Runnable then, File gameDir) {
         if (running) { Log.i(TAG, "mod shaders: " + titleId + ": another start while they are being translated: dropped"); return true; }
         if (titleId == null || packDir == null || gameHome == null) return false;
         List<ModStore.Mod> todo = dev.peanuts.mods.ModRuntime.shadersTodo(gameHome, titleId, packDir, dev.nxnative.android.BuildConfig.NX_DMSH_VK_CHAIN);
@@ -101,6 +106,7 @@ public final class ModShadersUi {
                 Bundle d = new Bundle();
                 d.putString(ModShaders.KEY_TITLE, titleId);
                 d.putString(ModShaders.KEY_PACK, packDir.getPath());
+                if (gameDir != null) d.putString(ModShaders.KEY_GAME, gameDir.getPath());
                 d.putStringArrayList(ModShaders.KEY_MODS, ask);
                 m.setData(d);
                 m.replyTo = reply;

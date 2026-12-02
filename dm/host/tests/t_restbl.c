@@ -222,7 +222,7 @@ static void test_prepare_multi_mod_and_priority(void) {
         {"Model/Mesh.bfres.mc", dummy_small, 500},
     };
     FakeBaseCtx bctx = {bent, 3};
-    RestblBase bl = {fake_lookup, &bctx};
+    RestblBase bl = {fake_lookup, &bctx, NULL};
 
     // Mod1 ships its own RESTBL raising k_new_mod1 and trying to lower k_keep,
     // plus overrides Actor/Rep.bgyml.zs (bigger) and Model/Hero.bfres.zs (smaller than mod2!),
@@ -309,10 +309,144 @@ static void test_prepare_multi_mod_and_priority(void) {
     CHECK(access(tmp, F_OK) != 0);
 }
 
+static uint8_t *fake_read_file(void *ctx_, const char *rel, size_t *len_out, size_t cap) {
+    FakeBaseCtx *ctx = (FakeBaseCtx *)ctx_;
+    for (size_t i = 0; i < ctx->count; i++) {
+        if (!strcmp(ctx->entries[i].rel, rel) && ctx->entries[i].len <= cap) {
+            uint8_t *b = malloc(ctx->entries[i].len ? ctx->entries[i].len : 1);
+            if (!b) return NULL;
+            if (ctx->entries[i].len) memcpy(b, ctx->entries[i].data, ctx->entries[i].len);
+            *len_out = ctx->entries[i].len;
+            return b;
+        }
+    }
+    return NULL;
+}
+
+static size_t build_sarc(uint8_t *out, const char *const *names, const uint8_t *const *datas, const size_t *lens, size_t n) {
+    uint8_t sfnt_names[1024];
+    uint32_t noffs[16];
+    size_t npos = 0;
+    for (size_t i = 0; i < n; i++) {
+        noffs[i] = (uint32_t)(npos / 4);
+        size_t sl = strlen(names[i]) + 1;
+        memcpy(sfnt_names + npos, names[i], sl);
+        npos += sl;
+        while (npos & 3) sfnt_names[npos++] = 0;
+    }
+    size_t head = 0x14 + 0x0C + n * 16 + 8 + npos;
+    size_t doff = (head + 0xFF) & ~(size_t)0xFF;
+    memset(out, 0, doff);
+    memcpy(out, "SARC", 4);
+    out[4] = 0x14;
+    out[6] = 0xFF; out[7] = 0xFE;
+    wr32(out + 12, (uint32_t)doff);
+
+    size_t sfat = 0x14;
+    memcpy(out + sfat, "SFAT", 4);
+    out[sfat + 4] = 0x0C;
+    out[sfat + 6] = (uint8_t)n;
+    wr32(out + sfat + 8, 0x65);
+
+    size_t dpos = 0;
+    for (size_t i = 0; i < n; i++) {
+        size_t e = sfat + 0x0C + i * 16;
+        wr32(out + e, (uint32_t)i);
+        wr32(out + e + 4, 0x01000000u | noffs[i]);
+        wr32(out + e + 8, (uint32_t)dpos);
+        wr32(out + e + 12, (uint32_t)(dpos + lens[i]));
+        if (lens[i]) memcpy(out + doff + dpos, datas[i], lens[i]);
+        dpos += lens[i];
+        while (dpos & 0xFF) { out[doff + dpos++] = 0; }
+    }
+    size_t sfnt = sfat + 0x0C + n * 16;
+    memcpy(out + sfnt, "SFNT", 4);
+    out[sfnt + 4] = 8;
+    memcpy(out + sfnt + 8, sfnt_names, npos);
+    wr32(out + 8, (uint32_t)(doff + dpos));
+    return doff + dpos;
+}
+
+static void test_sarc_pack_inner_members(void) {
+    const char *td = getenv("TMPDIR");
+    char root[512];
+    snprintf(root, sizeof root, "%s/t_restbl_sarc_XXXXXX", (td && *td) ? td : "/tmp");
+    CHECK(mkdtemp(root) != NULL);
+
+    char out_dir[640], mod[640], tmp[1024];
+    snprintf(out_dir, sizeof out_dir, "%s/out", root);
+    snprintf(mod, sizeof mod, "%s/mod", root);
+    mkdir(mod, 0755);
+    snprintf(tmp, sizeof tmp, "%s/Pack", mod); mkdir(tmp, 0755);
+    snprintf(tmp, sizeof tmp, "%s/Pack/Actor", mod); mkdir(tmp, 0755);
+
+    const char *k_pack = "Pack/Actor/Armor_001_Head.pack";
+    const char *k_cloth = "Phive/Cloth/Armor_001_Head.bphcl";
+    const char *k_new = "Component/ModelInfo/ZgwArmor.bgyml";
+    const char *k_zs_inner = "Actor/InnerZ.bgyml";
+
+    uint32_t bh[2] = {crc32_str(k_pack), crc32_str(k_cloth)};
+    uint32_t bs[2] = {50000, 148000};
+    if (bh[1] < bh[0]) { uint32_t th = bh[0], ts = bs[0]; bh[0] = bh[1]; bs[0] = bs[1]; bh[1] = th; bs[1] = ts; }
+    uint8_t base_raw[256], base_zs[384];
+    size_t br_len = build_raw_restbl(base_raw, 160, bh, bs, 2, NULL, NULL, 0);
+    size_t bz_len = build_sized_zstd(base_raw, br_len, base_zs);
+
+    uint8_t old_cloth[1000], new_cloth[60000], new_bgyml[2000], inner_raw[4000], inner_zs[4100];
+    memset(old_cloth, 'c', sizeof old_cloth);
+    memset(new_cloth, 'C', sizeof new_cloth);
+    memset(new_bgyml, 'g', sizeof new_bgyml);
+    memset(inner_raw, 'z', sizeof inner_raw);
+    size_t iz_len = build_sized_zstd(inner_raw, sizeof inner_raw, inner_zs);
+
+    const char *bnames[1] = {k_cloth};
+    const uint8_t *bdatas[1] = {old_cloth};
+    size_t blens[1] = {sizeof old_cloth};
+    static uint8_t base_sarc[4096], base_sarc_zs[4200];
+    size_t bsarc_len = build_sarc(base_sarc, bnames, bdatas, blens, 1);
+    size_t bsarc_zs_len = build_sized_zstd(base_sarc, bsarc_len, base_sarc_zs);
+
+    BaseEntry bent[1] = {{"Pack/Actor/Armor_001_Head.pack.zs", base_sarc_zs, bsarc_zs_len}};
+    FakeBaseCtx bctx = {bent, 1};
+    RestblBase bl = {fake_lookup, &bctx, fake_read_file};
+
+    const char *onames[3] = {k_cloth, k_new, "Actor/InnerZ.bgyml.zs"};
+    const uint8_t *odatas[3] = {new_cloth, new_bgyml, inner_zs};
+    size_t olens[3] = {sizeof new_cloth, sizeof new_bgyml, iz_len};
+    static uint8_t ov_sarc[131072], ov_sarc_zs[132000];
+    size_t osarc_len = build_sarc(ov_sarc, onames, odatas, olens, 3);
+    size_t osarc_zs_len = build_sized_zstd(ov_sarc, osarc_len, ov_sarc_zs);
+    snprintf(tmp, sizeof tmp, "%s/Pack/Actor/Armor_001_Head.pack.zs", mod);
+    write_file(tmp, ov_sarc_zs, osarc_zs_len);
+
+    const char *roots[1] = {mod};
+    int merged = 0, raised = 0, estimated = 0;
+    int rc = restbl_prepare(out_dir, "ResourceSizeTable.Product.143.rsizetable.zs", base_zs, bz_len, &bl, roots, 1, &merged, &raised, &estimated);
+    CHECK(rc == 1);
+    CHECK(estimated == 2);   // k_new + k_zs_inner
+
+    snprintf(tmp, sizeof tmp, "%s/System/Resource/ResourceSizeTable.Product.143.rsizetable.zs", out_dir);
+    FILE *f = fopen(tmp, "rb");
+    CHECK(f != NULL);
+    uint8_t got_buf[8192];
+    size_t got_n = fread(got_buf, 1, sizeof got_buf, f);
+    fclose(f);
+    Restbl *out = restbl_unpack(got_buf, got_n, 1);
+    CHECK(out != NULL);
+
+    uint32_t sz = 0;
+    CHECK(restbl_get(out, k_pack, &sz) && sz >= osarc_len);
+    CHECK(restbl_get(out, k_cloth, &sz) && sz >= 148000 + (sizeof new_cloth - sizeof old_cloth));
+    CHECK(restbl_get(out, k_new, &sz) && sz >= restbl_estimate(k_new, sizeof new_bgyml));
+    CHECK(restbl_get(out, k_zs_inner, &sz) && sz >= restbl_estimate(k_zs_inner, sizeof inner_raw));
+    restbl_free(out);
+}
+
 int main(void) {
     test_parse_unsorted_and_zstd();
     test_key_and_estimates();
     test_prepare_multi_mod_and_priority();
+    test_sarc_pack_inner_members();
     printf("t_restbl: %d checks passed\n", pass_count);
     return 0;
 }

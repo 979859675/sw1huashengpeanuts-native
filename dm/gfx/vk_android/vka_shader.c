@@ -1062,9 +1062,42 @@ int vka_prog_shaders(const prog_t *p, vka_progsh *out) {
         const vka_shlib *L; const dmsh_vk_entry *en = lib_find(key, &L);   // PEANUTS: or a mod's library (lib_find)
         if (!en) {
             out->bad |= VKA_BAD_MISSING;
-            static _Atomic int n;
-            if (atomic_fetch_add(&n, 1) < 32)
+            static pthread_mutex_t miss_mu = PTHREAD_MUTEX_INITIALIZER;
+            static uint64_t miss_keys[1024];
+            static int miss_zero;
+            static unsigned miss_uniq, miss_total;
+            int log_new = 0, log_sum = 0;
+            unsigned uniq_now = 0, total_now = 0;
+            pthread_mutex_lock(&miss_mu);
+            miss_total++;
+            int seen = 0;
+            if (!key) {
+                seen = miss_zero;
+                miss_zero = 1;
+            } else if (miss_uniq < 512) {
+                size_t s = (size_t)((key ^ (key >> 30)) * 0xbf58476d1ce4e5b9ull) & 1023u;
+                while (miss_keys[s]) {
+                    if (miss_keys[s] == key) { seen = 1; break; }
+                    s = (s + 1) & 1023u;
+                }
+                if (!seen) miss_keys[s] = key;
+            } else {
+                seen = 1;
+            }
+            if (!seen) {
+                miss_uniq++;
+                if (miss_uniq <= 64) log_new = 1;
+                else if (miss_uniq == 65 || (miss_uniq & (miss_uniq - 1)) == 0) log_sum = 1;
+            } else if (miss_uniq >= 512 && (miss_total & (miss_total - 1)) == 0) {
+                log_sum = 1;
+            }
+            uniq_now = miss_uniq;
+            total_now = miss_total;
+            pthread_mutex_unlock(&miss_mu);
+            if (log_new)
                 VRED("shader %016llx (program stage %u) is not in the shader library", (unsigned long long)key, i);
+            else if (log_sum)
+                VRED("more shaders missing from the shader library (%u unique, %u program misses; latest %016llx stage %u)", uniq_now, total_now, (unsigned long long)key, i);
             static const char *shd; static int shd_init;
             if (!shd_init) { shd = getenv("DM_NVN_SHDUMP"); shd_init = 1; if (shd && *shd) mkdir(shd, 0777); }
             if (shd && p->sd[i].control) {

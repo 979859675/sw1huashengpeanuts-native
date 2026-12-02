@@ -3404,6 +3404,7 @@ LARGE_LOCK = None   # the pool's lock for such files; None in this process (InPr
 def _pool_init(common, trees, zdicts={}, direct=None, large_lock=None):
     global COMMON, TREES, ZDICTS, DIRECT, LARGE_LOCK
     COMMON, TREES, ZDICTS, DIRECT, LARGE_LOCK = common, trees, zdicts, direct, large_lock
+    _ZD.clear()
 
 def zs_dicts(romfs):
     """Tears of the Kingdom compresses its RomFS files with zstd dictionaries (the frame header names one, ID 1 for the shader packages). They ship as Pack/ZsDic.pack.zs:

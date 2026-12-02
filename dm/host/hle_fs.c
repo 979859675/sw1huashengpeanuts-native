@@ -760,6 +760,38 @@ static int restbl_base_dir(void *ctx, const char *rel, uint64_t *total_out, uint
     *head_len_out = (size_t)n;
     return 1;
 }
+static uint8_t *restbl_base_read_img(void *ctx, const char *rel, size_t *len_out, size_t cap) {
+    romfs_img *img = (romfs_img *)ctx;
+    if (!img || !rel || !len_out) return NULL;
+    int64_t k = img_find(img, rel);
+    if (k < 0 || !img->e[k].type || img->e[k].b > cap) return NULL;
+    size_t sz = (size_t)img->e[k].b;
+    uint8_t *buf = malloc(sz ? sz : 1);
+    if (!buf) return NULL;
+    if (sz && !restbl_read_img_ent(img, &img->e[k], buf, sz)) {
+        free(buf);
+        return NULL;
+    }
+    *len_out = sz;
+    return buf;
+}
+static uint8_t *restbl_base_read_dir(void *ctx, const char *rel, size_t *len_out, size_t cap) {
+    const char *dir = (const char *)ctx;
+    char p[1024];
+    if (!dir || !rel || !len_out || !root_path(dir, rel, p, sizeof p)) return NULL;
+    struct stat st;
+    if (stat(p, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size < 0 || (uint64_t)st.st_size > cap) return NULL;
+    size_t sz = (size_t)st.st_size;
+    uint8_t *buf = malloc(sz ? sz : 1);
+    if (!buf) return NULL;
+    int fd = open(p, O_RDONLY);
+    if (fd < 0) { free(buf); return NULL; }
+    int ok = !sz || romfs_image_read(fd, buf, sz, 0);
+    close(fd);
+    if (!ok) { free(buf); return NULL; }
+    *len_out = sz;
+    return buf;
+}
 static void rom_prepare_restbl(mount_t *m) {
     if (!m || !m->overlay[0]) return;
     char base_name[256] = "";
@@ -829,7 +861,11 @@ static void rom_prepare_restbl(mount_t *m) {
         free(base_buf);
         return;
     }
-    RestblBase base_cb = {m->img ? restbl_base_img : restbl_base_dir, m->img ? (void *)m->img : (void *)m->dir};
+    RestblBase base_cb = {
+        m->img ? restbl_base_img : restbl_base_dir,
+        m->img ? (void *)m->img : (void *)m->dir,
+        m->img ? restbl_base_read_img : restbl_base_read_dir,
+    };
     int merged = 0, raised = 0, estimated = 0;
     int rc = restbl_prepare(out_dir, base_name, base_buf, base_len, &base_cb, roots, nroots, &merged, &raised, &estimated);
     free(base_buf);
