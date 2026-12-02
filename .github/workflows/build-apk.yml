@@ -6,6 +6,7 @@
 # A push to this branch builds the APK and uploads it as an artifact. A push whose commit message holds "[release]" also publishes it as the
 # pre-release "zh-cn" (the asset is replaced, so the download link stays the same). workflow_dispatch (once this file is on the default branch)
 # builds too and can publish under another tag.
+# A failed build says what went wrong in a comment on the commit (the step's last output), so the reason can be read without the run's logs.
 name: build-apk
 
 on:
@@ -41,6 +42,7 @@ jobs:
     env:
       NDK_VERSION: 28.2.13676358
       STAGE_WORK: ${{ github.workspace }}/.nxstage
+      LOGDIR: ${{ github.workspace }}/.nxlogs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,12 +58,20 @@ jobs:
         with:
           python-version: '3.14'
 
-      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
-
+      # The runner image's own Android SDK (ANDROID_HOME); no setup action: the one tried first failed here without a word in the job's output.
       - name: Android SDK packages
+        id: sdk
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" "ndk;${NDK_VERSION}"
+          set -o pipefail
+          mkdir -p "$LOGDIR"
+          sdkmanager=$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")
+          {
+            echo "sdkmanager: $sdkmanager"
+            java -version 2>&1
+            python3 --version
+            yes | "$sdkmanager" --licenses > /dev/null 2>&1 || true
+            "$sdkmanager" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" "ndk;${NDK_VERSION}"
+          } 2>&1 | tee "$LOGDIR/sdk.log"
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
@@ -80,10 +90,12 @@ jobs:
           key: stage-${{ hashFiles('android/ondevice/**', 'dm/gfx/tools/dmsh_xlate_android/**', 'dm/gfx/tools/dmsh_xlate/Program.cs', 'dm/gfx/tools/dmsh_xlate/dmsh_xlate.csproj', 'dm/third_party/ryujinx/src/Ryujinx.Graphics.Shader/**', 'dm/third_party/ryujinx/src/Ryujinx.Common/**', 'dm/third_party/ryujinx/src/Spv.Generator/**', 'dm/third_party/zstd-zbic/**', 'dm/third_party/ooz/**', 'dm/gfx/tools/vk_android_spv_native/**', 'dm/gfx/tools/cra_unscramble.c', 'dm/tools/rwspin_native/**', 'dm/peanuts/pack_worker/**') }}
 
       - name: Build the on-device packer stage
+        id: stage
         if: steps.stage-cache.outputs.cache-hit != 'true'
         run: |
+          set -o pipefail
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
-          zsh peanuts/scripts/ondevice-stage.sh "$STAGE_WORK"
+          zsh peanuts/scripts/ondevice-stage.sh "$STAGE_WORK" 2>&1 | tee "$LOGDIR/stage.log"
 
       - name: Cache Gradle's downloads
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -95,8 +107,11 @@ jobs:
           restore-keys: gradle-Linux-
 
       - name: Build the APK
+        id: gradle
         working-directory: android/app
-        run: ./gradlew --no-daemon --stacktrace -PnxApp=peanuts -PnxAppId=zhcn -PnxLabel="Peanuts Native 中文" -PnxPackStage="$STAGE_WORK/stage" apk
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace -PnxApp=peanuts -PnxAppId=zhcn -PnxLabel="Peanuts Native 中文" -PnxPackStage="$STAGE_WORK/stage" apk 2>&1 | tee "$LOGDIR/gradle.log"
 
       - name: The APK
         id: apk
@@ -146,7 +161,31 @@ jobs:
             gh release edit "$TAG" --title "$TITLE" --notes-file "$notes"
           else
             args=(--title "$TITLE" --notes-file "$notes" --target "$GITHUB_SHA")
-            [ "$PRERELEASE" = true ] && args+=(--prerelease)
+            if [ "$PRERELEASE" = true ]; then args+=(--prerelease); fi
             gh release create "$TAG" "${{ steps.apk.outputs.path }}" "${args[@]}"
           fi
           echo "Download: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/${{ steps.apk.outputs.name }}"
+
+      # What went wrong, as a comment on the commit: the job's logs are not always reachable from where the build is driven from.
+      - name: Report a failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          body="$RUNNER_TEMP/failure.md"
+          {
+            echo "The APK build failed (run $GITHUB_RUN_ID): sdk=${{ steps.sdk.outcome }}, stage=${{ steps.stage.outcome }}, gradle=${{ steps.gradle.outcome }}, apk=${{ steps.apk.outcome }}."
+            echo
+            for f in sdk stage gradle; do
+              [ -f "$LOGDIR/$f.log" ] || continue
+              echo "<details><summary>$f.log (last 20,000 bytes)</summary>"
+              echo
+              echo '```'
+              tail -c 20000 "$LOGDIR/$f.log" | iconv -f utf-8 -t utf-8 -c
+              echo
+              echo '```'
+              echo
+              echo "</details>"
+            done
+          } > "$body"
+          jq -n --rawfile body "$body" '{body: $body}' | gh api -X POST "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" --input - > /dev/null
