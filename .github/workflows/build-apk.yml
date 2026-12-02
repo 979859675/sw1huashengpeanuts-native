@@ -1,0 +1,152 @@
+# The Simplified Chinese build's APK, on a GitHub-hosted Linux runner: the on-device packer's stage (peanuts/scripts/ondevice-stage.sh, the Linux
+# equivalent of android/ondevice/build.sh), then `./gradlew apk` with the real pack engine (-PnxPackStage). The app is built beside the official one,
+# under its own id (dev.nxnative.android.zhcn), signed with the debug key and as a development build: it installs next to an existing Peanuts Native
+# without replacing it, and it never checks for updates by itself.
+#
+# A push to this branch builds the APK and uploads it as an artifact. A push whose commit message holds "[release]" also publishes it as the
+# pre-release "zh-cn" (the asset is replaced, so the download link stays the same). workflow_dispatch (once this file is on the default branch)
+# builds too and can publish under another tag.
+name: build-apk
+
+on:
+  push:
+    branches: [arena/721ffe0c-sw1huashengpeanuts-native]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag (empty: build only, no release)'
+        required: false
+        default: ''
+      release_name:
+        description: 'Release name'
+        required: false
+        default: ''
+      prerelease:
+        description: 'Publish as a pre-release (true or false)'
+        required: false
+        default: 'true'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    name: Build the APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      NDK_VERSION: 28.2.13676358
+      STAGE_WORK: ${{ runner.temp }}/nxstage
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: false
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+
+      - name: Android SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" "ndk;${NDK_VERSION}"
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Python packages the build's tools import
+        run: python3 -m pip install fonttools
+
+      # The stage holds the phone's packer (CPython 3.14 for Android, Capstone, lz4, the translator, SPIRV-Tools, the C helpers): it is the same for
+      # every APK built from the same sources, so it is kept between runs; its key is every source it is built from.
+      - name: Cache the on-device packer stage
+        id: stage-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/nxstage/stage
+          key: stage-${{ hashFiles('android/ondevice/**', 'dm/gfx/tools/dmsh_xlate_android/**', 'dm/gfx/tools/dmsh_xlate/Program.cs', 'dm/gfx/tools/dmsh_xlate/dmsh_xlate.csproj', 'dm/third_party/ryujinx/src/Ryujinx.Graphics.Shader/**', 'dm/third_party/ryujinx/src/Ryujinx.Common/**', 'dm/third_party/ryujinx/src/Spv.Generator/**', 'dm/third_party/zstd-zbic/**', 'dm/third_party/ooz/**', 'dm/gfx/tools/vk_android_spv_native/**', 'dm/gfx/tools/cra_unscramble.c', 'dm/tools/rwspin_native/**', 'dm/peanuts/pack_worker/**') }}
+
+      - name: Build the on-device packer stage
+        if: steps.stage-cache.outputs.cache-hit != 'true'
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+          zsh peanuts/scripts/ondevice-stage.sh "$STAGE_WORK"
+
+      - name: Cache Gradle's downloads
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/app/build.gradle', 'android/app/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Build the APK
+        working-directory: android/app
+        run: ./gradlew --no-daemon --stacktrace -PnxApp=peanuts -PnxAppId=zhcn -PnxLabel="Peanuts Native 中文" -PnxPackStage="$STAGE_WORK/stage" apk
+
+      - name: The APK
+        id: apk
+        run: |
+          apk=android/app/out/nxnative-android-peanuts.apk
+          test -s "$apk"
+          version=$(cat peanuts/VERSION)
+          out="$RUNNER_TEMP/PeanutsNative-${version}-zh-cn.apk"
+          cp "$apk" "$out"
+          sha256sum "$out" | tee "$RUNNER_TEMP/apk.sha256"
+          ls -la "$out"
+          echo "path=$out" >> "$GITHUB_OUTPUT"
+          echo "name=PeanutsNative-${version}-zh-cn.apk" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PeanutsNative-zh-cn
+          path: ${{ steps.apk.outputs.path }}
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Publish the release
+        if: >-
+          (github.event_name == 'push' && contains(github.event.head_commit.message, '[release]'))
+          || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || 'zh-cn' }}
+          TITLE: ${{ github.event_name == 'workflow_dispatch' && inputs.release_name || 'Peanuts Native 简体中文版' }}
+          PRERELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease || 'true' }}
+        run: |
+          version=$(cat peanuts/VERSION)
+          sha=$(cut -d' ' -f1 "$RUNNER_TEMP/apk.sha256")
+          notes="$RUNNER_TEMP/notes.md"
+          cat > "$notes" <<EOF
+          Peanuts Native ${version} 的简体中文版（非官方构建，由 GitHub Actions 从本仓库源码构建）。
+
+          - 包名：\`dev.nxnative.android.zhcn\`（与官方版并存安装，不会覆盖官方版）
+          - 签名：debug 调试签名（开发版）
+          - 提交：\`${GITHUB_SHA:0:12}\`
+          - SHA-256：\`${sha}\`
+
+          安装：下载 APK 后，允许"安装未知来源应用"即可。
+          EOF
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "${{ steps.apk.outputs.path }}" --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes-file "$notes"
+          else
+            args=(--title "$TITLE" --notes-file "$notes" --target "$GITHUB_SHA")
+            [ "$PRERELEASE" = true ] && args+=(--prerelease)
+            gh release create "$TAG" "${{ steps.apk.outputs.path }}" "${args[@]}"
+          fi
+          echo "Download: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/${{ steps.apk.outputs.name }}"
