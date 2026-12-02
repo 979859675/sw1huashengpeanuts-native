@@ -40,7 +40,7 @@ jobs:
     timeout-minutes: 180
     env:
       NDK_VERSION: 28.2.13676358
-      STAGE_WORK: ${{ runner.temp }}/nxstage
+      STAGE_WORK: ${{ github.workspace }}/.nxstage
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,7 +76,7 @@ jobs:
         id: stage-cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: ${{ runner.temp }}/nxstage/stage
+          path: ${{ github.workspace }}/.nxstage/stage
           key: stage-${{ hashFiles('android/ondevice/**', 'dm/gfx/tools/dmsh_xlate_android/**', 'dm/gfx/tools/dmsh_xlate/Program.cs', 'dm/gfx/tools/dmsh_xlate/dmsh_xlate.csproj', 'dm/third_party/ryujinx/src/Ryujinx.Graphics.Shader/**', 'dm/third_party/ryujinx/src/Ryujinx.Common/**', 'dm/third_party/ryujinx/src/Spv.Generator/**', 'dm/third_party/zstd-zbic/**', 'dm/third_party/ooz/**', 'dm/gfx/tools/vk_android_spv_native/**', 'dm/gfx/tools/cra_unscramble.c', 'dm/tools/rwspin_native/**', 'dm/peanuts/pack_worker/**') }}
 
       - name: Build the on-device packer stage
@@ -91,8 +91,8 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('android/app/build.gradle', 'android/app/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: gradle-${{ runner.os }}-
+          key: gradle-Linux-${{ hashFiles('android/app/build.gradle', 'android/app/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-Linux-
 
       - name: Build the APK
         working-directory: android/app
