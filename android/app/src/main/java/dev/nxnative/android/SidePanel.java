@@ -50,7 +50,7 @@ final class SidePanel extends FrameLayout {
         void position(LinearLayout box);
     }
 
-    private static final int ID_SIZE = 5000, ID_TEXT = 5100, ID_FIT = 5200, ID_MAP = 5300, ID_ONE = 5400, ID_RES = 5500, ID_RES_PRESET = 5590, ID_CONSOLE = 5600, ID_OPT_GROUP = 6000;
+    private static final int ID_SIZE = 5000, ID_TEXT = 5100, ID_FIT = 5200, ID_MAP = 5300, ID_ONE = 5400, ID_RES = 5500, ID_RES_PRESET = 5590, ID_CONSOLE = 5600, ID_LSFG_DLL = 5700, ID_OPT_GROUP = 6000;
 
     SidePanel(Activity a, Rows rows) {
         super(a);
@@ -329,6 +329,8 @@ final class SidePanel extends FrameLayout {
         });
     }
 
+    void refreshLsfgDll() { if (open && tab == TAB_PERF) restyle(ID_LSFG_DLL); }   // PEANUTS
+
     private TextView head(String t) {
         TextView h = new TextView(act);
         h.setText(t);
@@ -453,6 +455,12 @@ final class SidePanel extends FrameLayout {
         optionGroupRows();
 
         lsfgNow = Lsfg.rows(act, box, "", () -> { Lsfg.push(act); refresh(); });
+        if (BuildConfig.NX_LSFG && act instanceof GameActivity) {   // PEANUTS
+            GameActivity ga = (GameActivity) act;
+            Button dll = row(ID_LSFG_DLL, "Lossless.dll", ga.lsfgImportedInRun() ? "已导入（重启游戏生效）" : Lsfg.find(act) != null ? "已就绪（更换）" : "未导入（点击选择）");
+            dll.setContentDescription("导入或更换 Lossless.dll，导入后需重启游戏生效");
+            dll.setOnClickListener(v -> ga.pickLosslessDll());
+        }
 
         Profile prof = Profile.of(game());
         if (prof != null) {

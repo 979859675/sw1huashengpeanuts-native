@@ -968,4 +968,8 @@ public final class InGamePanel {
             for (int i = 0; i < ids.length; i++) if (ids[i] == id && id != 0) { dev.peanuts.PeanutsPrefs.menuLayout(a, i); n.setText(notes[i]); layoutChanged(); }
         });
     }
+
+    static void lsfgDllUpdated() {   // PEANUTS
+        for (SidePanel p : new SidePanel[] {panelOf, rightPanel, bottomPanel}) if (p != null) p.refreshLsfgDll();
+    }
 }

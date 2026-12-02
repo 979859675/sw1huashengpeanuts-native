@@ -57,6 +57,7 @@ public final class MainActivity extends Activity {
     private String advancedTitleId, advancedName;   // its game (null: Settings' page for every game)
     private Game settingsGame;   // the game whose settings page shows (GameSettings), else null
     private boolean merged;   // the list's duplicates were merged (Game.collapse) since this activity started
+    private boolean reopenFrameGen;
     private File pendingGame;   // a game folder (or .nup) waiting for its pack folder
     private String pendingId;
     private File pendingPackPick;   // the pack folder the user just picked (remembered in Prefs once it is accepted)
@@ -486,7 +487,7 @@ public final class MainActivity extends Activity {
         sharpRow.value(GameUpscaler.sharpName(GameUpscaler.sharp(this)));
         sharpRow.view.setVisibility(GameUpscaler.mode(this) == GameUpscaler.MODE_FSR ? View.VISIBLE : View.GONE);
         drsRow.value(Prefs.DRS_NAMES[Prefs.drs(this)]);
-        lsfgRow.value(!BuildConfig.NX_LSFG ? "当前构建未启用" : Lsfg.on(this) ? "已开启 · " + Lsfg.multiplier(this) + "x" + (Lsfg.find(this) == null ? " · 缺少 Lossless.dll" : "") : "已关闭");
+        lsfgRow.value(Lsfg.summary(this));
         GpuDriver.Info d = GpuDriver.selected(this);
         gpuRow.value(d == null ? "系统驱动" : d.label());
         timeRow.value(TimeOfDay.label(this));
@@ -1095,6 +1096,26 @@ public final class MainActivity extends Activity {
             if (settingsGame != null) gameSettingsAgain();
             return;
         }
+        if (request == PICK_DLL) {
+            boolean reopen = reopenFrameGen;
+            reopenFrameGen = false;
+            if (result == RESULT_OK && data != null && data.getData() != null) {
+                String err = Lsfg.install(this, data.getData());
+                refreshSettings();
+                if (settingsGame != null) gameSettingsAgain();
+                if (err == null) {
+                    Toast.makeText(this, "Lossless.dll 已导入", Toast.LENGTH_LONG).show();
+                    if (reopen) bananas.post(this::frameGen);
+                } else {
+                    new PadFocus.Builder(this).setTitle("Lossless.dll 导入失败").setMessage(err)
+                            .setPositiveButton("确定", null)
+                            .setOnDismissListener(d -> { if (reopen) bananas.post(this::frameGen); }).show();
+                }
+            } else if (reopen) {
+                bananas.post(this::frameGen);
+            }
+            return;
+        }
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         if (request == PICK_DRIVER) { GpuDriver.picked(this, data.getData()); return; }
         if (GameCopy.activityResult(this, request, data)) return;
@@ -1106,11 +1127,6 @@ public final class MainActivity extends Activity {
             String p = PathUtil.documentToPath(data.getData());
             if (p == null) { nupHere(data.getData()); return; }
             gamePicked(new File(p));
-            return;
-        }
-        if (request == PICK_DLL) {
-            String err = Lsfg.install(this, data.getData());
-            Toast.makeText(this, err == null ? "Lossless.dll 已安装" : "Lossless.dll 安装失败：" + err, Toast.LENGTH_LONG).show();
             return;
         }
         String path = PathUtil.treeToPath(data.getData());
@@ -1582,17 +1598,41 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("取消", null).show();
     }
 
-    private void frameGen() {
+    void frameGen() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        File dll = Lsfg.find(this);
-        Lsfg.rows(this, box, Lsfg.note + (dll != null ? "" : "。请将其放入 Documents/Emulation/bios 或 Switch2 目录，或手动选择。"), () -> {});
-        Ui.add(box, Ui.small(this, "移植自 Eden (GPL-3.0-or-later)。Lossless.dll 需由用户自行提供，应用本身不含该文件。"), 10);
-        Ui.sheet(this, "帧生成", box).setPositiveButton("完成", null).setOnDismissListener(d -> refreshSettings())
-                .setNeutralButton("选择 Lossless.dll", (d, w) -> {
-                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
-                    startActivityForResult(i, PICK_DLL);
-                }).show();
+        AlertDialog[] holder = new AlertDialog[1];
+        if (BuildConfig.NX_LSFG) {
+            File dll = Lsfg.find(this);
+            LinearLayout card = Ui.add(box, Ui.inner(this, dll != null ? R.color.bn_tint : R.color.bn_warn_tint), 4);
+            Ui.add(card, Ui.status(this, dll != null ? "Lossless.dll 已就绪" : "尚未导入 Lossless.dll", dll != null ? R.color.bn_leaf : R.color.bn_danger), 0);
+            String noteLine = (Lsfg.note.isEmpty() || Lsfg.note.endsWith("。")) ? Lsfg.note : Lsfg.note + "。";
+            Ui.add(card, Ui.small(this, noteLine + "\n支持直接手动选择 Lossless.dll，或将其放入存储根目录的 Download/、Switch2/、Documents/Emulation/bios/ 目录。若系统选择器“最近”页隐藏了 .dll 文件，请点左上角菜单从内部存储目录中选择。"), 8);
+            Ui.add(card, Ui.button(this, dll == null ? "选择 Lossless.dll 文件" : "更换 Lossless.dll 文件", Ui.Kind.PRIMARY, v -> {
+                try {
+                    Intent pick = Lsfg.pickIntent();
+                    reopenFrameGen = true;
+                    startActivityForResult(pick, PICK_DLL);
+                    if (holder[0] != null) holder[0].dismiss();
+                } catch (android.content.ActivityNotFoundException e) {
+                    reopenFrameGen = false;
+                    error("未找到可用的系统文件选择器，请将 Lossless.dll 放入 Download/ 或 Switch2/ 目录。");
+                }
+            }), 12);
+            if (Lsfg.isManualCopy(this)) {
+                Ui.add(card, Ui.button(this, "移除已导入副本", Ui.Kind.SOFT, v -> {
+                    Lsfg.removePrivateCopy(this);
+                    if (holder[0] != null) holder[0].dismiss();
+                    bananas.post(this::frameGen);
+                }), 8);
+            }
+        }
+        Lsfg.rows(this, box, null, () -> {});
+        Ui.add(box, Ui.small(this, "移植自 Eden (GPL-3.0-or-later)。Lossless.dll 需由用户自行提供，应用本身不含该文件。此设置与文件对全部游戏通用。"), 10);
+        holder[0] = Ui.sheet(this, "帧生成", box).setPositiveButton("完成", null).setOnDismissListener(d -> {
+            refreshSettings();
+            if (!reopenFrameGen && settingsGame != null) gameSettingsAgain();
+        }).show();
     }
 
     private void shareLog() { shareLog((String) null); }

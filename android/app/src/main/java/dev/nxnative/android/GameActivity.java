@@ -3,6 +3,7 @@ package dev.nxnative.android;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -56,7 +57,8 @@ import java.util.Map;
  * Native (libnxlaunch.so → libnxhost.so's C interface); all of it reaches the host instance of this process. Leaving ends the process: the host starts once per process.
  */
 public final class GameActivity extends Activity implements SurfaceHolder.Callback, InputManager.InputDeviceListener {
-    private static final int KEEP_LOGS = 10;
+    private static final int KEEP_LOGS = 10, PICK_DLL = 3;
+    private boolean lsfgImported;
 
     private TextView overlay;
     private TextView tag, fps;   // the build tag (top left) and the frame rate with the other items (top right, Overlay) as views over the game, shown only while the host's present does not draw them (fpsTick)
@@ -1843,6 +1845,35 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (started) { stopped = true; if (!isChangingConfigurations()) hostInBackground = true; Native.lifecycle(1); }
         if (!isChangingConfigurations()) dev.peanuts.Companion.away();   // PEANUTS: Home or another app is in front: the companion's window leaves the second display (a Presentation outlives its activity's stop)
         super.onStop();
+    }
+
+    boolean lsfgImportedInRun() { return lsfgImported; }   // PEANUTS
+
+    void pickLosslessDll() {   // PEANUTS
+        try {
+            startActivityForResult(Lsfg.pickIntent(), PICK_DLL);
+        } catch (android.content.ActivityNotFoundException e) {
+            new AlertDialog.Builder(this).setTitle("无法打开文件选择器")
+                    .setMessage("未找到可用的系统文件管理器，请将 Lossless.dll 放入 Download/ 或 Switch2/ 目录。")
+                    .setPositiveButton("确定", null).show();
+        }
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {   // PEANUTS
+        super.onActivityResult(request, result, data);
+        if (request != PICK_DLL || result != RESULT_OK || data == null || data.getData() == null) return;
+        String err = Lsfg.install(this, data.getData());
+        if (err == null) {
+            lsfgImported = true;
+            Native.note("frame generation: Lossless.dll imported while running (restart game to apply)");
+            InGamePanel.lsfgDllUpdated();
+            new AlertDialog.Builder(this).setTitle("Lossless.dll 已导入")
+                    .setMessage("文件校验通过并已保存。由于游戏已在运行中，请重启游戏使帧生成加载新文件。")
+                    .setPositiveButton("确定", null).show();
+        } else {
+            new AlertDialog.Builder(this).setTitle("Lossless.dll 导入失败").setMessage(err)
+                    .setPositiveButton("确定", null).show();
+        }
     }
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);

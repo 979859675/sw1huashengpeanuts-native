@@ -1,8 +1,10 @@
 package dev.nxnative.android;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.Environment;
 import android.view.View;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
@@ -37,53 +39,135 @@ final class Lsfg {
 
     static String note = "";
 
-    private static boolean looksLikeDll(File f) {
-        if (!f.isFile() || f.length() < 100_000) return false;
+    private static boolean looksLikeMz(File f) {
+        if (!f.isFile() || f.length() < 1024) return false;
         try (InputStream in = new FileInputStream(f)) { return in.read() == 'M' && in.read() == 'Z'; } catch (IOException | SecurityException e) { return false; }
     }
 
-    private static void copy(InputStream in, File to) throws IOException {
+    private static boolean looksLikeDll(File f) {
+        return looksLikeMz(f) && dev.peanuts.LsfgCheck.validate(f) == null;   // PEANUTS
+    }
+
+    static boolean hasPrivateCopy(Context c) { return looksLikeDll(privateCopy(c)); }
+    static boolean isManualCopy(Context c) { return prefs(c).getBoolean("lsfg_manual", false) && hasPrivateCopy(c); }
+
+    static boolean removePrivateCopy(Context c) {
+        prefs(c).edit().putBoolean("lsfg_manual", false).commit();
+        File copy = privateCopy(c);
+        boolean ok = !copy.exists() || copy.delete();
+        note = "";
+        find(c);
+        return ok;
+    }
+
+    static Intent pickIntent() {
+        return new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+    }
+
+    private static String modeLabel(Context c) { return target(c) > 0 ? "目标 " + target(c) + " fps" : multiplier(c) + "x"; }
+
+    static String summary(Context c) {
+        if (!BuildConfig.NX_LSFG) return "当前构建未启用";
+        boolean ready = find(c) != null;
+        if (on(c)) return "已开启 · " + modeLabel(c) + (ready ? " · Lossless.dll 已就绪" : " · 缺少 Lossless.dll（点击导入）");
+        return "已关闭 · " + (ready ? "Lossless.dll 已就绪" : "未导入 Lossless.dll（点击导入）");
+    }
+
+    private static void copy(InputStream in, File to, boolean checkPe) throws IOException {
         File dir = to.getParentFile();
         if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new IOException("无法创建目录 " + dir);
         File tmp = new File(to.getPath() + ".part");
-        try (OutputStream out = new FileOutputStream(tmp)) {
-            byte[] b = new byte[1 << 16]; int n;
-            while ((n = in.read(b)) > 0) out.write(b, 0, n);
+        boolean moved = false;
+        try {
+            try (OutputStream out = new FileOutputStream(tmp)) {
+                long total = 0;
+                if (checkPe) {
+                    int b0 = in.read(), b1 = b0 < 0 ? -1 : in.read();
+                    if (b0 != 'M' || b1 != 'Z') throw new IOException("所选文件不是有效的 Windows DLL（PE 文件头无效）。");
+                    out.write(b0); out.write(b1);
+                    total = 2;
+                }
+                byte[] b = new byte[1 << 16]; int n;
+                while ((n = in.read(b)) > 0) {
+                    total += n;
+                    if (checkPe && total > (256L << 20)) throw new IOException("所选文件过大（超过 256 MB），请确认选择的是 Lossless.dll。");
+                    out.write(b, 0, n);
+                }
+            }
+            if (!tmp.renameTo(to)) throw new IOException("无法替换文件 " + to);
+            moved = true;
+        } finally {
+            if (!moved && tmp.exists()) tmp.delete();
         }
-        if (!tmp.renameTo(to)) throw new IOException("无法替换文件 " + to);
     }
+
+    static boolean fromExternal;
 
     static File find(Context c) {
         File copy = privateCopy(c);
+        if (prefs(c).getBoolean("lsfg_manual", false) && looksLikeDll(copy)) {
+            fromExternal = false;
+            note = "已使用手动导入的 Lossless.dll 副本";
+            return copy;
+        }
         File ext = c.getExternalFilesDir(null);
         String[] where = ext != null ? new String[KNOWN.length + 1] : KNOWN;
         if (ext != null) { System.arraycopy(KNOWN, 0, where, 0, KNOWN.length); where[KNOWN.length] = new File(ext, "Lossless.dll").getPath(); }
+        String badSource = null;
         for (String p : where) {
             File f = new File(p);
-            if (!looksLikeDll(f)) continue;
+            if (!looksLikeMz(f)) continue;
+            String err = dev.peanuts.LsfgCheck.validate(f);   // PEANUTS
+            if (err != null) {
+                if (badSource == null) badSource = p + "：" + err;
+                continue;
+            }
             try {
                 if (!copy.isFile() || copy.length() != f.length() || copy.lastModified() != f.lastModified()) {
-                    try (InputStream in = new FileInputStream(f)) { copy(in, copy); }
+                    try (InputStream in = new FileInputStream(f)) { copy(in, copy, false); }
                     copy.setLastModified(f.lastModified());
                 }
+                fromExternal = true;
                 note = "已从 " + p + " 读取 Lossless.dll";
                 return copy;
             } catch (IOException | SecurityException e) {
                 note = "无法复制 " + p + " 处的 Lossless.dll：" + e.getMessage();
             }
         }
-        if (looksLikeDll(copy)) { note = "Lossless.dll：使用此前选择的副本"; return copy; }
-        if (note.isEmpty() || !note.contains("无法复制")) note = "未找到 Lossless.dll（已检查 Documents/Emulation/bios、Switch2、Download 及应用目录）";
+        if (looksLikeDll(copy)) { fromExternal = false; note = "已使用手动导入的 Lossless.dll 副本"; return copy; }
+        fromExternal = false;
+        if (badSource != null) note = "检测到异常文件（" + badSource + "）";
+        else if (!Environment.isExternalStorageManager()) note = "未检测到可用的 Lossless.dll。当前未授予“所有文件访问权限”，无法自动读取 Download/、Switch2/ 等目录，请点击下方按钮手动选择";
+        else if (note.isEmpty() || !note.contains("无法复制")) note = "未找到 Lossless.dll（已检查 Documents/Emulation/bios、Switch2、Download 及应用目录）";
         return null;
     }
 
     static String install(Context c, Uri uri) {
+        File target = privateCopy(c);
+        File staged = new File(target.getPath() + ".staged");
         try (InputStream in = c.getContentResolver().openInputStream(uri)) {
             if (in == null) return "无法打开 " + uri;
-            copy(in, privateCopy(c));
-        } catch (IOException | SecurityException e) { return e.getMessage(); }
-        if (!looksLikeDll(privateCopy(c))) { privateCopy(c).delete(); return "所选文件不是有效的 Windows DLL"; }
-        note = "Lossless.dll：已手动选择";
+            copy(in, staged, true);
+        } catch (IOException | SecurityException e) {
+            staged.delete();
+            return e.getMessage();
+        }
+        if (staged.length() < 1024) {
+            staged.delete();
+            return "所选文件过小，不是有效的 Windows DLL。";
+        }
+        String err = dev.peanuts.LsfgCheck.validate(staged);   // PEANUTS
+        if (err != null) {
+            staged.delete();
+            return err;
+        }
+        if (!staged.renameTo(target)) {
+            staged.delete();
+            return "无法保存 Lossless.dll 到应用目录。";
+        }
+        prefs(c).edit().putBoolean("lsfg_manual", true).commit();
+        fromExternal = false;
+        note = "已使用手动导入的 Lossless.dll 副本";
         return null;
     }
 
@@ -125,7 +209,8 @@ final class Lsfg {
         on.setOnCheckedChangeListener((b, v) -> { prefs(c).edit().putBoolean("lsfg", v).commit(); vis.run(); apply.run(); });
         box.addView(on);
         TextView st = new TextView(c);
-        st.setText(status);
+        if (status == null) st.setVisibility(View.GONE);
+        else st.setText(status);
         st.setTextSize(12);
         box.addView(st);
         TextView l2 = new TextView(c); l2.setText("目标帧率"); opts.addView(l2);

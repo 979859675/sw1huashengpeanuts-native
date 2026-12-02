@@ -69,7 +69,7 @@ public final class GameAreas {
         group(GRAPHICS, "画面", "分辨率", "resolution", "窗口", "window", "3D 场景", "scene", "缩放画质", "pie", "画面质量", "quality",
                 "主机模式", "docked", "分辨率缩放", "scale", "超分缩放", "upscale", "动态清晰度", "clarity", "锐度", "contrast",
                 "时域锐度", "contrast", "FSR 锐度", "contrast", "CRT 滤镜", "crt", "显示方式", "display", "画面比例", "aspect");
-        group(GRAPHICS, "速度", "帧率上限", "gauge", "锁定 60 帧", "lock", "全速运行", "fast-forward", "动态分辨率", "dynamic");
+        group(GRAPHICS, "速度", "帧率上限", "gauge", "锁定 60 帧", "lock", "全速运行", "fast-forward", "动态分辨率", "dynamic", "帧生成", "frame-gen");
         group(OPTIONS, "游戏选项", "Switch 2 版", "cartridge", "完整植被", "leaf", "关闭隐藏图层", "layers", "金手指", "mods",
                 "金手指文件", "folder", "联机游玩", "link", "游戏语言", "language", "主机时间", "sun", "amiibo", "amiibo");
         group(CONTROLS, "控制", "震动", "rumble", "按键映射", "buttons", "体感灵敏度", "aim");

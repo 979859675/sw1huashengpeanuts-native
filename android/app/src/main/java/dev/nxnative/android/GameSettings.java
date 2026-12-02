@@ -196,6 +196,7 @@ final class GameSettings {
         }
         if (Prefs.drsGame(id) && !simple)
             speed.add(track(recRows, Recommend.DRS, new Ui.Setting(a, "📏", "动态分辨率", v -> drs(a, g, again)).value(drsValue(Prefs.drs(a, id))).chevron(a)));
+        speed.add(new Ui.Setting(a, "✨", "帧生成", v -> a.frameGen()).value(Lsfg.summary(a)).note("全局设置：开关与 Lossless.dll 对全部游戏生效").chevron(a));   // PEANUTS
         speed.add(track(recRows, Recommend.DRIVER, new Ui.Setting(a, "🎮", "GPU 驱动", v -> dev.peanuts.ui.DriverActivity.openForGame(a, g.titleId, g.name)).value(driverShort(a, id)).chevron(a)));
 
         // ---- 游戏选项 ----
