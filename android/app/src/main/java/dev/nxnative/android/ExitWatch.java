@@ -54,12 +54,14 @@ final class ExitWatch {
     }
 
     // ---- The game's process ----
+    private static volatile Context appCtx;   // PEANUTS: for mirroring crash & digest files
     private static volatile File recordFile, runLog, logDir;
     private static volatile String runId, runName;
     private static volatile boolean owned;   // this process wrote the record (a screen restored into a new process did not)
 
     /** GameActivity.onCreate, first: the handler; fresh: a new run starts (not a screen created again, not one restored into a new process), so the record is new */
     static void game(Context c, String id, String name, boolean fresh) {
+        appCtx = c.getApplicationContext();   // PEANUTS
         recordFile = record(c);
         logDir = LogProvider.dir(c);
         runId = id; runName = name;
@@ -111,6 +113,7 @@ final class ExitWatch {
                     }
                     append(log, ExitNotice.crashBlock(t.getName(), w.toString(), 60));   // the log is opened O_APPEND by nxlaunch too: whole lines, no overlap
                     append(recordFile, "state=java\nexception=" + ExitNotice.exceptionLine(e.getClass().getName(), e.getMessage()) + "\nthread=" + oneLine(t.getName()) + "\n");
+                    if (appCtx != null && log.isFile()) dev.peanuts.DownloadLogMirror.mirrorSync(appCtx, "logs/" + log.getName(), log);   // PEANUTS
                 }
             } catch (Throwable ignored) {
                 // nothing more can be written: the process ends as before
@@ -217,7 +220,9 @@ final class ExitWatch {
             LogDigest d = new LogDigest(rules, noise);
             d.readTail(log, LogDigest.TAIL_BYTES);
             LogDigest.Verdict v = d.verdict(rec, end.reason, end.status, end.desc, end.background);
-            Files.write(digestOf(log).toPath(), d.render(v).getBytes(StandardCharsets.UTF_8));
+            File dg = digestOf(log);
+            Files.write(dg.toPath(), d.render(v).getBytes(StandardCharsets.UTF_8));
+            dev.peanuts.DownloadLogMirror.mirror(c, "logs/" + dg.getName(), dg);   // PEANUTS
             return v;
         } catch (IOException | RuntimeException e) {
             return null;   // no digest: the notice keeps its sentence

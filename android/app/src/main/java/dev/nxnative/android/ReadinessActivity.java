@@ -93,8 +93,10 @@ public final class ReadinessActivity extends Activity {
         list.setOrientation(LinearLayout.VERTICAL);
         try {
             Native.load(Profile.first().titleId);   // any game's host reports the GPU: the APK's first game's
+            dev.peanuts.StartupLog.log("readiness", "Native.load ok (" + Profile.first().titleId + ")");
         } catch (RuntimeException e) {   // (IllegalStateException: no host; an APK always has a game)
             vulkan = "unchecked=" + e.getMessage();
+            dev.peanuts.StartupLog.log("readiness", "Native.load failed", e);
         }
         run();
     }
@@ -116,6 +118,7 @@ public final class ReadinessActivity extends Activity {
         new Thread(() -> {
             GpuDriver.Info d = GpuDriver.selected(app);
             String drv = d == null ? "" : d.dir.getPath();
+            dev.peanuts.StartupLog.log("readiness", "probing driver=" + (d == null ? "system" : d.label()));
             if (vulkan == null || !vulkan.startsWith("unchecked=")) {
                 if (probedDriver == null || probedDriver.equals(drv)) {
                     List<String> env = new ArrayList<>();
@@ -128,6 +131,7 @@ public final class ReadinessActivity extends Activity {
             }
             boolean stale = probedDriver != null && !probedDriver.equals(drv);
             Result r = collect(app, vulkan, stale);
+            dev.peanuts.StartupLog.log("readiness", "collect done level=" + r.level + " stale=" + stale + " gpu=" + r.summary);
             ui.post(() -> { running = false; show(r); });
         }, "nxreadiness").start();
     }

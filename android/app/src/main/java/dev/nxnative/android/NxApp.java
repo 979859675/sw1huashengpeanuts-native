@@ -6,6 +6,7 @@ import android.app.Application;
 public final class NxApp extends Application {
     @Override public void onCreate() {
         super.onCreate();
+        dev.peanuts.StartupLog.install(this);   // PEANUTS: capture startup & uncaught exceptions across all 5 processes (:main, :game, :readiness, :selftest, :pack) and mirror logs to Download/PeanutsNative/logs/
         PickedNup.install(this);
         dev.peanuts.ui.AppScreens.install(this);   // PEANUTS: the app's pages in other processes keep the second display's page (dev.peanuts.ui.AppScreens)
         dev.peanuts.build.Kits.attach(this);   // PEANUTS: build kits: every process reads a fix release's game index (Kits.index), the packer's version check too

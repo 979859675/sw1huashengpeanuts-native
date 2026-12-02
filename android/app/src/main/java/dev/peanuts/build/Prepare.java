@@ -114,6 +114,7 @@ final class Prepare {
             return run0(dump, titleId, destination, consent, p);
         } catch (ReflectiveOperationException e) {
             Log.w(TAG, "prepare: upstream reflection", e);
+            dev.peanuts.StartupLog.log("main", "prepare reflection error (" + logId + ")", e);
             BuildLogShare.line(c, logId, "prepare: upstream reflection: " + e);
             throw new IOException("The build could not start because of a problem in the app. " + RETRY_SHARE);
         } finally {

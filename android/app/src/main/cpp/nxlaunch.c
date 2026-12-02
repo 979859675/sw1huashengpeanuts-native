@@ -88,7 +88,45 @@ void nxhost_fps_hold60_set(int on);   // hle_fpslock.c: a steps framework held a
 // At the end of the file the thread sleeps until the file is written (inotify IN_MODIFY), not on a 20 ms timer: the timer woke it 50 times a second for the whole game,
 // though the host writes a few lines a second once a level runs (power: every wakeup of an idle core costs). Without inotify it falls back to the timer
 static int g_log_fd = -1;
+static _Atomic int g_mirror_fd = -1;
+static _Atomic size_t g_mirror_pos;
+static _Atomic int g_mirror_busy;
+static _Atomic int g_exit_written;
 static char g_log_path[1024];
+static void mirror_write_all(int dst, const char *buf, size_t len) {
+    size_t off = 0;
+    while (off < len) {
+        ssize_t w = write(dst, buf + off, len - off);
+        if (w > 0) off += (size_t)w;
+        else if (w < 0 && errno == EINTR) continue;
+        else break;
+    }
+}
+static void mirror_drain_locked(void) {
+    int dst = atomic_load(&g_mirror_fd);
+    if (dst < 0 || !g_log_path[0]) return;
+    int rfd = open(g_log_path, O_RDONLY | O_CLOEXEC);
+    if (rfd < 0) return;
+    size_t pos = atomic_load(&g_mirror_pos);
+    if (pos > 0 && lseek(rfd, (off_t)pos, SEEK_SET) == (off_t)-1) { close(rfd); return; }
+    char mbuf[4096];
+    for (;;) {
+        ssize_t nr = read(rfd, mbuf, sizeof mbuf);
+        if (nr > 0) {
+            mirror_write_all(dst, mbuf, (size_t)nr);
+            pos += (size_t)nr;
+            atomic_store(&g_mirror_pos, pos);
+        } else if (nr < 0 && errno == EINTR) continue;
+        else break;
+    }
+    close(rfd);
+}
+static void mirror_drain(void) {
+    if (atomic_load(&g_mirror_fd) < 0 || atomic_load(&g_exit_written)) return;
+    if (atomic_exchange(&g_mirror_busy, 1)) return;
+    mirror_drain_locked();
+    atomic_store(&g_mirror_busy, 0);
+}
 static void log_wait(int in) {
     if (in >= 0) { char ev[512]; if (read(in, ev, sizeof ev) > 0 || errno == EINTR) return; }   // blocks until a write (several events in one read)
     struct timespec ts = {0, 20000000}; nanosleep(&ts, NULL);
@@ -101,8 +139,9 @@ static void *logcat_tail(void *p) {
     char buf[8192]; size_t have = 0;
     for (;;) {
         ssize_t n = read(fd, buf + have, sizeof buf - 1 - have);
-        if (n <= 0) { log_wait(in); continue; }   // (a write between the read and the wait leaves an event: the wait returns at once)
+        if (n <= 0) { mirror_drain(); log_wait(in); continue; }   // (a write between the read and the wait leaves an event: the wait returns at once)
         have += (size_t)n; buf[have] = 0;
+        mirror_drain();
         char *s = buf, *e;
         while ((e = memchr(s, '\n', have - (size_t)(s - buf)))) {
             *e = 0;
@@ -133,7 +172,6 @@ static int log_open(const char *path) {
 // whole crash into the log and then hands the signal on to the handler that was there before: this one, which hands it on to debuggerd for the tombstone). Only
 // async-signal-safe calls in the handler: open, write, close, sigaction, raise; the numbers are formatted by hand ----
 static char g_exit_path[1024];
-static _Atomic int g_exit_written;
 static struct sigaction g_exit_prev[NSIG];
 static const int g_exit_sigs[] = {SIGSEGV, SIGBUS, SIGILL, SIGTRAP, SIGABRT, SIGFPE};
 static size_t rec_str(char *b, size_t n, const char *s) { while (*s) b[n++] = *s++; return n; }
@@ -161,6 +199,10 @@ static void on_exit_signal(int sig, siginfo_t *si, void *uc_) {
 #endif
         n = rec_str(b, n, "\n");
         exit_append(b, n);
+        if (atomic_load(&g_mirror_fd) >= 0) {
+            for (int i = 0; i < 500 && atomic_exchange(&g_mirror_busy, 1); i++) sched_yield();
+            mirror_drain_locked();
+        }
     }
     // On to the handler before this one (debuggerd's): a fault returns and runs the instruction again into it, the others are raised again (as crash.c does)
     sigaction(sig, &g_exit_prev[sig], NULL);
@@ -195,7 +237,9 @@ static void *host_thread(void *p) {
     int rc = nxhost_main(g_run.argc, g_run.argv);
     fprintf(stderr, "[nxlaunch] nxhost_main returned %d: the game ended\n", rc);
     { char b[48]; size_t n = rec_str(b, 0, "state=host_exit\nrc="); if (rc < 0) { b[n++] = '-'; n = rec_num(b, n, (unsigned long long)-(long long)rc, 0); } else n = rec_num(b, n, (unsigned)rc, 0); b[n++] = '\n'; exit_append(b, n); }
+    mirror_drain();
     struct timespec ts = {0, 300000000}; nanosleep(&ts, NULL);   // logcat_tail's last lines
+    mirror_drain();
     _exit(rc);   // the host cannot be started twice in one process: the game process ends with it
 }
 static char *jstr(JNIEnv *env, jstring s) { const char *c = (*env)->GetStringUTFChars(env, s, NULL); char *r = strdup(c ? c : ""); if (c) (*env)->ReleaseStringUTFChars(env, s, c); return r; }
@@ -512,6 +556,13 @@ JNIEXPORT jstring JNICALL Java_dev_nxnative_android_Native_readiness(JNIEnv *env
 // ---- The graphics selftest (SelftestActivity, in a process of its own): no host start, only the log and nxhost_vk_selftest ----
 JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_openLog(JNIEnv *env, jclass cls, jstring log) {
     (void)cls; char *lp = jstr(env, log); int r = log_open(lp); free(lp); return r;
+}
+JNIEXPORT void JNICALL Java_dev_nxnative_android_Native_mirrorLog(JNIEnv *env, jclass cls, jint fd) {
+    (void)env; (void)cls;
+    if (fd < 0) return;
+    int prev = atomic_exchange(&g_mirror_fd, (int)fd);
+    if (prev >= 0 && prev != fd) close(prev);
+    mirror_drain();
 }
 JNIEXPORT jboolean JNICALL Java_dev_nxnative_android_Native_hasSelftest(JNIEnv *env, jclass cls) { (void)env; (void)cls; return nxhost_vk_selftest != NULL; }
 // PEANUTS: the selftest's environment (the picked GPU driver: DM_VK_DRIVER), set before its Vulkan device is made and written to its log, as start does for a game

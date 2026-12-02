@@ -866,7 +866,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         badDriverLine = bad == null ? null : KnownDrivers.logLine(bad, ownPick ? picked.label() : null);
         // PEANUTS end
         String report = Readiness.report(ReadinessActivity.header(this, (p != null ? p.name + " " : "") + id + " (start-up check)"), f, l);
-        try { Files.write(new File(getExternalFilesDir(null), "readiness-" + id + ".txt").toPath(), report.getBytes(StandardCharsets.UTF_8)); } catch (IOException ignored) { /* the screen's report leaves it out */ }
+        try { File rf = new File(getExternalFilesDir(null), "readiness-" + id + ".txt"); Files.write(rf.toPath(), report.getBytes(StandardCharsets.UTF_8)); dev.peanuts.DownloadLogMirror.mirror(this, "readiness-" + id + ".txt", rf); } catch (IOException ignored) { /* the screen's report leaves it out */ }
         readinessDone = true;
         List<Readiness.Check> fails = Readiness.of(l, Readiness.Status.FAIL), warns = Readiness.of(l, Readiness.Status.WARNING);
         String gpu = "GPU：" + Readiness.gpu(f) + "\n内存：" + f.get("ram_gib") + " GiB（Android 报告的容量）。";
@@ -995,6 +995,17 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         dev.peanuts.ui.StartCover.add(this, rootView, rootView.indexOfChild(pausedView), overlay, this::end);   // PEANUTS: Smooth Experience's start screen in place of the log's lines (dev.peanuts.ui.StartCover)
         File game = new File(getIntent().getStringExtra("game")), packDir = new File(getIntent().getStringExtra("pack"));
         File files = getExternalFilesDir(null);
+        // PEANUTS: open & mirror the run log immediately (once per run, before Pack.read / readinessHold / saveDir) so early errors & Vulkan readiness output reach the log
+        if (log == null) {
+            log = new File(LogProvider.dir(this), id + "-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date()) + ".log");
+            pruneLogs(id);
+            ExitWatch.log(log);
+            if (Native.isLoaded() && Native.openLog(log.getPath()) == 0) {
+                Native.mirrorLog(dev.peanuts.DownloadLogMirror.openFd(this, "logs/" + log.getName()));
+                Native.note("start: " + name + " (" + id + "), nxnative " + BuildConfig.VERSION_NAME + " (" + BuildConfig.NX_COMMIT + ")");
+            }
+            dev.peanuts.StartupLog.log("game", "start: " + id + " log=" + log.getName());
+        }
         try {
             Pack pack = Pack.read(packDir);
             String romfs = pack.romfsPath(game);   // a folder's RomFS folder, or <file>.nup:<selector>/romfs (NUP.md)
@@ -1027,9 +1038,6 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             // every link failed there and no game saw its DLC (docs/reference/packing.md "DLC links in shared storage"). Their targets stay where they are
             File aoc = aocLinks(mkdirs(new File(getFilesDir(), "aoc/" + id)), game, pack, nupFd);
             Pack.removeDir(new File(files, "aoc/" + id));   // the folder earlier builds used (empty, or links on a device that took them)
-            log = new File(LogProvider.dir(this), id + "-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date()) + ".log");
-            pruneLogs(id);
-            ExitWatch.log(log);
             List<String> env = new ArrayList<>(List.of(
                     "DM_ROMFS=" + romfs, "DM_SAVE=" + save, "DM_TEMP=" + temp, "DM_ROOT=" + root, "DM_AOC_DIR=" + aoc,
                     "HOME=" + files, "TMPDIR=" + getCacheDir(), "DM_BUILD_COMMIT=" + BuildConfig.NX_COMMIT,
@@ -1299,6 +1307,10 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
      * this game's host (the next Play of another game would land in it, Native.load) and the save's lock
      */
     private void fail(String why) {
+        dev.peanuts.StartupLog.log("game", "start failed: " + why);   // PEANUTS
+        if (Native.isLoaded() && log != null) Native.note("[RED] start failed: " + why);   // PEANUTS
+        dev.peanuts.StartupLog.syncNow();   // PEANUTS
+        if (log != null && log.isFile()) dev.peanuts.DownloadLogMirror.mirrorSync(this, "logs/" + log.getName(), log);   // PEANUTS
         if (dev.peanuts.build.ShaderCapture.active(this)) { dev.peanuts.build.ShaderCapture.failure(this, why); end(); return; }
         new AlertDialog.Builder(this).setTitle("无法启动 " + getIntent().getStringExtra("name")).setMessage(why)
                 .setPositiveButton("确定", (d, w) -> end()).setCancelable(false).show();

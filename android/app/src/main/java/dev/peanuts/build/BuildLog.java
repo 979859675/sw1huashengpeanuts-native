@@ -22,6 +22,11 @@ public final class BuildLog {
     public static final String START = "[start] ", END = "[end] ";
     private static final String TITLE = "[0-9A-F]{16}";
 
+    /** Hook notified after a write (and after a rolled-over .1.log). Pure Java: no Android types. */
+    public interface OnWrite { void onWrite(File file); }
+    private static volatile OnWrite listener;
+    public static void onWrite(OnWrite cb) { listener = cb; }
+
     private BuildLog() {}
 
     /** A title ID as the file names have it (upper case), or null when it is not one */
@@ -42,6 +47,7 @@ public final class BuildLog {
         String stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT).format(new Date(now));
         StringBuilder b = new StringBuilder();
         for (String l : text.split("\n", -1)) b.append(stamp).append(' ').append(l).append('\n');
+        File rolledFile = null, logFile = null;
         try {
             if (!dir.isDirectory() && !dir.mkdirs()) return;
             File f = file(dir, titleId);
@@ -49,10 +55,18 @@ public final class BuildLog {
                 File o = older(dir, titleId);
                 if (o.exists() && !o.delete()) return;
                 if (!f.renameTo(o)) return;
+                rolledFile = o;
             }
             try (FileOutputStream out = new FileOutputStream(f, true)) { out.write(b.toString().getBytes(StandardCharsets.UTF_8)); }
+            logFile = f;
         } catch (IOException | RuntimeException e) {
             // a log line is never worth a failed build
+            return;
+        }
+        OnWrite cb = listener;
+        if (cb != null) {
+            if (rolledFile != null) try { cb.onWrite(rolledFile); } catch (RuntimeException ignored) {}
+            if (logFile != null) try { cb.onWrite(logFile); } catch (RuntimeException ignored) {}
         }
     }
 

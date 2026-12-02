@@ -63,6 +63,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        dev.peanuts.StartupLog.log("main", "onCreate saved=" + (saved != null));
         Prefs.dropXboxSwap(this);   // PEANUTS: Xbox button label swap removed
         if (saved != null) settingsPage = saved.getBoolean("settings");
         if (saved != null && saved.getString("game_settings") != null)   // a fold or unfold makes the activity again: the game's settings page stays open
@@ -1364,6 +1365,7 @@ public final class MainActivity extends Activity {
 
     void launch(Game card) {
         final Game asked = card;
+        dev.peanuts.StartupLog.log("main", "launch " + card.titleId + " game=" + card.gameDir + " pack=" + card.packDir);
         if (needAccess(new File(card.gameDir))) return;
         if (Edition.on(this, card.titleId) && Edition.offered(card)) {
             Game e = Edition.forPlay(this, card);

@@ -30,6 +30,9 @@ final class Native {
         loaded = titleId;
     }
 
+    /** PEANUTS: whether Native.load already succeeded in this process (guards fail() / early errors before Native.load). */
+    static synchronized boolean isLoaded() { return loaded != null; }
+
     /** Starts nxhost_main(args) on a thread with an 8 MB stack after setting env (KEY=VALUE) and sending stdout / stderr to logPath. 0 = started. */
     static native int start(String[] args, String[] env, String logPath, String cwd);
 
@@ -129,6 +132,9 @@ final class Native {
 
     /** Sends stdout / stderr to logPath (and logcat), without starting the host: for the selftest. 0 = done. */
     static native int openLog(String logPath);
+
+    /** PEANUTS: live mirror fd (detached from DownloadLogMirror.openFd) receiving everything written to the native log. */
+    static native void mirrorLog(int fd);
 
     /** Whether this host has nxhost_vk_selftest. */
     static native boolean hasSelftest();

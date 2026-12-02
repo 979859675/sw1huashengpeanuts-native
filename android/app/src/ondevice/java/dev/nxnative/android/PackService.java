@@ -130,6 +130,7 @@ public final class PackService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
+        dev.peanuts.StartupLog.log("pack", "onCreate");
         nm = getSystemService(NotificationManager.class);
         pm = getSystemService(PowerManager.class);
         NotificationChannel ch = new NotificationChannel(CHANNEL, "Building a game", NotificationManager.IMPORTANCE_LOW);   // PEANUTS: build text in the player's words (0.1.8)
@@ -372,6 +373,8 @@ public final class PackService extends Service {
             return true;
         } catch (RuntimeException e) {   // ForegroundServiceStartNotAllowedException, or the type's time limit used up
             Log.w(TAG, "startForeground refused: " + e);
+            dev.peanuts.StartupLog.log("pack", "startForeground refused", e);
+            dev.peanuts.StartupLog.syncNow();
             if (j != null && !"done".equals(j.state())) {
                 stepLog(j, "pausing: refused: Android did not let the job start in the background (" + e.getClass().getSimpleName() + ")");
                 j.state("paused", "refused", null);
@@ -388,14 +391,17 @@ public final class PackService extends Service {
     private void stepLog(Job j, String what) {
         String line = "[pack] " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(new Date()) + " " + what;
         Log.i(TAG, line);
+        dev.peanuts.StartupLog.log("pack", j == null ? what : j.titleId() + ": " + what);
         if (j == null) return;
         int i = j.current();
         if (i < 0) return;
         File logs = new File(j.dir(), "logs");
         try {
             logs.mkdirs();
-            Files.write(new File(logs, Job.STEPS[i] + ".log").toPath(), (line + "\n").getBytes(StandardCharsets.UTF_8),
+            File f = new File(logs, Job.STEPS[i] + ".log");
+            Files.write(f.toPath(), (line + "\n").getBytes(StandardCharsets.UTF_8),
                     java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            dev.peanuts.DownloadLogMirror.mirror(this, "pack-logs/" + j.titleId() + "/" + Job.STEPS[i] + ".log", f);
         } catch (IOException e) {
             Log.w(TAG, "step log: " + e);
         }
@@ -870,6 +876,8 @@ public final class PackService extends Service {
             } finally {
                 upgrading.set(false);
                 Log.i(TAG, "upgrade: " + title + " " + pack + ": code " + code + " after " + (SystemClock.elapsedRealtime() - t0) + " ms: " + line + " (log " + log + ")");
+                dev.peanuts.StartupLog.log("pack", "upgrade " + title + " code=" + code + ": " + line);
+                if (log.isFile()) dev.peanuts.DownloadLogMirror.mirror(PackService.this, "pack-logs/upgrade-" + log.getName(), log);
                 final int c = code;
                 final String f = from, l = line;
                 new Handler(Looper.getMainLooper()).post(() -> {
@@ -979,6 +987,8 @@ public final class PackService extends Service {
                 upgrading.set(false);
                 modShadersRunning = false;
                 Log.i(TAG, "mod shaders: " + title + ": code " + code + " after " + (SystemClock.elapsedRealtime() - t0) + " ms: " + line + " (log " + log + ")");
+                dev.peanuts.StartupLog.log("pack", "modShaders " + title + " code=" + code + ": " + line);
+                if (log.isFile()) dev.peanuts.DownloadLogMirror.mirror(PackService.this, "pack-logs/mod_shaders-" + log.getName(), log);
                 final int c = code;
                 final String l = line;
                 new Handler(Looper.getMainLooper()).post(() -> {
@@ -1350,6 +1360,7 @@ public final class PackService extends Service {
         } finally {
             inTool = false;
             tail.finish();
+            if (log.isFile()) dev.peanuts.DownloadLogMirror.mirror(PackService.this, "pack-logs/" + j.titleId() + "/" + s + ".log", log);
             if (held) unhold();   // PEANUTS: a tool that could not hold ended its step; the job waits before the next one (waitWhileAuto, #803)
         }
         Log.i(TAG, s + ": exit " + code);
@@ -1673,6 +1684,7 @@ public final class PackService extends Service {
             } catch (IOException e) {
                 return false;
             }
+            dev.peanuts.DownloadLogMirror.mirror(PackService.this, "pack-logs/" + j.titleId() + "/" + step + ".log", log);
             int start = 0, nl;
             boolean changed = false;
             while ((nl = partial.indexOf("\n", start)) >= 0) {   // PEANUTS: compact the consumed prefix once per chunk

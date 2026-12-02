@@ -132,6 +132,11 @@ public final class BuildLogShare {
             }
             String lc = logcat();
             z.text("logcat.txt", lc);
+            File[] appLogs = dev.peanuts.StartupLog.dir(c).listFiles((d, n) -> n.endsWith(".log"));
+            if (appLogs != null) {
+                Arrays.sort(appLogs, Comparator.comparing(File::getName));
+                for (File f : appLogs) z.file("app-logs/" + f.getName(), f);
+            }
             List<String> exits = new ArrayList<>();
             Map<String, String> traces = new LinkedHashMap<>();
             exits(c, exits, traces);

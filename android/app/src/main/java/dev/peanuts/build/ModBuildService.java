@@ -88,6 +88,7 @@ public final class ModBuildService extends Service {
             startForeground(NOTE, note(0, "Starting"), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
         } catch (RuntimeException e) {
             Log.w(TAG, "startForeground refused (modded): " + e);
+            dev.peanuts.StartupLog.log("main", "ModBuildService startForeground refused", e);
             ModBuildPipeline.finish(id, false, "Android did not let the build with mods start in the background. Open the app and try again.", BuildListener.OTHER);
             stopSelf(startId);
             return START_NOT_STICKY;

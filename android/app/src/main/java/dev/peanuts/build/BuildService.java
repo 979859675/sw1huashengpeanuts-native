@@ -175,6 +175,7 @@ public final class BuildService extends Service {
             nm.cancel(PARKED);   // the service's own notification shows the wait now
         } catch (RuntimeException e) {   // ForegroundServiceStartNotAllowedException, or the manifest lacks the service type
             Log.w(TAG, "startForeground refused: " + e);
+            dev.peanuts.StartupLog.log("main", "BuildService startForeground refused", e);
             BuildQueue.Item next = q.next();
             if (next != null) BuildLogShare.line(this, next.titleId(), "queue: Android refused the build's foreground service (" + e + "): the game waits in the queue until the app is opened");
             BuildPipeline.notStarted();

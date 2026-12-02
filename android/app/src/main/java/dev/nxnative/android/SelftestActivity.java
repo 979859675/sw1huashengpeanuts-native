@@ -33,7 +33,20 @@ public final class SelftestActivity extends Activity implements SurfaceHolder.Ca
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        Native.load(Profile.first().titleId);   // any game's host has the selftest: the APK's first game's
+        dev.peanuts.StartupLog.log("selftest", "onCreate");
+        try {
+            Native.load(Profile.first().titleId);   // any game's host has the selftest: the APK's first game's
+        } catch (RuntimeException e) {
+            dev.peanuts.StartupLog.log("selftest", "Native.load failed", e);
+            dev.peanuts.StartupLog.syncNow();
+            status = new TextView(this);
+            status.setTextColor(Color.RED);
+            status.setTextSize(18);
+            status.setPadding(24, 48, 24, 24);
+            status.setText("失败：" + e.getMessage());
+            setContentView(status);
+            return;
+        }
         FrameLayout root = new FrameLayout(this);
         SurfaceView surface = new SurfaceView(this);
         surface.getHolder().addCallback(this);
@@ -49,7 +62,9 @@ public final class SelftestActivity extends Activity implements SurfaceHolder.Ca
         root.addView(new TouchControls(this, Native.hasInput()), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
         File log = new File(LogProvider.dir(this), "selftest-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date()) + ".log");
-        if (Native.openLog(log.getPath()) != 0) { status.setText("失败：无法打开日志文件 " + log); return; }
+        if (Native.openLog(log.getPath()) != 0) { dev.peanuts.StartupLog.log("selftest", "openLog failed: " + log); dev.peanuts.StartupLog.syncNow(); status.setText("失败：无法打开日志文件 " + log); return; }
+        Native.mirrorLog(dev.peanuts.DownloadLogMirror.openFd(this, "logs/" + log.getName()));
+        dev.peanuts.StartupLog.log("selftest", "log opened: " + log.getName());
         Native.note("graphics selftest: nxnative " + BuildConfig.VERSION_NAME + " (" + BuildConfig.NX_COMMIT + "); device " + Build.MANUFACTURER + " " + Build.MODEL
                 + ", Android " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + "), " + Build.SUPPORTED_ABIS[0]);
         status.setText(Native.hasSelftest() ? "图形自检：正在等待显示表面就绪" : "失败：当前宿主不包含 nxhost_vk_selftest");
@@ -67,6 +82,8 @@ public final class SelftestActivity extends Activity implements SurfaceHolder.Ca
             Native.note("graphics selftest: GPU driver: " + (drv == null ? "system" : drv.label() + " (" + drv.dir + ")"));
             Native.selftestEnv(drv == null ? new String[0] : new String[] {"DM_VK_DRIVER=" + drv.dir.getPath()});
             int rc = Native.selftest(h.getSurface(), FRAMES);
+            dev.peanuts.StartupLog.log("selftest", "selftest finished rc=" + rc);
+            dev.peanuts.StartupLog.syncNow();
             ui.post(() -> {
                 status.setTextColor(rc == 0 ? Color.GREEN : Color.RED);
                 status.setText((rc == 0 ? "通过" : "失败") + "（返回码 " + rc + "）\n按返回键退出；“分享日志”可发送本次运行日志。");
