@@ -898,7 +898,7 @@ int main(void) {
 
         // PEANUTS: branch into empty code cave refused; non-contiguous branch + cave atomic under stopped_in; PN_QMAX overflow deferring branch-to-zero until cave populates
         if (mprotect(img, 0x4000, PROT_READ | PROT_WRITE)) { perror("text read + write"); return 1; }
-        wr32(0x420, 0xD503201F); wr32(0x424, 0x2A0003E1); wr32(0x600, 0);
+        wr32(0x420, 0xD503201F); wr32(0x424, 0x2A0003E1); wr32(0x428, 0x2A0003E1); wr32(0x600, 0);
         wr32(0x430, 0x2A0003E2); wr32(0x620, 0); wr32(0x624, 0);
         wr32(0x444, 0x2A0003E3);
         memset(img + 0x0800, 0, 0x2200);
@@ -906,6 +906,7 @@ int main(void) {
         pn_forget();
         const char *safe_txt =
             "[BadCave]\n04000000 00000420 D503201F\n04000000 00000424 14000077\n"      // B main+0x600 (0x00000000!)
+            "[BadDataBranch]\n04000000 00000428 140012F6\n"                           // B main+0x5000 (non-executable data!)
             "[GoodCave]\n04000000 00000424 14000077\n04000000 00000600 D65F03C0\n"     // B main+0x600 + RET at 0x600
             "[HookCave]\n04000000 00000430 1400007C\n08000000 00000620 D65F03C0 D503201F\n"
             "[BigCave]\n"
@@ -920,6 +921,9 @@ int main(void) {
         dm_cheat_toggle(at("BadCave", 0)); cheats_pass();
         CHECK(rd32(0x420) == 0xD503201F && rd32(0x424) == 0x2A0003E1 && stops == s0 && strstr(ROW("BadCave"), "BadCave\trefused\t"),
               "branch into unpopulated 0x00000000 word refused before any stop or partial write");
+        dm_cheat_toggle(at("BadDataBranch", 0)); cheats_pass();
+        CHECK(rd32(0x428) == 0x2A0003E1 && stops == s0 && strstr(ROW("BadDataBranch"), "BadDataBranch\trefused\t"),
+              "branch into non-executable data section refused before any stop");
         dm_cheat_toggle(at("GoodCave", 0)); cheats_pass();
         CHECK(rd32(0x424) == 0x14000077 && rd32(0x600) == 0xD65F03C0 && stops == s0 + 1,
               "branch into populated code cave written atomically in one stop");

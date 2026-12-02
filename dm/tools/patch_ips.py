@@ -124,18 +124,53 @@ def _branch_target(insn, addr):
     return None
 
 
-def validate_branches(orig, patched, text_end):
-    """PEANUTS: reject any modified 4-byte instruction in [0, text_end) that branches directly to an
-    unpopulated 0x00000000 word inside [0, text_end) (e.g. a broken branch to an empty code cave)."""
+def _patch_owner(patch_paths, off):
+    for path in reversed(patch_paths or ()):
+        try:
+            with open(path, 'rb') as f:
+                raw = f.read()
+            recs = ips.parse_pchtxt(raw.decode('utf-8', errors='replace')) if path.lower().endswith('.pchtxt') else ips.parse(raw)
+        except (ips.Error, OSError):
+            continue
+        for r in recs:
+            at, d = r.offset - ips.NSO_HEADER, r.data
+            if at < 0: at, d = 0, d[-at:]
+            if d and at < off + 4 and at + len(d) > off:
+                return path
+    return None
+
+
+def _branch_error(patch_paths, off, msg):
+    who = _patch_owner(patch_paths, off) if patch_paths else None
+    return ips.Error(f'{who}: {msg}' if who else msg)
+
+
+def validate_branches(orig, patched, text_end, ro_off=None, mod_size=None, patch_paths=None):
+    """PEANUTS: reject any modified 4-byte instruction in [0, text_end) that branches to an
+    unpopulated 0x00000000 word or outside executable text inside the module (e.g. a broken branch
+    to an empty code cave, page-tail padding, rodata/data, or bss)."""
     limit = min(text_end, len(orig), len(patched)) & ~3
+    img_end = min(len(orig), len(patched)) & ~3
+    rx = min((text_end + 0x3FFF) & ~0x3FFF, img_end) & ~3
+    code_hi = min(rx, ro_off & ~3) if ro_off is not None and ro_off >= 0 else rx
     for off in range(0, limit, 4):
         w0 = struct.unpack_from('<I', orig, off)[0]
         w1 = struct.unpack_from('<I', patched, off)[0]
         if w0 == w1: continue
         tgt = _branch_target(w1, off)
-        if tgt is None or tgt < 0 or tgt + 4 > limit or (tgt & 3): continue
-        if struct.unpack_from('<I', patched, tgt)[0] == 0:
-            raise ips.Error(f'branch at {off:#x} points to unpopulated 0x00000000 at {tgt:#x}')
+        if tgt is None: continue
+        is_uncond = (w1 & 0x7C000000) == 0x14000000
+        if tgt & 3:
+            raise _branch_error(patch_paths, off, f'branch at {off:#x} points to misaligned offset {tgt:#x}')
+        if 0 <= tgt and tgt + 4 <= img_end:
+            if tgt + 4 > code_hi:
+                raise _branch_error(patch_paths, off, f'branch at {off:#x} points outside executable text ({code_hi:#x}) to {tgt:#x}')
+            if struct.unpack_from('<I', patched, tgt)[0] == 0:
+                raise _branch_error(patch_paths, off, f'branch at {off:#x} points to unpopulated 0x00000000 at {tgt:#x}')
+        elif not is_uncond:
+            raise _branch_error(patch_paths, off, f'conditional branch at {off:#x} points outside executable text ({code_hi:#x}) to {tgt:#x}')
+        elif mod_size is not None and img_end <= tgt < mod_size:
+            raise _branch_error(patch_paths, off, f'branch at {off:#x} points into uninitialized bss at {tgt:#x}')
 
 
 def write_nso(mod, image, path):
@@ -180,7 +215,8 @@ def main(argv):
         return 0
     try:
         image = apply_patches(mod.image, paths)
-        validate_branches(mod.image, image, mod.text_end)
+        validate_branches(mod.image, image, mod.text_end, ro_off=mod.segments[1][0],
+                          mod_size=mod.segments[2][0] + mod.segments[2][1] + mod.bss, patch_paths=paths)
     except ips.Error as e:
         sys.exit(f'[RED] {e}')
     write_nso(mod, image, out)

@@ -109,6 +109,61 @@ class ApplyModPatches(unittest.TestCase):
             with self.assertRaises(pa.Error):
                 pa.apply_mod_patches('main', src, [patches], out)
 
+    def test_broken_branch_to_zero_in_pchtxt_is_rejected_by_apply_mod_patches(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            src = d / 'main'
+            src.write_bytes(make_nso(segs=(bytes(len(TEXT)), RO, DATA), build_id=BUILD_ID))
+            patches = d / 'patches'; patches.mkdir()
+            bad = patches / 'broken.pchtxt'
+            # B +0x100 from 0x20 -> 0x120 (0x00000000)
+            bad.write_text(f'@nsobid-{BUILD_ID16}\n@flag offset_shift 0x100\n@enabled\n00000020 40000014\n', encoding='utf-8')
+            out = d / 'out'; out.mkdir()
+            with self.assertRaises(pa.Error) as c:
+                pa.apply_mod_patches('main', src, [patches], out)
+            self.assertIn('0x00000000', str(c.exception))
+            self.assertIn('broken.pchtxt', str(c.exception))
+            self.assertFalse((out / '.mod-src' / 'main' / 'main').exists())
+
+    def test_populated_cave_and_cross_module_branch_are_accepted(self):
+        raw = make_nso(segs=(bytes(len(TEXT)), RO, DATA), build_id=BUILD_ID)
+        mod = nso.load(raw)
+        mod_size = mod.segments[2][0] + mod.segments[2][1] + mod.bss
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            src = d / 'main'; src.write_bytes(raw)
+            patches = d / 'patches'; patches.mkdir()
+            far_b = 0x14000000 | ((mod_size + 0x1000 - 0x40) >> 2)
+            (patches / (BUILD_ID16 + '.ips')).write_bytes(ips.build([
+                (0x100 + 0x20, struct.pack('<I', 0x14000040)),
+                (0x100 + 0x120, struct.pack('<I', 0xD65F03C0)),
+                (0x100 + 0x40, struct.pack('<I', far_b)),
+            ]))
+            out = d / 'out'; out.mkdir()
+            got = pa.apply_mod_patches('main', src, [patches], out)
+            self.assertTrue(got.is_file())
+
+
+class ModToolsKey(unittest.TestCase):
+    def test_mod_tools_key_tracks_build_rows_only_and_patches(self):
+        import types
+        with tempfile.TemporaryDirectory() as d:
+            gdir = Path(d)
+            gt = gdir / 'game.tsv'
+            pp = gdir / 'patches.py'
+            gt.write_text('name\tTest\nbuild\tv1\t1.0.0\tmain=aa\tsdk=bb\ngpu_timestamps\tsegment\n', encoding='utf-8')
+            pp.write_text('# patches\n', encoding='utf-8')
+            g = types.SimpleNamespace(dir=gdir)
+            k0 = pa.mod_tools_key(g)
+            self.assertEqual(len(k0), 16)
+            gt.write_text('name\tTest\nbuild\tv1\t1.0.0\tmain=aa\tsdk=bb\ngpu_timestamps\tsubmission\n', encoding='utf-8')
+            self.assertEqual(pa.mod_tools_key(g), k0)
+            gt.write_text('name\tTest\nbuild\tv1\t1.0.0\tmain=cc\tsdk=bb\n', encoding='utf-8')
+            self.assertNotEqual(pa.mod_tools_key(g), k0)
+            gt.write_text('name\tTest\nbuild\tv1\t1.0.0\tmain=aa\tsdk=bb\ngpu_timestamps\tsegment\n', encoding='utf-8')
+            pp.write_text('# changed\n', encoding='utf-8')
+            self.assertNotEqual(pa.mod_tools_key(g), k0)
+
 
 class ModMemoryRows(unittest.TestCase):
     """Which titles' builds with mods get a profile.bin of their own for mod_memory.tsv's numbers alone (a mod that adds no module)"""

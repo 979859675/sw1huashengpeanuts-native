@@ -40,6 +40,7 @@ sys.path.insert(0, str(REPO / 'dm/gfx/tools'))
 import dmsh_chain
 
 REWRITER = ('patch_nso.py', 'nso.py', 'nso_code.py', 'nso_asm.py', 'nso_match.py', 'sdk_patches.py', 'ue_cvar.py', 'ue_malloc.py', 'fps_target.py', 'ue_region.py', 'loader_census.py')
+MOD_TOOLS_EXTRA = ('ips.py', 'patch_ips.py', 'xmod.py')
 FORMAT = 1   # pack.tsv format; the launcher refuses another
 
 
@@ -212,6 +213,17 @@ def build_rows(b):
 
 
 def part(h, name, b): h.update(name.encode() + b'\0' + b)
+
+
+def mod_tools_key(g):
+    """PEANUTS: digest of the rewriter, mod-patcher tools, pack_android.py and this profile's rewrite inputs for modded variant staleness checks (RewriteKey.modToolsKey)."""
+    h = hashlib.sha256()
+    for f in REWRITER + MOD_TOOLS_EXTRA: part(h, f, (REPO / 'dm/tools' / f).read_bytes())
+    part(h, 'scripts/pack_android.py', (REPO / 'scripts/pack_android.py').read_bytes())
+    pp = g.dir / 'patches.py'
+    if pp.is_file(): part(h, 'patches.py', pp.read_bytes())
+    part(h, ROWS, build_rows((g.dir / 'game.tsv').read_bytes()))
+    return h.hexdigest()[:16]
 
 
 def rewrite_key(src, g):
@@ -500,12 +512,16 @@ def apply_mod_patches(name, src, patch_dirs, out, changed=None):
         return src
     try:
         image = patch_ips.apply_patches(mod.image, paths)
+        patch_ips.validate_branches(mod.image, image, mod.text_end, ro_off=mod.segments[1][0],
+                                    mod_size=mod.segments[2][0] + mod.segments[2][1] + mod.bss, patch_paths=paths)
     except ips_mod.Error as e:
         raise Error(f'{name}: {e}') from None
     dest_dir = out / '.mod-src' / name
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / name
-    patch_ips.write_nso(mod, image, str(dest))
+    tmp = dest_dir / (name + '.tmp')
+    patch_ips.write_nso(mod, image, str(tmp))
+    os.replace(tmp, dest)
     if changed is not None:
         import xmod
         changed += xmod.changed_words(mod.image, image, mod.text_end)
@@ -1473,7 +1489,7 @@ def main():
                 *[('aoc', f'{pack_dump.dlc_index(tid, app)}\t{rel(p)}') for tid, p in sorted(dlc.items())],
                 # program n > 0: which program it is, the application (its save and add-ons), and each program index's RomFS (DM_ROMFS_PROGRAM_<i>: 0 is the game's, "conorig")
                 *([('program', str(a.program)), ('application', f'{app0:016X}'), ('romfs_program', f'0\t{rel(conorig)}'), ('romfs_program', f'{a.program}\t{rel(romfs)}')] if a.program else []),
-                *([('shaders', shaders.relative_to(out).as_posix())] if shaders else []), *[('scene_res', f'{n}\t{p}') for n, p in scenes], *[('variant', f'{v}\t{p}') for v, p in ready], ('packer', commit()), *([('made_by', a.made_by)] if a.made_by else [])]   # PEANUTS: variant rows
+                *([('shaders', shaders.relative_to(out).as_posix())] if shaders else []), *[('scene_res', f'{n}\t{p}') for n, p in scenes], *[('variant', f'{v}\t{p}') for v, p in ready], ('packer', commit()), *([('mod_tools', mod_tools_key(g))] if a.modules or mod_exefs or mod_patches_by_name or a.mod_nro else []), *([('made_by', a.made_by)] if a.made_by else [])]   # PEANUTS: variant rows, mod_tools
         stage('listing the build\'s files')
         tmp = out / 'pack.tsv.partial'
         write_lf(tmp, ''.join(f'{k}\t{v}\n' for k, v in rows)); os.replace(tmp, out / 'pack.tsv')

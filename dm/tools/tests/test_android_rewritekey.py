@@ -33,10 +33,11 @@ def key_with(tree, files, src, gdir, game_tsv=None, v1=False):   # the key over 
     return h.hexdigest() + ' target=android'
 
 
-def java_keys(t, tree, mod, pack_game=None):   # RewriteKey.keys on the JVM (RewriteKeyJvmTest)
+def java_keys(t, tree, mod, pack_game=None, mod_tools=False):   # RewriteKey.keys on the JVM (RewriteKeyJvmTest)
     classes = t / 'classes'
     if not classes.is_dir(): subprocess.run(['javac', '-Xlint:all', '-Werror', '-d', str(classes), str(SRC), str(TEST)], check=True, capture_output=True, text=True)
-    r = subprocess.run(['java', *([f'-Dpack.game={pack_game}'] if pack_game else []), '-cp', str(classes), 'dev.nxnative.android.RewriteKeyJvmTest', str(tree), str(mod),
+    props = ([f'-Dpack.game={pack_game}'] if pack_game else []) + (['-Dmod.tools=true'] if mod_tools else [])
+    r = subprocess.run(['java', *props, '-cp', str(classes), 'dev.nxnative.android.RewriteKeyJvmTest', str(tree), str(mod),
                         f'dm/games/{GAME}/', 'main', *pack_android.REWRITER], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     return r.stdout.split('\n')[:-1]
@@ -47,7 +48,9 @@ class Tree(unittest.TestCase):   # a tree of rewriter files (two with earlier eq
         self.t = Path(tempfile.mkdtemp(prefix='rwkey_'))
         self.tree = self.t / 'tree'
         tools = self.tree / 'dm/tools'; (tools / 'rewriter_equiv').mkdir(parents=True)
-        for f in pack_android.REWRITER: (tools / f).write_bytes(b'current ' + f.encode())
+        for f in pack_android.REWRITER + pack_android.MOD_TOOLS_EXTRA: (tools / f).write_bytes(b'current ' + f.encode())
+        (self.tree / 'scripts').mkdir(parents=True)
+        (self.tree / 'scripts/pack_android.py').write_bytes(b'current pack_android.py')
         (tools / 'rewriter_equiv/patch_nso.py.aaaaaaaaaaaa').write_bytes(b'old patch_nso')
         (tools / 'rewriter_equiv/nso.py.bbbbbbbbbbbb').write_bytes(b'old nso')
         (tools / 'rewriter_equiv/README').write_bytes(b'not a rewriter file')   # no <file>.<commit> of a REWRITER file: ignored
@@ -87,9 +90,12 @@ class Equiv(Tree):
 
     @unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')
     def test_java_same_keys(self):
-        jk = java_keys(self.t, self.tree, self.mod)
+        lines = java_keys(self.t, self.tree, self.mod, mod_tools=True)
+        jk = [l for l in lines if not l.startswith('MOD_TOOLS:')]
+        mt = [l[10:] for l in lines if l.startswith('MOD_TOOLS:')][0]
         self.assertEqual(sorted(jk), sorted(self.py_keys()))
         self.assertEqual(jk[0], self.py_keys()[0])
+        self.assertEqual(mt, pack_android.mod_tools_key(types.SimpleNamespace(dir=self.gdir)))
         self.assertIn(key_with(self.tree, self.swap('patch_nso.py', b'old patch_nso'), self.mod, self.gdir), jk)
         self.assertNotIn(key_with(self.tree, self.swap('patch_nso.py', b'unrelated bytes'), self.mod, self.gdir), jk)
 

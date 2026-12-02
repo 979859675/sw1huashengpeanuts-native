@@ -27,4 +27,9 @@ public final class GameFilesBridge {
         Nup.Node x = nup.lookup(p, (r.sub.isEmpty() ? "romfs" : r.sub) + "/" + path);
         return x == null || x.dir ? null : nup.read(x, -1);
     }
+
+    /** Whether a modded variant pack is stale relative to the normal pack or this APK's rewriter/mod-patcher tools; null when current or not checkable. */
+    public static String variantStale(android.content.Context c, String titleId, File normalPack, File variantPack) {
+        return PackCheck.variantStale(c, titleId, normalPack, variantPack);
+    }
 }

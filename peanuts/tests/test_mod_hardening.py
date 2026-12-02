@@ -360,10 +360,10 @@ class ModHardeningTest(unittest.TestCase):
     def test_a_pchtxt_is_checked_by_the_build_id_inside(self):
         staging = self.dir / 'staging'
         f = staging / 'Sixty' / 'exefs' / '1.0.0.pchtxt'   # the emulators' "load" layout, named by the game version
-        f.parent.mkdir(parents=True); f.write_text(f'\ufeff@nsobid-{BUILD}\n\n@flag offset_shift 0x100\n@enabled\n00001234 1F2003D5\n', encoding='utf-8')
+        f.parent.mkdir(parents=True); f.write_text(f'\ufeff@nsobid-{BUILD} // 1.0.0 comment\n\n@flag offset_shift 0x100\n@enabled\n00001234 1F2003D5\n', encoding='utf-8')
         self.assertEqual(self.run_cmd('import', staging, self.mods, TITLE, 'x', BUILD), 'ok: Sixty code')
         self.assertTrue((self.mods / 'Sixty' / 'exefs' / '1.0.0.pchtxt').is_file())
-        f.write_text('@nsobid-' + 'AB' * 20 + '\n@enabled\n00001234 1F2003D5\n')
+        f.write_text('@nsobid-' + 'AB' * 20 + ' # comment\n@enabled\n00001234 1F2003D5\n')
         self.assertTrue(self.run_cmd('import', staging, self.mods, TITLE, 'x', BUILD).startswith('error: This mod is for another game'))
 
     def test_a_patch_named_by_the_first_16_digits_is_this_games(self):

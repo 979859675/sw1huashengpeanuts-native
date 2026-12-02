@@ -1392,6 +1392,7 @@ public final class MainActivity extends Activity {
                 stale = !plain;
             }
         }
+        if (notBuilt[0] && !stale) stale = dev.peanuts.settings.ModsSection.variantBuilt(this, g0.titleId, g0.gameDir, g0.packDir);
         if (notBuilt[0] || stale) { modsNotReady(asked, gm, stale); return; }
         final Game g = gm;
         File saveGone = Folders.goneSave(this, g);

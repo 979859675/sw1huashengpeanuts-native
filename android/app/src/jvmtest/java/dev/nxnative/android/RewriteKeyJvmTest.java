@@ -34,5 +34,6 @@ public final class RewriteKeyJvmTest {
             }
         }, packGame);
         for (String k : keys) System.out.println(k);
+        if (Boolean.getBoolean("mod.tools")) System.out.println("MOD_TOOLS:" + RewriteKey.modToolsKey(tools, rewriter, a[2]));
     }
 }

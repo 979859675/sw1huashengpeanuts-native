@@ -265,10 +265,12 @@ static void pn_pass_end(void) {
         pn_compact_q(drop_q);
     }
 
-    // Reject branches into unpopulated code caves (0x00000000 in main's text) before any threads are stopped or pages are modified
+    // Reject branches into unpopulated code caves (0x00000000 in main's text) or non-executable data before any threads are stopped or pages are modified
     if (g_pn_nq && g_main_mod && g_main_mod->base) {
         uint64_t text_lo = (uint64_t)(uintptr_t)g_main_mod->base;
         uint64_t text_hi = text_lo + main_rx_end();
+        uint64_t img_hi = text_lo + g_main_mod->key_page_off;
+        uint64_t exec_hi = text_lo + ((g_main_mod->ro_off && g_main_mod->ro_off <= main_rx_end()) ? g_main_mod->ro_off : main_rx_end());
         for (int round = 0; round < CHEAT_MAX && g_pn_nq; round++) {
             int killed = 0;
             static uint8_t drop_q[PN_QMAX];
@@ -277,14 +279,16 @@ static void pn_pass_end(void) {
                 uint64_t addr = g_pn_q[k].addr, tgt = 0;
                 if (addr < text_lo || addr >= text_hi) continue;
                 if (!pn_branch_target(g_pn_q[k].word, addr, &tgt)) continue;
-                if (tgt < text_lo || tgt >= text_hi || (tgt & 3)) continue;
-                if (pn_eff_word(tgt) != 0) continue;
+                int non_exec = tgt >= exec_hi && tgt < img_hi;
+                int empty = !non_exec && tgt >= text_lo && tgt < text_hi && !(tgt & 3) && pn_eff_word(tgt) == 0;
+                if (!non_exec && !empty) continue;
                 pn_rec *r = pn_rec_get(addr, 0);
                 if (!r) continue;
                 for (int i = 0; i < g_ncheat && i < CHEAT_MAX; i++) {
                     if (!r->own[i] || !pn_runs(&g_cheat[i])) continue;
                     if (g_pn_qdrop[i]) { g_pn_wait[i] = 1; drop_q[k] = 1; continue; }
-                    cheat_kill(&g_cheat[i], "branch at main+0x%llX points to empty word 0x00000000 at main+0x%llX",
+                    cheat_kill(&g_cheat[i], non_exec ? "branch at main+0x%llX points outside executable text to main+0x%llX"
+                                                     : "branch at main+0x%llX points to empty word 0x00000000 at main+0x%llX",
                                (unsigned long long)(addr - text_lo), (unsigned long long)(tgt - text_lo));
                     pn_release(i, 1);
                     killed = 1;

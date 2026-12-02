@@ -380,6 +380,10 @@ public final class ModImporter {
         try {
             for (String line : Files.readAllLines(f.toPath(), java.nio.charset.StandardCharsets.ISO_8859_1)) {
                 line = line.replace("\u00EF\u00BB\u00BF", "").trim();   // a UTF-8 byte order mark, read as Latin-1 (Notepad writes one)
+                if (line.isEmpty() || line.startsWith("#") || line.startsWith("//")) continue;
+                int slash = line.indexOf("//"), hash = line.indexOf('#');
+                int cut = slash >= 0 && hash >= 0 ? Math.min(slash, hash) : Math.max(slash, hash);
+                if (cut >= 0) line = line.substring(0, cut).trim();
                 if (line.startsWith("@nsobid-")) return line.substring(8).trim();
                 if (line.startsWith("@stop")) break;
             }

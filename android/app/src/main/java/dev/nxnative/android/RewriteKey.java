@@ -25,6 +25,7 @@ final class RewriteKey {
     static final String EQUIV = "dm/tools/rewriter_equiv/";
     /** The name the build rows are hashed under (pack_android.py ROWS) */
     static final String ROWS = "game.tsv build rows";
+    static final String[] MOD_TOOLS_EXTRA = {"ips.py", "patch_ips.py", "xmod.py"};
 
     /**
      * game.tsv's build and fps_decouple rows as patch_nso.py reads them (rows split at tabs, each cell stripped, first cell "build" or "fps_decouple"), one a line (pack_android.py build_rows;
@@ -98,6 +99,33 @@ final class RewriteKey {
             out.add(s + " target=android");
         }
         return out;
+    }
+
+    /** PEANUTS: scripts/pack_android.py's mod_tools_key(), first 16 hex digits of SHA-256 over the rewriter, mod-patcher tools, pack_android.py, patches.py and buildRows(game.tsv). */
+    static String modToolsKey(Map<String, byte[]> tools, String[] rewriter, String gameDir) throws IOException {
+        MessageDigest h = sha256();
+        for (String f : rewriter) {
+            byte[] b = tools.get("dm/tools/" + f);
+            if (b == null) throw new IOException("the APK's tools have no dm/tools/" + f);
+            part(h, f, b);
+        }
+        for (String f : MOD_TOOLS_EXTRA) {
+            byte[] b = tools.get("dm/tools/" + f);
+            if (b == null) throw new IOException("the APK's tools have no dm/tools/" + f);
+            part(h, f, b);
+        }
+        byte[] pa = tools.get("scripts/pack_android.py");
+        if (pa == null) throw new IOException("the APK's tools have no scripts/pack_android.py");
+        part(h, "scripts/pack_android.py", pa);
+        byte[] pp = tools.get(gameDir + "patches.py");
+        if (pp != null) part(h, "patches.py", pp);
+        byte[] gt = tools.get(gameDir + "game.tsv");
+        if (gt == null) throw new IOException("the APK's tools have no " + gameDir + "game.tsv");
+        part(h, ROWS, buildRows(gt));
+        StringBuilder s = new StringBuilder();
+        byte[] d = h.digest();
+        for (int i = 0; i < 8; i++) s.append(String.format(Locale.ROOT, "%02x", d[i] & 0xff));
+        return s.toString();
     }
 
     private static MessageDigest sha256() throws IOException {

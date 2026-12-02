@@ -173,7 +173,49 @@ final class PackCheck {
         return out;
     }
 
-    /** dm/tools/*.py, dm/tools/rewriter_equiv/* and dm/games/&lt;id&gt;/{patches.py,game.tsv} from assets/pack/tools.zip; null without it (-PnxPackEngine=fake) */
+    /** PEANUTS: whether a modded variant pack is stale relative to the normal pack or this APK's rewriter/mod-patcher tools; null when current or not checkable. */
+    static String variantStale(Context c, String titleId, File normalPack, File variantPack) {
+        Pack vp;
+        try { vp = Pack.read(variantPack); } catch (IOException e) { return "无法读取构建包"; }
+        if (normalPack != null && new File(normalPack, "pack.tsv").isFile()) {
+            try {
+                Pack np = Pack.read(normalPack);
+                if (!vp.version.equals(np.version)) return "其对应其他游戏版本";
+                Map<String, String> nb = BuildCheck.builds(np);
+                for (Map.Entry<String, String> e : BuildCheck.builds(vp).entrySet()) {
+                    String want = nb.get(e.getKey());
+                    if (want != null && !want.equals(e.getValue())) return "其对应其他游戏版本";
+                }
+            } catch (IOException e) { /* normal pack unreadable: handled elsewhere */ }
+        }
+        if (!vp.packer.isEmpty() || vp.madeByApp()) {
+            String want = modTools(c, titleId);
+            if (want != null && !want.equals(vp.modTools)) return "其由其他版本应用构建";
+        }
+        return null;
+    }
+
+    private static final Map<String, String> modToolsCache = new HashMap<>();
+
+    static String modTools(Context c, String titleId) {
+        String key = titleId.toUpperCase(java.util.Locale.ROOT);
+        synchronized (modToolsCache) {
+            if (modToolsCache.containsKey(key)) return modToolsCache.get(key);
+        }
+        Map<String, byte[]> t = tools(c);
+        if (t == null) return null;
+        String gd = "dm/games/" + key + "/";
+        if (!t.containsKey(gd + "game.tsv") || !t.containsKey("scripts/pack_android.py")) return null;
+        try {
+            String digest = RewriteKey.modToolsKey(t, BuildConfig.NX_REWRITER.split(" "), gd);
+            synchronized (modToolsCache) { modToolsCache.put(key, digest); }
+            return digest;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** scripts/pack_android.py, dm/tools/*.py, dm/tools/rewriter_equiv/* and dm/games/&lt;id&gt;/{patches.py,game.tsv} from assets/pack/tools.zip; null without it (-PnxPackEngine=fake) */
     private static synchronized Map<String, byte[]> tools(Context c) {
         if (tools != null) return tools;
         Map<String, byte[]> out = new HashMap<>();
@@ -181,7 +223,8 @@ final class PackCheck {
             ZipEntry e;
             while ((e = z.getNextEntry()) != null) {
                 String n = e.getName();
-                boolean want = n.startsWith("dm/tools/") && n.indexOf('/', 9) < 0 || n.startsWith(RewriteKey.EQUIV) && n.indexOf('/', RewriteKey.EQUIV.length()) < 0
+                boolean want = n.equals("scripts/pack_android.py") || n.startsWith("dm/tools/") && n.indexOf('/', 9) < 0
+                        || n.startsWith(RewriteKey.EQUIV) && n.indexOf('/', RewriteKey.EQUIV.length()) < 0
                         || n.startsWith("dm/games/") && (n.endsWith("/patches.py") || n.endsWith("/game.tsv"));
                 if (want && !e.isDirectory()) out.put(n, Streams.readAll(z));   // PEANUTS: Android 12 (Streams: the same call from API 33)
             }

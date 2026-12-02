@@ -144,6 +144,12 @@ class WiringTest(unittest.TestCase):
         src = SECTION.read_text()
         self.assertNotIn('Play starts the game without', src)
         self.assertIn('完成前点击“开始游玩”会提示等待。', src)
+        self.assertIn('GameFilesBridge.variantStale(', src)
+        self.assertIn('public static boolean variantBuilt(', src)
+        self.assertIn('ModsSection.variantBuilt(', MAIN.read_text())
+        pack_check = (JAVA / 'dev/nxnative/android/PackCheck.java').read_text()
+        self.assertIn('static String variantStale(', pack_check)
+        self.assertIn('RewriteKey.modToolsKey(', pack_check)
 
 
 if __name__ == '__main__':

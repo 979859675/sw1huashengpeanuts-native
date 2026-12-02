@@ -188,16 +188,36 @@ public final class ModsSection {
     }
 
     /**
-     * Why a start cannot take the variant's pack, null when it can: there is none, its build did not finish (ModdedBuild.variantProblem), or its own profile
-     * is of another version of the app ({@link #staleProfile}). Play then waits for the build with mods (waitText); "Build with mods" says why
+     * Whether a stale variant pack already exists on disk (pack.tsv present even though {@link #variantProblem} rejected it), so Play's wait dialog
+     * says it was built for another app or game version.
+     */
+    public static boolean variantBuilt(android.content.Context c, String titleId, String gameDir, String packDir) {
+        try {
+            File p = normalPack(c, titleId, packDir == null || packDir.isEmpty() ? null : new File(packDir));
+            if (p == null || !new File(p, "pack.tsv").isFile()) return false;
+            File game = gameDir == null || gameDir.isEmpty() ? null : new File(gameDir);
+            File home = ModRuntime.home(c, titleId, game, p.getParentFile());
+            String variantId = ModStore.variantId(titleId, ModStore.enabledCodeMods(ModRuntime.mods(home, titleId)));
+            return variantId != null && new File(dev.nxnative.android.AppStorage.pack(c, variantId), "pack.tsv").isFile();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Why a start cannot take the variant's pack, null when it can: there is none, its build did not finish (ModdedBuild.variantProblem), its own profile
+     * is of another version of the app ({@link #staleProfile}), or its rewriter/mod-patcher tools or game build are out of date. Play then waits for the build
+     * with mods (waitText); "Build with mods" says why
      */
     private static String variantProblem(android.content.Context c, String titleId, File normalPack, File variantPack) {
         String why = ModdedBuild.variantProblem(variantPack);
-        if (why == null && staleProfile(c, titleId, variantPack)) why = "it was made by another version of the app";
+        if (why == null && staleProfile(c, titleId, variantPack)) why = "其由其他版本应用构建";
+        String stale = why == null ? dev.nxnative.android.GameFilesBridge.variantStale(c, titleId, normalPack, variantPack) : null;
+        if (stale != null) why = stale;
         // The shader library this app's host loads (Pack.libraryOf): the game's own pack has it and the variant, which copies the game's at its build, has not.
         // The launcher then starts its shader update for the pack it is about to play, a job of the game itself on the variant's folder
         String lib = "shaders/v-" + dev.nxnative.android.BuildConfig.NX_DMSH_VK_CHAIN + "/dmsh_vk.lib";
-        if (why == null && normalPack != null && new File(normalPack, lib).isFile() && !new File(variantPack, lib).isFile()) why = "its shaders are of another version of the app";
+        if (why == null && normalPack != null && new File(normalPack, lib).isFile() && !new File(variantPack, lib).isFile()) why = "其着色器来自其他版本应用";
         return why;
     }
 

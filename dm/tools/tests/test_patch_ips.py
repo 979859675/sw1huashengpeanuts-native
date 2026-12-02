@@ -197,6 +197,19 @@ class Pchtxt(unittest.TestCase):
             with self.assertRaises(ips.Error) as c:
                 patch_ips.apply_patches(mod.image, [str(f)])
             self.assertIn(str(f), str(c.exception))
+
+    def test_pchtxt_comments_on_nsobid_flag_and_rows(self):
+        doc = f"""@nsobid-{BUILD_ID16.upper()}0000  // TOTK 1.4.3
+@flag  offset_shift  0x100// shifted by NSO header
+@enabled // main patch
+00000004 AABB # inline hash comment
+00000010 "a//b#c" // trailing comment after quote
+@stop // end
+"""
+        self.assertEqual(ips.pchtxt_build_id(doc), BUILD_ID16.upper() + '0000')
+        self.assertEqual([(r.offset, r.data) for r in ips.parse_pchtxt(doc)], [(0x104, b'\xAA\xBB'), (0x110, b'a//b#c')])
+        doc2 = f'@nsobid-{BUILD_ID16.upper()}#comment\n@enabled\n00000104 1F2003D5\n'
+        self.assertEqual(ips.pchtxt_build_id(doc2), BUILD_ID16.upper())
 # PEANUTS end
 
 
@@ -293,13 +306,56 @@ class MainCli(unittest.TestCase):
             src.write_bytes(make_nso(segs=(bytes(text), RO, DATA), build_id=BUILD_ID))
             patches = d / 'patches'; patches.mkdir()
             # Branch at text+0x20 -> text+0x120 (+0x100 = 0x40 insns -> B 0x14000040) where target is 0x00000000
-            (patches / (BUILD_ID16 + '.ips')).write_bytes(ips.build([(0x100 + 0x20, struct.pack('<I', 0x14000040))]))
+            bad = patches / (BUILD_ID16 + '.ips')
+            bad.write_bytes(ips.build([(0x100 + 0x20, struct.pack('<I', 0x14000040))]))
             out = d / 'out.nso'
             r = subprocess.run([sys.executable, str(REPO / 'dm/tools/patch_ips.py'), str(src), str(patches), str(out)],
                                 capture_output=True, text=True)
             self.assertNotEqual(r.returncode, 0)
             self.assertIn('0x00000000', r.stdout + r.stderr)
+            self.assertIn(bad.name, r.stdout + r.stderr)
             self.assertFalse(out.exists())
+
+    def test_branch_to_page_tail_padding_or_rodata_is_rejected(self):
+        text = bytearray(len(TEXT))
+        mod_src = make_nso(segs=(bytes(text), RO, DATA), build_id=BUILD_ID)
+        mod = nso.load(mod_src)
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            src = d / 'main'; src.write_bytes(mod_src)
+            patches = d / 'patches'; patches.mkdir()
+            # Branch at text+0x20 into zero padding past text_end inside the 16 KiB RX page (text_end + 0x40)
+            tail = mod.text_end + 0x40
+            delta = (tail - 0x20) >> 2
+            (patches / (BUILD_ID16 + '.ips')).write_bytes(ips.build([(0x100 + 0x20, struct.pack('<I', 0x14000000 | delta))]))
+            out = d / 'out.nso'
+            r = subprocess.run([sys.executable, str(REPO / 'dm/tools/patch_ips.py'), str(src), str(patches), str(out)],
+                                capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertFalse(out.exists())
+            # Branch into .rodata (mod.segments[1][0] + 0x10) is also rejected
+            ro_tgt = mod.segments[1][0] + 0x10
+            (patches / (BUILD_ID16 + '.ips')).write_bytes(ips.build([(0x100 + 0x20, struct.pack('<I', 0x14000000 | ((ro_tgt - 0x20) >> 2)))]))
+            r2 = subprocess.run([sys.executable, str(REPO / 'dm/tools/patch_ips.py'), str(src), str(patches), str(out)],
+                                 capture_output=True, text=True)
+            self.assertNotEqual(r2.returncode, 0)
+            self.assertIn('outside executable text', r2.stdout + r2.stderr)
+
+    def test_conditional_branch_leaving_module_is_rejected_and_cross_module_b_allowed(self):
+        text = bytearray(len(TEXT))
+        mod_src = make_nso(segs=(bytes(text), RO, DATA), build_id=BUILD_ID)
+        mod = nso.load(mod_src)
+        # Conditional B.EQ jumping before offset 0 -> rejected
+        patched_cond = bytearray(mod.image)
+        struct.pack_into('<I', patched_cond, 0x20, 0x54000000 | (((-0x100 >> 2) & 0x7FFFF) << 5))
+        with self.assertRaisesRegex(ips.Error, 'conditional branch'):
+            patch_ips.validate_branches(mod.image, patched_cond, mod.text_end, ro_off=mod.segments[1][0])
+        # Unconditional B jumping far past mod_size (cross-module xmod branch) -> allowed by patch_ips (validated by xmod)
+        mod_size = mod.segments[2][0] + mod.segments[2][1] + mod.bss
+        patched_xmod = bytearray(mod.image)
+        far_tgt = mod_size + 0x1000
+        struct.pack_into('<I', patched_xmod, 0x20, 0x14000000 | ((far_tgt - 0x20) >> 2))
+        patch_ips.validate_branches(mod.image, patched_xmod, mod.text_end, ro_off=mod.segments[1][0], mod_size=mod_size)
 
     def test_branch_to_populated_cave_and_data_edits_are_accepted(self):
         text = bytearray(len(TEXT))
