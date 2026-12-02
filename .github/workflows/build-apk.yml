@@ -58,6 +58,13 @@ jobs:
         with:
           python-version: '3.14'
 
+      # The stage's build scripts are zsh (android/ondevice/build.sh and the scripts it calls); the runner image has no zsh.
+      - name: zsh
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zsh
+          zsh --version
+
       # The runner image's own Android SDK (ANDROID_HOME); no setup action: the one tried first failed here without a word in the job's output.
       - name: Android SDK packages
         id: sdk
@@ -70,7 +77,8 @@ jobs:
             java -version 2>&1
             python3 --version
             yes | "$sdkmanager" --licenses > /dev/null 2>&1 || true
-            "$sdkmanager" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" "ndk;${NDK_VERSION}"
+            "$sdkmanager" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" "ndk;${NDK_VERSION}" 2>&1 | tr '\r' '\n' | grep -vE '^\[|^ *$'
+            ls "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties" "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
           } 2>&1 | tee "$LOGDIR/sdk.log"
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
