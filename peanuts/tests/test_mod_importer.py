@@ -248,6 +248,11 @@ public final class ModImporterTest {
         self.assertTrue((self.mod_dir('CTGP-DX') / 'romfs' / 'Pack01' / 'data.arc').is_file())
         self.assertTrue((self.mod_dir('CTGP-DX') / 'exefs_patches' / 'anti_desync' / '1.ips').is_file())
 
+    def test_top_level_exefs_patches_import_as_code(self):
+        self.write('exefs_patches/1.4.3.pchtxt', b'@nsobid-AABBCCDD11223344\n')
+        self.assertEqual(self.run_import('TopPatch'), 'ok: TopPatch code')
+        self.assertTrue((self.mod_dir('TopPatch') / 'exefs_patches' / '1.4.3.pchtxt').is_file())
+
     def test_atmosphere_mismatched_title_id_is_rejected(self):
         self.write('atmosphere/contents/0100000000000099/romfs/x.bin')
         out = self.run_import()

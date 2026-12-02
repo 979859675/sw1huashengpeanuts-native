@@ -343,8 +343,11 @@ public final class ModImporter {
         if (gameBuilds == null || gameBuilds.isEmpty()) return null;
         List<String> named = new ArrayList<>();
         addIpsBuilds(l.exefs, named);
-        File[] sets = l.exefsPatches == null ? null : l.exefsPatches.listFiles(File::isDirectory);
-        if (sets != null) for (File s : sets) addIpsBuilds(s, named);
+        if (l.exefsPatches != null) {
+            addIpsBuilds(l.exefsPatches, named);
+            File[] sets = l.exefsPatches.listFiles(File::isDirectory);
+            if (sets != null) for (File s : sets) addIpsBuilds(s, named);
+        }
         if (named.isEmpty()) return null;
         for (String id : gameBuilds.values()) {
             String game = build32(id);
@@ -404,6 +407,8 @@ public final class ModImporter {
     }
 
     private static boolean hasIps(File exefsPatches) {
+        File[] top = exefsPatches.listFiles((d, n) -> isIps(n));
+        if (top != null && top.length > 0) return true;
         File[] subs = exefsPatches.listFiles(File::isDirectory);
         if (subs == null) return false;
         for (File s : subs) {

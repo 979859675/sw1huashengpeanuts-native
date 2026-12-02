@@ -107,6 +107,7 @@ DM_GAMES_DIR	path	仓库之外的配置档案目录（`:` 分隔），在 `dm/ga
 DM_GAMES_FIRST	switch	`=1` 先于 `dm/games` 搜索 `DM_GAMES_DIR`，使临时或衍生档案优先生效（NSP 脚本 `--provisional`）
 DM_GAME_ARGS_ADD	switch	以空格分隔的附加游戏命令行参数，接在命令行或配置档案 `game_args` 之后（`main.c`、`game_args.h`）；Android 启动器为所选 `scene_arg`（3D 场景分辨率）写入该参数
 DM_GAME_ENV	switch	以空格分隔的 `KEY=VALUE` 键值对，供游戏自身的 `getenv` 读取以替代档案的 `game_env`（`hle_os.c`）
+DM_GAME_ROMFS	path	[PEANUTS] 基础游戏（及可选更新）RomFS 来源，供 `dm/peanuts/mods/mod_shaders.py` 加载共享 zstd 字典（如《王国之泪》`Pack/ZsDic.pack.zs`）；支持多条来源以 `\x1f` 分隔（文件夹、`.img`、`.nup:<sel>` 或直读 NSP TSV）；由 `PackService` 传入
 DM_GFX_FIXTURE_OUT	test	`=<dir>`：图形测试将原始结果纹理和缓冲区写入该目录
 DM_GFX_QUALITY	player	用于含 `render_cfg` 行的游戏：`quality` 或 `performance`（默认），对应档案 `render_quality` 行的性能档与最小最大缓冲级（《火焰纹章》：quality 启用主机阴影与细节，performance 使用掌机设定；`hle_render.c`）
 DM_GLSLC_CAPTURE	path	`=<dir>`：保存游戏运行时编译的每次 GLSLC 输出；供 `shader_split.py` 读取（默认 `<version dir>/glslc_capture`）

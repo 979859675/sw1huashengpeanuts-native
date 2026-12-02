@@ -965,7 +965,8 @@ public final class PackService extends Service {
                 if (dump == null || !dump.exists()) {
                     for (Game g : Game.load(this)) {
                         if (g.titleId.equalsIgnoreCase(title) && (GameList.samePath(g.packDir, pack)
-                                || (normalPack != null && GameList.samePath(g.packDir, normalPack.getPath())))) {
+                                || (normalPack != null && GameList.samePath(g.packDir, normalPack.getPath())))
+                                && g.gameDir != null && !g.gameDir.isEmpty() && new File(g.gameDir).exists()) {
                             dump = new File(g.gameDir);
                             break;
                         }
