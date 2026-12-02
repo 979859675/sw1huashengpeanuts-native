@@ -1,7 +1,7 @@
 # The Simplified Chinese build's APK, on a GitHub-hosted Linux runner: the on-device packer's stage (peanuts/scripts/ondevice-stage.sh, the Linux
 # equivalent of android/ondevice/build.sh), then `./gradlew apk` with the real pack engine (-PnxPackStage). The app is built beside the official one,
-# under its own id (dev.nxnative.android.zhcn), signed with the debug key and as a development build: it installs next to an existing Peanuts Native
-# without replacing it, and it never checks for updates by itself.
+# under its own debug key as package dev.nxnative.android.peanuts (official releases use a separate release signing key).
+#
 #
 # A push to this branch builds the APK and uploads it as an artifact. A push whose commit message holds "[release]" also publishes it as the
 # pre-release "zh-cn" (the asset is replaced, so the download link stays the same). workflow_dispatch (once this file is on the default branch)
@@ -119,7 +119,7 @@ jobs:
         working-directory: android/app
         run: |
           set -o pipefail
-          ./gradlew --no-daemon --stacktrace -PnxApp=peanuts -PnxAppId=zhcn -PnxLabel="Peanuts Native 中文" -PnxPackStage="$STAGE_WORK/stage" apk 2>&1 | tee "$LOGDIR/gradle.log"
+          ./gradlew --no-daemon --stacktrace -PnxApp=peanuts -PnxLabel="Peanuts Native 中文" -PnxPackStage="$STAGE_WORK/stage" apk 2>&1 | tee "$LOGDIR/gradle.log"
 
       - name: The APK
         id: apk
@@ -157,8 +157,8 @@ jobs:
           cat > "$notes" <<EOF
           Peanuts Native ${version} 的简体中文版（非官方构建，由 GitHub Actions 从本仓库源码构建）。
 
-          - 包名：\`dev.nxnative.android.zhcn\`（与官方版并存安装，不会覆盖官方版）
-          - 签名：debug 调试签名（开发版）
+          - 包名：\`dev.nxnative.android.peanuts\`
+          - 签名：debug 调试签名（开发版；若设备已安装官方正式签名版，需先卸载官方版再安装）
           - 提交：\`${GITHUB_SHA:0:12}\`
           - SHA-256：\`${sha}\`
 
