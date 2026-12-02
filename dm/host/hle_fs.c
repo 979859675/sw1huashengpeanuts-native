@@ -16,6 +16,9 @@
 #include "romfs_image.h"
 #include "nup_image.h"
 #include "../peanuts/peanuts_nsp.h"   // PEANUTS: DM_ROMFS=nsp:<dump>[|<dump>]: the RomFS read straight from the player's dumps (an image whose file entries have IMG_ENT_NSP)
+#ifdef DM_NUP_ZSTD
+#include "../peanuts/peanuts_restbl.h"   // PEANUTS: RESTBL merger & size-grower for RomFS overlays (needs zstddec)
+#endif
 #include "save_sync.h"
 
 // Every take-over in this file runs on the big host stack (hle_bigstack.c): path buffers are sized by PATH_MAX and one file open takes 6-7 KB of stack, while a game's save thread can have as little as 8 KB (Super Mario 3D World + Bowser's Fury)
@@ -131,6 +134,95 @@ static int save_txn_from_path(const char *hp) {
 __attribute__((weak)) void front_save_failed(int err) { LOG("front_save_failed(errno=%d): no front end attached (default weak implementation)", err); }
 // DM_FSLOG=<file>: each ReadFile logs one TSV line "seconds since boot\tguest path\toffset\tlength\tguest buffer address" (which bytes boot read, for offline reverse lookup against the manifest)
 static FILE *g_fslog; static char *g_fdpath[4096]; static pthread_mutex_t g_fslog_lock = PTHREAD_MUTEX_INITIALIZER;
+// PEANUTS begin: unconditional 32-entry consecutive-deduplicated recent FS access ring (dumped on crash via dm_crash_set_fs_dump) + DM_LOG_FILES=1 verbose trace
+__attribute__((weak)) void dm_crash_set_fs_dump(void (*fn)(void)) { (void)fn; }
+enum { FS_RECENT_N = 32 };
+typedef struct {
+    char op[8];
+    char path[256];
+    uint64_t off;
+    uint64_t size;
+    uint32_t count;
+    int res;
+} fs_recent_ent;
+static fs_recent_ent g_fs_recent[FS_RECENT_N];
+static int g_fs_recent_head;
+static int g_fs_recent_count;
+static char g_recent_fdpath[4096][128];
+static pthread_mutex_t g_fs_recent_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_once_t g_fs_dump_once = PTHREAD_ONCE_INIT;
+static int g_log_files = -1;
+
+static int fs_log_files_on(void) {
+    int v = __atomic_load_n(&g_log_files, __ATOMIC_RELAXED);
+    if (v < 0) {
+        const char *e = getenv("DM_LOG_FILES");
+        v = (e && *e && strcmp(e, "0") != 0) ? 1 : 0;
+        __atomic_store_n(&g_log_files, v, __ATOMIC_RELAXED);
+    }
+    return v;
+}
+
+static void fs_recent_note(const char *op, const char *path, uint64_t off, uint64_t size, int res) {
+    if (!op || !path || !*path) return;
+    if (fs_log_files_on())
+        LOG("[fs-files] %s %s off=%#llx sz=%llu res=%d", op, path, (unsigned long long)off, (unsigned long long)size, res);
+    pthread_mutex_lock(&g_fs_recent_mu);
+    int last = g_fs_recent_count ? (g_fs_recent_head + FS_RECENT_N - 1) % FS_RECENT_N : -1;
+    size_t plen = strlen(path);
+    if (last >= 0 && !strcmp(g_fs_recent[last].op, op) && plen < sizeof g_fs_recent[last].path && !strcmp(g_fs_recent[last].path, path)) {
+        g_fs_recent[last].off = off;
+        g_fs_recent[last].size = size;
+        g_fs_recent[last].res = res;
+        if (g_fs_recent[last].count < UINT32_MAX) g_fs_recent[last].count++;
+    } else {
+        fs_recent_ent *dst = &g_fs_recent[g_fs_recent_head];
+        snprintf(dst->op, sizeof dst->op, "%s", op);
+        snprintf(dst->path, sizeof dst->path, "%s", path);
+        dst->off = off;
+        dst->size = size;
+        dst->res = res;
+        dst->count = 1;
+        g_fs_recent_head = (g_fs_recent_head + 1) % FS_RECENT_N;
+        if (g_fs_recent_count < FS_RECENT_N) g_fs_recent_count++;
+    }
+    pthread_mutex_unlock(&g_fs_recent_mu);
+}
+
+static void fs_recent_set_fdpath(int fd, const char *path) {
+    if (fd < 0 || fd >= 4096 || !path) return;
+    size_t n = strlen(path);
+    const char *src = n >= sizeof g_recent_fdpath[0] ? path + n - (sizeof g_recent_fdpath[0] - 1) : path;
+    pthread_mutex_lock(&g_fs_recent_mu);
+    snprintf(g_recent_fdpath[fd], sizeof g_recent_fdpath[0], "%s", src);
+    pthread_mutex_unlock(&g_fs_recent_mu);
+}
+
+static void fs_recent_copy_fdpath(int fd, char *out, size_t cap) {
+    if (!out || !cap) return;
+    out[0] = 0;
+    if (fd < 0 || fd >= 4096) return;
+    pthread_mutex_lock(&g_fs_recent_mu);
+    snprintf(out, cap, "%s", g_recent_fdpath[fd]);
+    pthread_mutex_unlock(&g_fs_recent_mu);
+}
+
+static void fs_recent_dump(void) {
+    if (pthread_mutex_trylock(&g_fs_recent_mu) != 0) return;
+    if (g_fs_recent_count > 0) {
+        fprintf(stderr, "[dm] fs recent (%d entries):\n", g_fs_recent_count);
+        int start = (g_fs_recent_head + FS_RECENT_N - g_fs_recent_count) % FS_RECENT_N;
+        for (int i = 0; i < g_fs_recent_count; i++) {
+            const fs_recent_ent *e = &g_fs_recent[(start + i) % FS_RECENT_N];
+            fprintf(stderr, "[dm]   %s %s off=%#llx sz=%llu res=%d (x%u)\n",
+                    e->op, e->path, (unsigned long long)e->off, (unsigned long long)e->size, e->res, e->count);
+        }
+    }
+    pthread_mutex_unlock(&g_fs_recent_mu);
+}
+
+static void fs_dump_reg(void) { dm_crash_set_fs_dump(fs_recent_dump); }
+// PEANUTS end
 // PEANUTS begin: DM_FSLOG names files of an image mount (a .nup package, a RomFS image) too: their handles carry (image slot, gen, entry), not an fd, so the path
 // each entry was opened by is kept per image slot while the log is on (it printed "?" for every read of a .nup game: a replay could not tell the files apart)
 static char **g_imgpath[MAX_IMG_SLOTS];
@@ -344,6 +436,9 @@ static int img_path_ex(const char *p, int *mi, int64_t *k, int hold_ref, int *si
 static int img_path(const char *p, int *mi, int64_t *k) { return img_path_ex(p, mi, k, 0, NULL, NULL); }
 static int img_path_ref(const char *p, int *mi, int64_t *k, int *si, uint16_t *gen) { return img_path_ex(p, mi, k, 1, si, gen); }
 // PEANUTS end
+#ifdef DM_NUP_ZSTD
+static void rom_prepare_restbl(mount_t *m);
+#endif
 // soft: game files that cannot be opened answer "target not found" with a [RED] line instead of stopping the host (add-on content: the game runs without that DLC)
 // PEANUTS: the RomFS overlay is attached inside the RomFS mount
 // rom: the game's own RomFS (nn::fs::MountRom, under whatever name the game gives it: "rom", Trinity's "data", ...): the mods' folders (DM_ROMFS_OVERLAY) attach to it
@@ -454,6 +549,10 @@ static Result mount_rom_ex(const char *name, const char *dir, int ro, int txn, i
         }
         // PEANUTS end
     }
+#ifdef DM_NUP_ZSTD
+    if (ro && !txn && (rom == 1 || (!rom && !strcmp(name, "rom"))) && g_mnt[s].overlay[0])
+        rom_prepare_restbl(&g_mnt[s]);
+#endif
     int reused = s < g_nmnt; if (!reused) g_nmnt++;
     char shown[sizeof g_mnt[0].dir]; strlcpy(shown, txn ? g_mnt[s].dir : dir, sizeof shown); int ov = g_mnt[s].overlay[0] != 0;   // read under the lock: an Unmount and a later mount may take the entry again
     pthread_mutex_unlock(&g_lock);
@@ -593,6 +692,162 @@ static int rom_overlay_path(const mount_t *m, const char *rest, char *out, size_
     if (found) return 1;
     errno = ENOENT; return 0;
 }
+#ifdef DM_NUP_ZSTD
+// PEANUTS begin: RESTBL merge + size-growth across overlay folders (prepends <DM_TEMP>_restbl to m->overlay when changes apply)
+static int restbl_read_img_ent(romfs_img *img, const img_ent *e, uint8_t *dst, size_t sz) {
+    if (!img || !e || !dst) return 0;
+    if (e->flags & IMG_ENT_ZSTD) {
+        char why[200] = "";
+        const uint8_t *zb = nup_z_get(img, e->a, why, sizeof why);
+        if (!zb) return 0;
+        memcpy(dst, zb, sz);
+        nup_z_put(img, e->a);
+        return 1;
+    }
+    if (e->flags & IMG_ENT_NSP) {
+        size_t off = 0;
+        while (off < sz) {
+            size_t chunk = sz - off > 65536u ? 65536u : sz - off;
+            if (!pn_nsp_read(img, e, (uint64_t)off, dst + off, chunk)) return 0;
+            off += chunk;
+        }
+        return 1;
+    }
+    return romfs_image_read(img->fd, dst, sz, (off_t)e->a);
+}
+static int restbl_base_img(void *ctx, const char *rel, uint64_t *total_out, uint8_t head_out[18], size_t *head_len_out) {
+    romfs_img *img = (romfs_img *)ctx;
+    if (!img || !rel) return 0;
+    int64_t k = img_find(img, rel);
+    if (k < 0 || !img->e[k].type) return 0;
+    const img_ent *e = &img->e[k];
+    *total_out = e->b;
+    size_t hl = e->b < 18 ? (size_t)e->b : 18;
+    *head_len_out = 0;
+    if (hl == 0) return 1;
+    if (e->flags & IMG_ENT_ZSTD) {
+        char why[200] = "";
+        const uint8_t *zb = nup_z_get(img, e->a, why, sizeof why);
+        if (!zb) return 0;
+        memcpy(head_out, zb, hl);
+        nup_z_put(img, e->a);
+        *head_len_out = hl;
+        return 1;
+    }
+    if (e->flags & IMG_ENT_NSP) {
+        if (!pn_nsp_read(img, e, 0, head_out, hl)) return 0;
+        *head_len_out = hl;
+        return 1;
+    }
+    if (!romfs_image_read(img->fd, head_out, hl, (off_t)e->a)) return 0;
+    *head_len_out = hl;
+    return 1;
+}
+static int restbl_base_dir(void *ctx, const char *rel, uint64_t *total_out, uint8_t head_out[18], size_t *head_len_out) {
+    const char *dir = (const char *)ctx;
+    char p[1024];
+    if (!dir || !rel || !root_path(dir, rel, p, sizeof p)) return 0;
+    struct stat st;
+    if (stat(p, &st) != 0 || !S_ISREG(st.st_mode)) return 0;
+    *total_out = (uint64_t)st.st_size;
+    *head_len_out = 0;
+    if (st.st_size <= 0) return 1;
+    int fd = open(p, O_RDONLY);
+    if (fd < 0) return 0;
+    ssize_t n = read(fd, head_out, 18);
+    close(fd);
+    if (n < 0) return 0;
+    *head_len_out = (size_t)n;
+    return 1;
+}
+static void rom_prepare_restbl(mount_t *m) {
+    if (!m || !m->overlay[0]) return;
+    char base_name[256] = "";
+    uint8_t *base_buf = NULL;
+    size_t base_len = 0;
+    if (m->img) {
+        int64_t sr = img_find(m->img, "System/Resource");
+        if (sr < 0 || m->img->e[sr].type != ENT_DIR) return;
+        uint64_t a = m->img->e[sr].a, b = a + m->img->e[sr].b;
+        for (uint64_t i = a; i < b && i < m->img->n; i++) {
+            const img_ent *e = &m->img->e[i];
+            if (!e->type || e->nlen == 0 || e->nlen >= sizeof base_name) continue;
+            memcpy(base_name, m->img->names + e->name, e->nlen);
+            base_name[e->nlen] = 0;
+            if (!restbl_is_table_name(base_name)) { base_name[0] = 0; continue; }
+            if (e->b == 0 || e->b > 64u * 1024u * 1024u) { base_name[0] = 0; break; }
+            base_buf = malloc((size_t)e->b);
+            if (!base_buf || !restbl_read_img_ent(m->img, e, base_buf, (size_t)e->b)) {
+                free(base_buf);
+                return;
+            }
+            base_len = (size_t)e->b;
+            break;
+        }
+    } else {
+        char sdir[1024];
+        if (!root_path(m->dir, "System/Resource", sdir, sizeof sdir)) return;
+        DIR *d = opendir(sdir);
+        if (!d) return;
+        struct dirent *de;
+        while ((de = readdir(d))) {
+            if (!restbl_is_table_name(de->d_name) || strlen(de->d_name) >= sizeof base_name) continue;
+            char fp[1024];
+            if (snprintf(fp, sizeof fp, "%s/%s", sdir, de->d_name) >= (int)sizeof fp) continue;
+            struct stat st;
+            if (stat(fp, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 || (uint64_t)st.st_size > 64u * 1024u * 1024u) continue;
+            int fd = open(fp, O_RDONLY);
+            if (fd < 0) continue;
+            size_t sz = (size_t)st.st_size;
+            base_buf = malloc(sz);
+            if (base_buf && romfs_image_read(fd, base_buf, sz, 0)) {
+                snprintf(base_name, sizeof base_name, "%s", de->d_name);
+                base_len = sz;
+                close(fd);
+                break;
+            }
+            free(base_buf);
+            base_buf = NULL;
+            close(fd);
+        }
+        closedir(d);
+    }
+    if (!base_name[0] || !base_buf) { free(base_buf); return; }
+
+    char ov_copy[sizeof m->overlay];
+    strlcpy(ov_copy, m->overlay, sizeof ov_copy);
+    const char *roots[64];
+    int nroots = 0;
+    char *save = NULL;
+    for (char *tok = strtok_r(ov_copy, ":", &save); tok && nroots < 64; tok = strtok_r(NULL, ":", &save)) {
+        if (*tok) roots[nroots++] = tok;
+    }
+    if (nroots == 0) { free(base_buf); return; }
+
+    char tb[1024], out_dir[1152];
+    if (snprintf(out_dir, sizeof out_dir, "%s_restbl", envdir("DM_TEMP", "run/platform/temp", tb, sizeof tb)) >= (int)sizeof out_dir) {
+        free(base_buf);
+        return;
+    }
+    RestblBase base_cb = {m->img ? restbl_base_img : restbl_base_dir, m->img ? (void *)m->img : (void *)m->dir};
+    int merged = 0, raised = 0, estimated = 0;
+    int rc = restbl_prepare(out_dir, base_name, base_buf, base_len, &base_cb, roots, nroots, &merged, &raised, &estimated);
+    free(base_buf);
+    if (rc == 1) {
+        if (strlen(out_dir) + 1 + strlen(m->overlay) + 1 <= sizeof m->overlay) {
+            char next[sizeof m->overlay];
+            snprintf(next, sizeof next, "%s:%s", out_dir, m->overlay);
+            strlcpy(m->overlay, next, sizeof m->overlay);
+            LOG("fs restbl: %s prepared across %d overlay(s) (merged=%d, raised=%d, estimated=%d)", base_name, nroots, merged, raised, estimated);
+        } else {
+            LOG("[RED] fs restbl: overlay list too long to prepend %s", out_dir);
+        }
+    } else if (rc < 0) {
+        LOG("[RED] fs restbl: failed preparing %s across %d overlay(s)", base_name, nroots);
+    }
+}
+// PEANUTS end
+#endif
 // The path after the mount name is normalized lexically as Horizon's PathNormalizer does: "." is dropped, ".." goes up one level, and going above the root is an error (ResultDirectoryUnobtainable on hardware, reported here as not found).
 // Metroid Dread's stream sound paths are "rom:/system/snd/../../sounds/streams/...": ".." used to be reported as not found, and Atk's stream load task got an unexpected error code and aborted (main+0x1225a8c)
 static int norm_rest(const char *rest, char *out, size_t n) {
@@ -1272,34 +1527,36 @@ static int labels_open(const char *path, int mode);
 // PEANUTS begin: use detached image slot (si, gen) and img_get_handle_ref without g_path_lock
 static void img_ref_cleanup(int *si) { if (*si >= 0) img_put_ref(*si); }
 HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Result, h_fs_OpenFile, uint64_t *out, const char *path, int mode) { dm_thread_service_request();
+    pthread_once(&g_fs_dump_once, fs_dump_reg);
     int mi, si = -1; uint16_t gen = 0; int64_t k; uint64_t fst0 = now_ns();
-    { int lf = labels_open(path, mode); if (lf >= 0) { g_fmode[lf] = (uint8_t)mode; *out = FH_OUT(lf); return RES_OK; } }
+    { int lf = labels_open(path, mode); if (lf >= 0) { g_fmode[lf] = (uint8_t)mode; *out = FH_OUT(lf); fs_recent_set_fdpath(lf, path); fs_recent_note("open", path, 0, 0, 0); return RES_OK; } }
     if (img_path_ref(path, &mi, &k, &si, &gen)) {
-        if (k < 0) return err_res("open", path);
+        if (k < 0) { fs_recent_note("open", path, 0, 0, -1); return err_res("open", path); }
         romfs_img *m = g_imgs[si].img;
-        if (!m->e[k].type) { img_put_ref(si); return RES_PATH_NOT_FOUND; }
-        if (mode & (MODE_WRITE | MODE_APPEND)) { LOG("fs write to a read-only mount: %s", path); img_put_ref(si); return RES_FAIL; }
+        if (!m->e[k].type) { img_put_ref(si); fs_recent_note("open", path, 0, 0, -1); return RES_PATH_NOT_FOUND; }
+        if (mode & (MODE_WRITE | MODE_APPEND)) { LOG("fs write to a read-only mount: %s", path); img_put_ref(si); fs_recent_note("open", path, 0, 0, -1); return RES_FAIL; }
         img_ent *ent = &m->e[k];   // a damaged file is named once, at its first open
         if ((ent->flags & IMG_ENT_DAMAGED) && !(__atomic_fetch_or(&ent->flags, IMG_ENT_REPORTED, __ATOMIC_RELAXED) & IMG_ENT_REPORTED))
             LOG("[RED] fs %s is marked damaged in its image (it failed a hash check when the image was made); its bytes may be wrong", path);
-        if ((k = img_serve(m, k, path)) < 0) { img_put_ref(si); return RES_PATH_NOT_FOUND; }
+        if ((k = img_serve(m, k, path)) < 0) { img_put_ref(si); fs_recent_note("open", path, 0, 0, -1); return RES_PATH_NOT_FOUND; }
         ent = &m->e[k];
         if (ent->flags & IMG_ENT_ZSTD) {   // a compressed file of a NUP package: decompressed now, held until CloseFile
             char why[200] = "";
-            if (!nup_z_get(m, ent->a, why, sizeof why)) { LOG("[RED] fs %s: cannot decompress it from %s: %s", path, ((nup_aux *)m->aux)->what, why); img_put_ref(si); return RES_FAIL; }
+            if (!nup_z_get(m, ent->a, why, sizeof why)) { LOG("[RED] fs %s: cannot decompress it from %s: %s", path, ((nup_aux *)m->aux)->what, why); img_put_ref(si); fs_recent_note("open", path, 0, ent->b, -1); return RES_FAIL; }
         }
         *out = FH_OUT(IMG_HANDLE(si, gen, k));
         fslog_img_open(si, k, path);   // DM_FSLOG names image files (fslog_img_open above)
+        fs_recent_note("open", path, 0, ent->b, 0);
         if (g_flag.fs) LOG("fs open [%.2fs] %s mode=%d → image entry %lld", (now_ns() - g_t0_ns) / 1e9, path, mode, (long long)k);
         return RES_OK;
     }
 // PEANUTS end
     HP(path);
     if (mode & (MODE_WRITE | MODE_APPEND)) RW();
-    int fd = open(hp, (mode & (MODE_WRITE | MODE_APPEND)) ? ((mode & MODE_READ) ? O_RDWR : O_WRONLY) : O_RDONLY);
-    if (fd < 0) return err_res("open", hp);
+    int fd = open(hp, (mode & (MODE_WRITE | MODE_APPEND)) ? ((mode & (MODE_READ)) ? O_RDWR : O_WRONLY) : O_RDONLY);
+    if (fd < 0) { int saved_errno = errno; fs_recent_note("open", path, 0, 0, -saved_errno); errno = saved_errno; return err_res("open", hp); }
     struct stat st; fstat(fd, &st);
-    if (S_ISDIR(st.st_mode)) { close(fd); return RES_PATH_NOT_FOUND; }
+    if (S_ISDIR(st.st_mode)) { close(fd); fs_recent_note("open", path, 0, 0, -1); return RES_PATH_NOT_FOUND; }
     if (fd >= (int)sizeof g_fmode) die("fd beyond the table");
     g_fmode[fd] = (uint8_t)mode; *out = FH_OUT(fd);
     { const char *c = strchr(path, ':'); size_t ln = c ? (size_t)(c - path) : 0; uint16_t token = 0;
@@ -1307,6 +1564,8 @@ HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Re
       atomic_store(&g_ftxn[fd], token); }
     fslog_init();
     if (g_fslog && fd < 4096) { pthread_mutex_lock(&g_fslog_lock); free(g_fdpath[fd]); g_fdpath[fd] = strdup(path); pthread_mutex_unlock(&g_fslog_lock); }
+    fs_recent_set_fdpath(fd, path);
+    fs_recent_note("open", path, 0, (uint64_t)st.st_size, 0);
     fs_stat_note(0, fst0, 0);
     if (g_flag.fs) LOG("fs open [%.2fs] %s mode=%d → fd %d", (now_ns() - g_t0_ns) / 1e9, path, mode, fd);
     return RES_OK;
@@ -1314,6 +1573,7 @@ HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Re
 HLE_FORCE("_ZN2nn2fs8ReadFileEPmNS0_10FileHandleElPvm", "fsp-srv → pread(2)", Result, h_fs_ReadFile, size_t *out, uint64_t h, int64_t off, void *buf, size_t sz) { dm_thread_service_request(); h = FH_IN(h);
     if (!h) { *out = 0; return RES_FAIL; }   // a file handle is an fd; 0 is stdin and never a file the game opened: the null handle the game keeps using after a failed open
     size_t got = 0; int reprep = 0, fd = (int)h; int64_t base = 0;
+    char rpath[128] = "?";
     int img_si __attribute__((cleanup(img_ref_cleanup))) = -1;   // PEANUTS: detached image slot ref
     if (IMG_H(h)) {   // an image entry: read the image's descriptor at the entry's offset, never past its end
         // PEANUTS begin: use detached image slot g_imgs[img_si] without g_path_lock
@@ -1321,16 +1581,18 @@ HLE_FORCE("_ZN2nn2fs8ReadFileEPmNS0_10FileHandleElPvm", "fsp-srv → pread(2)", 
         if (!img_get_handle_ref(h, &img_si, &img_k)) { *out = 0; return RES_FAIL; }
         romfs_img *m = g_imgs[img_si].img;
         const img_ent *x = &m->e[img_k];
+        snprintf(rpath, sizeof rpath, "%.*s", (int)x->nlen, m->names + x->name);
         fd = m->fd; base = (int64_t)x->a;
         sz = off < 0 || (uint64_t)off >= x->b ? 0 : (size_t)(x->b - off) < sz ? (size_t)(x->b - off) : sz;
         if (x->flags & IMG_ENT_ZSTD) {   // a compressed NUP file: its decompressed bytes, held by the open (one more reference for this read, in case the game reads a closed handle)
             char why[200] = ""; uint64_t f0 = now_ns();
             const uint8_t *src = nup_z_get(m, x->a, why, sizeof why);
-            if (!src) { LOG("[RED] fs ReadFile: cannot decompress a file of %s: %s", ((nup_aux *)m->aux)->what, why); return RES_FAIL; }
+            if (!src) { LOG("[RED] fs ReadFile: cannot decompress a file of %s: %s", ((nup_aux *)m->aux)->what, why); fs_recent_note("read", rpath, (uint64_t)off, sz, -1); return RES_FAIL; }
             dm_guest_write_prepare(buf, sz);
             memcpy(buf, src + off, sz);
             nup_z_put(m, x->a);
             *out = sz; fs_stat_note(1, f0, sz);
+            fs_recent_note("read", rpath, (uint64_t)off, sz, 0);
             return RES_OK;
         }
         // a file of a dump image (peanuts_nsp.h): its bytes come from the NCA section reader (decrypted, patched and decompressed as read), by any
@@ -1342,13 +1604,18 @@ HLE_FORCE("_ZN2nn2fs8ReadFileEPmNS0_10FileHandleElPvm", "fsp-srv → pread(2)", 
             while (!pn_nsp_read(m, x, (uint64_t)off, buf, sz)) {
                 if (errno == EFAULT && again++ < 8) { dm_guest_write_prepare(buf, sz); continue; }
                 static _Atomic int said; if (said++ < 8) LOG("[RED] fs ReadFile: cannot read %zu bytes at %lld of a file of the dumps (%s): %s", sz, (long long)off, pn_nsp_describe(m), pn_nsp_last_error());
+                fs_recent_note("read", rpath, (uint64_t)off, sz, -1);
                 return RES_FAIL;
             }
             *out = sz; fs_stat_note(1, f0, sz);
+            fs_recent_note("read", rpath, (uint64_t)off, sz, 0);
             if (g_fslog) { pthread_mutex_lock(&g_fslog_lock); fprintf(g_fslog, "%.4f\t%s\t%lld\t%zu\t%p\n", (now_ns() - g_t0_ns) / 1e9, fslog_img_path(h), (long long)off, sz, buf); pthread_mutex_unlock(&g_fslog_lock); }
             return RES_OK;
         }
         // PEANUTS end
+    } else {
+        fs_recent_copy_fdpath(fd, rpath, sizeof rpath);
+        if (!rpath[0]) snprintf(rpath, sizeof rpath, "fd:%d", fd);
     }
     uint64_t fst0 = now_ns();
     dm_guest_write_prepare(buf, sz);   // The destination may be a texture pool page write-protected by the graphics layer: a kernel write to a read-only page returns EFAULT instead of page-faulting, so unprotect and mark dirty first
@@ -1366,12 +1633,14 @@ HLE_FORCE("_ZN2nn2fs8ReadFileEPmNS0_10FileHandleElPvm", "fsp-srv → pread(2)", 
                 int kr = plat_mem_region((uint64_t)(uintptr_t)((uint8_t *)buf + got), &ra, &rs, &prot);
                 LOG("[RED] fs ReadFile into %p+%#zx failed at +%#zx (EFAULT): VM region %#lx+%#lx protection %d%s", buf, sz, got, (unsigned long)ra, (unsigned long)rs, !kr ? prot : -1, !kr ? "" : " (none)");
                 errno = e; }
+            { int saved_errno = errno; fs_recent_note("read", rpath, (uint64_t)off, got, -saved_errno); errno = saved_errno; }
             return err_res("pread", "fd"); }
         if (r == 0) break;
         got += r;
     }
     *out = got;
     fs_stat_note(1, fst0, got);
+    fs_recent_note("read", rpath, (uint64_t)off, got, 0);
     if (g_fslog) { pthread_mutex_lock(&g_fslog_lock);
         static int hash_on = -1; if (hash_on < 0) hash_on = getenv("DM_FSLOG_HASH") != NULL;   // DM_FSLOG_HASH=1: append a column with the FNV-1a 64 of the content read (to compare whether the bytes read from two resource packs match)
         uint64_t fh = 0xcbf29ce484222325ull; if (hash_on) for (size_t i = 0; i < got; i++) fh = (fh ^ ((uint8_t *)buf)[i]) * 0x100000001b3ull;

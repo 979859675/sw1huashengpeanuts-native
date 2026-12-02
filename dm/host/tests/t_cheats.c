@@ -895,6 +895,47 @@ int main(void) {
         CHECK(nxhost_cheats_reload() == -1 && dm_cheat_on_at(at("Money", 0)) && rd32(0x400) == 0xB9004009 && !strncmp(ROW("Money"), "Money\ton\tcode\t\n", 15), "reload of a file that cannot be read: -1, the cheats as they were");
         dm_cheat_toggle(at("Money", 0)); dm_cheat_toggle(at("New", 0)); cheats_pass();
         CHECK(rd32(0x400) == 0xB9004008 && rd32(0x500) == 0x1E2E1000, "off again: the originals back");
+
+        // PEANUTS: branch into empty code cave refused; non-contiguous branch + cave atomic under stopped_in; PN_QMAX overflow deferring branch-to-zero until cave populates
+        if (mprotect(img, 0x4000, PROT_READ | PROT_WRITE)) { perror("text read + write"); return 1; }
+        wr32(0x420, 0xD503201F); wr32(0x424, 0x2A0003E1); wr32(0x600, 0);
+        wr32(0x430, 0x2A0003E2); wr32(0x620, 0); wr32(0x624, 0);
+        wr32(0x444, 0x2A0003E3);
+        memset(img + 0x0800, 0, 0x2200);
+        if (mprotect(img, 0x4000, PROT_READ | PROT_EXEC)) { perror("text read + execute"); return 1; }
+        pn_forget();
+        const char *safe_txt =
+            "[BadCave]\n04000000 00000420 D503201F\n04000000 00000424 14000077\n"      // B main+0x600 (0x00000000!)
+            "[GoodCave]\n04000000 00000424 14000077\n04000000 00000600 D65F03C0\n"     // B main+0x600 + RET at 0x600
+            "[HookCave]\n04000000 00000430 1400007C\n08000000 00000620 D65F03C0 D503201F\n"
+            "[BigCave]\n"
+            "04000000 00000444 140008FB\n"                                             // B main+0x2830 (dropped on pass 1 past PN_QMAX=2048, deferred until pass 2 populates 0x2830!)
+            "40010000 00000000 00000000\n"                                             // r1 = 0
+            "30020000 00000816\n"                                                      // loop 2070 words (> PN_QMAX=2048) in [0x0800..0x2858)
+            "04010000 00000800 D503201F\n"                                             // [main + r1 + 0x0800] = NOP
+            "78010000 00000004\n"                                                      // r1 += 4
+            "31020000\n";
+        fresh("pnsafe", safe_txt); load_all();
+        s0 = stops;
+        dm_cheat_toggle(at("BadCave", 0)); cheats_pass();
+        CHECK(rd32(0x420) == 0xD503201F && rd32(0x424) == 0x2A0003E1 && stops == s0 && strstr(ROW("BadCave"), "BadCave\trefused\t"),
+              "branch into unpopulated 0x00000000 word refused before any stop or partial write");
+        dm_cheat_toggle(at("GoodCave", 0)); cheats_pass();
+        CHECK(rd32(0x424) == 0x14000077 && rd32(0x600) == 0xD65F03C0 && stops == s0 + 1,
+              "branch into populated code cave written atomically in one stop");
+        stood_inside = 1; dm_cheat_toggle(at("HookCave", 0)); cheats_pass();
+        CHECK(rd32(0x430) == 0x2A0003E2 && rd32(0x620) == 0 && rd32(0x624) == 0 && strstr(ROW("HookCave"), "HookCave\ton\tcode,wait\t"),
+              "atomic stopped_in: non-contiguous branch at 0x430 held back while thread stands inside cave at 0x620");
+        stood_inside = 0; cheats_pass();
+        CHECK(rd32(0x430) == 0x1400007C && rd32(0x620) == 0xD503201F && rd32(0x624) == 0xD65F03C0,
+              "atomic stopped_in: branch and cave both written once thread clears");
+        dm_cheat_toggle(at("BigCave", 0)); cheats_pass();
+        CHECK(rd32(0x444) == 0x2A0003E3 && rd32(0x0800) == 0xD503201F && rd32(0x2830) == 0,
+              "PN_QMAX overflow: branch at 0x444 deferred on pass 1 while cave words populate");
+        cheats_pass();
+        CHECK(rd32(0x444) == 0x140008FB && rd32(0x2830) == 0xD503201F && dm_cheat_on_at(at("BigCave", 0)),
+              "PN_QMAX overflow: pass 2 writes branch at 0x444 once cave target is populated");
+        dm_cheat_toggle(at("GoodCave", 0)); dm_cheat_toggle(at("HookCave", 0)); dm_cheat_toggle(at("BigCave", 0)); cheats_pass();
         fresh("pncode-none", NULL); load_all();
         CHECK(!strcmp(STATUS(), ""), "no file for this build: the status is empty (Native.cheatStatus: null)");
         #undef ROW

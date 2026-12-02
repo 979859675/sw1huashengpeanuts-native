@@ -108,6 +108,36 @@ def apply_patches(image, patch_paths):
     return out
 
 
+def _branch_target(insn, addr):
+    if (insn & 0x7C000000) == 0x14000000:   # B / BL
+        imm = insn & 0x03FFFFFF
+        if imm & 0x02000000: imm -= 0x04000000
+        return addr + (imm << 2)
+    if (insn & 0xFF000010) == 0x54000000 or (insn & 0x7E000000) == 0x34000000:   # B.cond / CBZ / CBNZ
+        imm = (insn >> 5) & 0x7FFFF
+        if imm & 0x40000: imm -= 0x80000
+        return addr + (imm << 2)
+    if (insn & 0x7E000000) == 0x36000000:   # TBZ / TBNZ
+        imm = (insn >> 5) & 0x3FFF
+        if imm & 0x2000: imm -= 0x4000
+        return addr + (imm << 2)
+    return None
+
+
+def validate_branches(orig, patched, text_end):
+    """PEANUTS: reject any modified 4-byte instruction in [0, text_end) that branches directly to an
+    unpopulated 0x00000000 word inside [0, text_end) (e.g. a broken branch to an empty code cave)."""
+    limit = min(text_end, len(orig), len(patched)) & ~3
+    for off in range(0, limit, 4):
+        w0 = struct.unpack_from('<I', orig, off)[0]
+        w1 = struct.unpack_from('<I', patched, off)[0]
+        if w0 == w1: continue
+        tgt = _branch_target(w1, off)
+        if tgt is None or tgt < 0 or tgt + 4 > limit or (tgt & 3): continue
+        if struct.unpack_from('<I', patched, tgt)[0] == 0:
+            raise ips.Error(f'branch at {off:#x} points to unpopulated 0x00000000 at {tgt:#x}')
+
+
 def write_nso(mod, image, path):
     """A new NSO0 file at path: image's bytes (dm/tools/patch_ips.py's own apply_patches() output, or the
     module's own image unmodified) stored uncompressed at mod's original segment layout, build ID and bss
@@ -150,6 +180,7 @@ def main(argv):
         return 0
     try:
         image = apply_patches(mod.image, paths)
+        validate_branches(mod.image, image, mod.text_end)
     except ips.Error as e:
         sys.exit(f'[RED] {e}')
     write_nso(mod, image, out)

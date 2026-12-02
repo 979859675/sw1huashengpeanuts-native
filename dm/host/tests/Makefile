@@ -916,6 +916,13 @@ peanuts-swtf: $(B)/t_peanuts_swtf
 peanuts-host: peanuts-swtf
 $(B)/t_peanuts_swtf: t_peanuts_swtf.c ../../peanuts/peanuts_swtf.h ../../peanuts/peanuts_swhot.h $(VKA)/vka_pwlist.h $(VKA)/vka_gkey.h $(VKA)/vka_tf.h $(VKA)/vka_tf_spv.c | $(B)
 	$(CLANG) -std=gnu11 -O1 -g -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -o $@ t_peanuts_swtf.c $(VKA)/vka_tf_spv.c
+# PEANUTS: t_restbl: dm/peanuts/peanuts_restbl.{h,c}: RESTBL parsing/sorting, zstd unpack/repack, multi-mod merging, overlay priority walk & sizing
+.PHONY: peanuts-restbl
+peanuts-restbl: $(B)/t_restbl
+	$(B)/t_restbl
+peanuts-host: peanuts-restbl
+$(B)/t_restbl: t_restbl.c ../../peanuts/peanuts_restbl.c ../../peanuts/peanuts_restbl.h ../../third_party/zstd/zstddeclib.c | $(B)
+	$(CLANG) -std=gnu11 -O1 -g -Wall -Wextra -Werror -DDM_NUP_ZSTD=1 -I../../peanuts -fsanitize=address,undefined -o $@ t_restbl.c ../../peanuts/peanuts_restbl.c ../../third_party/zstd/zstddeclib.c
 # PEANUTS(upstream-candidate): SetThreadActivity / GetThreadContext3 against a guest thread blocked in a native wait (h_oe_PopMsg / dm_host_lock)
 .PHONY: pause-native-wait
 pause-native-wait: $(B)/t_pause_native_wait

@@ -141,6 +141,7 @@ DM_LANG	player	游戏语言代码（默认 `en-US`）：支持主机语言代码
 DM_LAUNCHER	switch	`0` 跳过 iOS 设置页或 Mac 启动器窗口，直接使用已保存设置立即启动游戏（Mac 也可用 `--no-launcher`）
 DM_LINK_VTICK	switch	`0` 在 144 或 165 Hz Mac 屏幕上保持系统原显示链路刷新率；默认仅选取最接近稳定 1/60 秒时钟的刷新点
 DM_LOADHASH	diagnostic	`=1` 加载完成后记录每个模块与加载地址无关的 SHA-256 哈希
+DM_LOG_FILES	diagnostic	`1` 记录所有文件系统打开与读取操作（默认 0；最近 32 条文件访问会在崩溃时自动转储）[PEANUTS]
 DM_LONGFRAME	diagnostic	`0` 关闭长帧日志（默认开启，当单帧超过 20 ms 或 GPU 耗时超过 16.7 ms 且明显高于近期平均时输出日志）
 DM_LONGFRAME_THREADS	diagnostic	`=<ms>`（Android 端，250；`0` 关闭，需重启）：采样线程每隔指定毫秒读取各线程 CPU 运行时间，当出现 >= 100 ms 的长帧时在 `[longframe]` 行列出期间最忙的 3 个线程
 DM_LSFG	switch	`1` / `0`（Android 端，实时生效，默认 0）开启或关闭 Lossless Scaling 帧生成；启动器由“帧生成”设置写入，`env.txt` 优先级更高；需配合 `DM_LSFG_DLL`

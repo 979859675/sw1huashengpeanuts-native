@@ -29,6 +29,7 @@ host-fatal	fatal	\[dm\] FATAL 	游戏触发了当前应用尚不支持的功能�
 crash-held	crash	CRASH sig=\d+ \(stderr held	游戏崩溃时其他线程正占用日志锁，日志中仅记录了崩溃地址。	游戏在后台线程忙碌时发生崩溃。请重新启动游戏；若总在同一位置崩溃，请点击“分享日志”。	docs/agents/05-debugging.md#reading-a-crash-report
 crash-segv	crash	CRASH sig=11\b	游戏因读写无权限或无效的内存地址而崩溃（SIGSEGV）。	游戏试图访问无效内存并崩溃。请尝试重新启动游戏、在“设置 › GPU 驱动”切换驱动，或点击“⋯ › 重新准备”。	docs/agents/05-debugging.md#reading-a-crash-report
 crash-bus	crash	CRASH sig=7\b	游戏因异常的内存或存储访问而崩溃（SIGBUS）。	存储或映射内存读取异常导致游戏崩溃。请在“设置 › 存储”检查剩余空间，若使用 SD 卡请检查卡体健康状态。	docs/agents/05-debugging.md#reading-a-crash-report
+crash-ill-zero	crash	instruction at pc is 0x00000000	游戏跳转到未填充的零值代码区域（0x00000000，UDF #0）并触发非法指令崩溃。	模组或金手指写入了指向空代码洞穴的分支，或代码洞穴未能完整写入。请先关闭近期启用的金手指或可疑 ExeFS 模组再试。	docs/agents/05-debugging.md#reading-a-crash-report
 crash-ill	crash	CRASH sig=4\b	游戏执行了当前手机处理器不支持的指令并崩溃（SIGILL）。	游戏触发了当前 CPU 无法执行的非法指令。请点击游戏卡片“⋯ › 重新准备”，确保代码已针对当前设备正确重编译。	docs/agents/05-debugging.md#reading-a-crash-report
 crash-trap	crash	CRASH sig=5\b	游戏触发了陷阱指令（SIGTRAP）并停止运行。	游戏命中断言或内部异常检查后退出。请尝试重启游戏；若每次在同一处触发，请点击“分享日志”。	docs/agents/05-debugging.md#reading-a-crash-report
 crash-abort	crash	CRASH sig=6\b	进程触发了异常中止（SIGABRT）：崩溃前的日志记录了调用中止的原因。	游戏或应用遇到不可恢复的错误并中止。请重新启动游戏，或点击“分享日志”以便排查具体原因。	docs/agents/05-debugging.md#reading-a-crash-report

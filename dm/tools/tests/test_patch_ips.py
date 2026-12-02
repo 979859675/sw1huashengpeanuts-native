@@ -285,6 +285,42 @@ class MainCli(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0)
             self.assertIn('[RED]', r.stdout + r.stderr)
 
+    def test_branch_to_unpopulated_zero_is_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            text = bytearray(len(TEXT))
+            src = d / 'main'
+            src.write_bytes(make_nso(segs=(bytes(text), RO, DATA), build_id=BUILD_ID))
+            patches = d / 'patches'; patches.mkdir()
+            # Branch at text+0x20 -> text+0x120 (+0x100 = 0x40 insns -> B 0x14000040) where target is 0x00000000
+            (patches / (BUILD_ID16 + '.ips')).write_bytes(ips.build([(0x100 + 0x20, struct.pack('<I', 0x14000040))]))
+            out = d / 'out.nso'
+            r = subprocess.run([sys.executable, str(REPO / 'dm/tools/patch_ips.py'), str(src), str(patches), str(out)],
+                                capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn('0x00000000', r.stdout + r.stderr)
+            self.assertFalse(out.exists())
+
+    def test_branch_to_populated_cave_and_data_edits_are_accepted(self):
+        text = bytearray(len(TEXT))
+        mod_src = make_nso(segs=(bytes(text), RO, DATA), build_id=BUILD_ID)
+        mod = nso.load(mod_src)
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            src = d / 'main'; src.write_bytes(mod_src)
+            patches = d / 'patches'; patches.mkdir()
+            # Branch at 0x20 -> 0x120 AND populate 0x120 with RET (0xD65F03C0), plus write 0 after text_end
+            (patches / (BUILD_ID16 + '.ips')).write_bytes(ips.build([
+                (0x100 + 0x20, struct.pack('<I', 0x14000040)),
+                (0x100 + 0x120, struct.pack('<I', 0xD65F03C0)),
+                (0x100 + mod.text_end + 0x10, b'\x00\x00\x00\x00'),
+            ]))
+            out = d / 'out.nso'
+            r = subprocess.run([sys.executable, str(REPO / 'dm/tools/patch_ips.py'), str(src), str(patches), str(out)],
+                                capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertTrue(out.exists())
+
 
 if __name__ == '__main__':
     unittest.main()

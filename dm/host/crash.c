@@ -19,6 +19,7 @@ static unsigned g_watch_stall;
 static unsigned g_watch_dump_s;   // DM_STALL_DUMP=<s>: dump the threads (no exit) when no frame was presented for this long
 static void (*g_dump_hook)(void);
 static void (*g_wait_dump)(void);
+static void (*g_fs_dump)(void);
 
 static uint64_t watch_now_ns(void) {
     struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -144,6 +145,7 @@ static int (*g_trap_hook)(ucontext_t *uc);
 void crash_set_trap_hook(int (*fn)(ucontext_t *uc)) { g_trap_hook = fn; }
 void crash_set_dump_hook(void (*fn)(void)) { g_dump_hook = fn; }
 void crash_set_wait_dump(void (*fn)(void)) { g_wait_dump = fn; }
+void dm_crash_set_fs_dump(void (*fn)(void)) { g_fs_dump = fn; }
 // Dump the current state on demand (without exiting): the iOS app has no no-progress watchdog, so when the smoke test fails it sends dump through DM_LOG_PORT to trigger this -- what each guest thread is waiting on + the graphics-side wait points, the same thing the watchdog prints
 void crash_dump_now(const char *why) { fprintf(stderr, "[dm] state dump (%s): tick %u / stage %s\n", why, atomic_load(&g_watch_tick), g_watch_stage[atomic_load(&g_watch_stage_idx)]); if (g_dump_hook) g_dump_hook(); if (g_wait_dump) g_wait_dump(); }
 // Only the first crashing thread prints its state: when several threads crash at once (Unity's job threads often do), the dumps used to interleave and the process hung in the dump without exiting.
@@ -193,6 +195,118 @@ static void crash_fault_where(int sig, const siginfo_t *si, int is_write) {
     fclose(f);
 #endif
     for (int i = 0; i < g_nfault_explain; i++) g_fault_explain[i](si->si_addr);
+}
+// PEANUTS: extra diagnostics for SIGILL / SIGTRAP (code caves, UDF #0, BRK, PAC faults, maps around pc)
+static void crash_ill_where(int sig, const siginfo_t *si, ucontext_t *uc) {
+    if (sig != SIGILL && sig != SIGTRAP) return;
+    const char *code = "other";
+    if (sig == SIGILL) {
+        switch (si->si_code) {
+#ifdef ILL_ILLOPC
+        case ILL_ILLOPC: code = "ILL_ILLOPC: illegal opcode"; break;
+#endif
+#ifdef ILL_ILLOPN
+        case ILL_ILLOPN: code = "ILL_ILLOPN: illegal operand"; break;
+#endif
+#ifdef ILL_ILLADR
+        case ILL_ILLADR: code = "ILL_ILLADR: illegal addressing mode"; break;
+#endif
+#ifdef ILL_ILLTRP
+        case ILL_ILLTRP: code = "ILL_ILLTRP: illegal trap"; break;
+#endif
+#ifdef ILL_PRVOPC
+        case ILL_PRVOPC: code = "ILL_PRVOPC: privileged opcode"; break;
+#endif
+#ifdef ILL_PRVREG
+        case ILL_PRVREG: code = "ILL_PRVREG: privileged register"; break;
+#endif
+#ifdef ILL_COPROC
+        case ILL_COPROC: code = "ILL_COPROC: coprocessor error"; break;
+#endif
+#ifdef ILL_BADSTK
+        case ILL_BADSTK: code = "ILL_BADSTK: internal stack error"; break;
+#endif
+        default: break;
+        }
+    } else {
+        switch (si->si_code) {
+#ifdef TRAP_BRKPT
+        case TRAP_BRKPT: code = "TRAP_BRKPT: breakpoint"; break;
+#endif
+#ifdef TRAP_TRACE
+        case TRAP_TRACE: code = "TRAP_TRACE: trace trap"; break;
+#endif
+#ifdef TRAP_BRANCH
+        case TRAP_BRANCH: code = "TRAP_BRANCH: branch trap"; break;
+#endif
+#ifdef TRAP_HWBKPT
+        case TRAP_HWBKPT: code = "TRAP_HWBKPT: hardware breakpoint"; break;
+#endif
+        default: break;
+        }
+    }
+    uint64_t pc = PLAT_UC_PC(uc);
+    uint64_t esr = (uint64_t)PLAT_UC_ESR(uc);
+    fprintf(stderr, "[dm] ill: code %d (%s) esr=%#llx\n", si->si_code, code, (unsigned long long)esr);
+    uint64_t rstart = 0, rsize = 0;
+    int rprot = 0;
+    if (!plat_mem_region(pc, &rstart, &rsize, &rprot)) {
+        fprintf(stderr, "[dm] ill: pc %#llx region %#llx..%#llx perm %c%c%c%s\n",
+                (unsigned long long)pc, (unsigned long long)rstart, (unsigned long long)(rstart + rsize),
+                (rprot & PROT_READ) ? 'r' : '-', (rprot & PROT_WRITE) ? 'w' : '-', (rprot & PROT_EXEC) ? 'x' : '-',
+                rstart > pc ? " (unmapped gap)" : "");
+    }
+#if defined(__linux__)
+    {
+        FILE *f = fopen("/proc/self/maps", "re");
+        if (f) {
+            char prev[384] = "", ln[384];
+            int after = -1;
+            while (fgets(ln, sizeof ln, f)) {
+                char *nl = strchr(ln, '\n');
+                if (!nl) { int c; while ((c = getc(f)) != EOF && c != '\n') {} }
+                else *nl = 0;
+                char *end1 = NULL, *end2 = NULL;
+                unsigned long lo = strtoul(ln, &end1, 16);
+                if (end1 == ln || *end1 != '-') continue;
+                unsigned long hi = strtoul(end1 + 1, &end2, 16);
+                if (end2 == end1 + 1) continue;
+                if (after >= 0) { fprintf(stderr, "[dm] ill maps:   %s\n", ln); break; }
+                if (hi <= pc) { snprintf(prev, sizeof prev, "%s", ln); continue; }
+                if (prev[0]) fprintf(stderr, "[dm] ill maps:   %s\n", prev);
+                if (lo > pc) { fprintf(stderr, "[dm] ill maps: > %#llx is in no mapping\n[dm] ill maps:   %s\n", (unsigned long long)pc, ln); break; }
+                fprintf(stderr, "[dm] ill maps: > %s\n", ln);
+                after = 1;
+            }
+            fclose(f);
+        }
+    }
+#endif
+    for (int i = 0; i < g_nfault_explain; i++) g_fault_explain[i]((void *)(uintptr_t)pc);
+    uint32_t insn = 0;
+    if (pc >= 0x1000 && !(pc & 3) && !plat_mem_read(pc, &insn, sizeof insn)) {
+        fprintf(stderr, "[dm] ill: instruction at pc is 0x%08x\n", insn);
+        fprintf(stderr, "[dm] ill: words:");
+        for (int off_w = -16; off_w <= 16; off_w += 4) {
+            uint64_t wa = (uint64_t)((int64_t)pc + off_w);
+            uint32_t w = 0;
+            if (!plat_mem_read(wa, &w, sizeof w)) fprintf(stderr, " %s0x%08x", off_w == 0 ? "*" : "", w);
+            else fprintf(stderr, " %s?", off_w == 0 ? "*" : "");
+        }
+        fputc('\n', stderr);
+        if (insn == 0x00000000u)
+            fprintf(stderr, "[dm] ill: note: 0x00000000 is AArch64 UDF #0 (likely an unpopulated code cave, zeroed page, or broken patch/cheat branch target)\n");
+        else if ((insn & 0xFFFF0000u) == 0x00000000u)
+            fprintf(stderr, "[dm] ill: note: AArch64 UDF #%u\n", insn & 0xFFFFu);
+        else if ((insn & 0xFFE0001Fu) == 0xD4200000u)
+            fprintf(stderr, "[dm] ill: note: AArch64 BRK #%u\n", (insn >> 5) & 0xFFFFu);
+        else if ((insn & 0xFFE0001Fu) == 0xD4400000u)
+            fprintf(stderr, "[dm] ill: note: AArch64 HLT #%u\n", (insn >> 5) & 0xFFFFu);
+        else if (insn == 0xD65F0FFFu || insn == 0xD65F0BFFu)
+            fprintf(stderr, "[dm] ill: note: AArch64 RETAB/RETAA (check PAC / FEAT_PAuth mismatch)\n");
+    } else {
+        fprintf(stderr, "[dm] ill: instruction at pc %#llx unreadable\n", (unsigned long long)pc);
+    }
 }
 // PEANUTS: #976, the default when hle_sdk16.c is not linked (host tests); hle_sdk16.c's definition prints the game log's pending repeat count
 __attribute__((weak)) void diag_flush_repeats(int try_only) { (void)try_only; }
@@ -265,6 +379,7 @@ static void on_crash(int sig, siginfo_t *si, void *uc_) {
     for (int i = 0; i < 29; i++) fprintf(stderr, "x%d=%#llx%s", i, (unsigned long long)PLAT_UC_X(uc, i), i % 6 == 5 ? "\n" : " ");
     fprintf(stderr, "\n");
     crash_fault_where(sig, si, (sig == SIGSEGV || sig == SIGBUS) ? (int)((PLAT_UC_ESR(uc) >> 6) & 1) : 0);
+    crash_ill_where(sig, si, uc);
     // What the registers point at: the first six words of each readable target (read with vm_read_overwrite, which fails instead of faulting); a word inside a module prints as a module offset, so an object's vtable names its class
     for (int i = 0; i < 29; i++) {
         uint64_t a = PLAT_UC_X(uc, i), w[6];
@@ -290,6 +405,7 @@ static void on_crash(int sig, siginfo_t *si, void *uc_) {
         }
         fputc('\n', stderr); }
     if (g_dump_hook) g_dump_hook();
+    if (g_fs_dump) g_fs_dump();
 #if PLAT_ANDROID
     // Hand the signal on to the handler that was there before ours (debuggerd's, behind ART's libsigchain), so the phone also writes a tombstone and logs a native backtrace with
     // libnxhost's symbols. A fault returns and runs the instruction again into that handler; abort and the others are raised again. SIGALRM (the watchdogs) ends here
