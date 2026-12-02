@@ -777,6 +777,7 @@ DM_VK_SHLIB_CHECK	diagnostic	`1`（Android 端，需重启）加载着色器库�
 DM_VK_SHLIB_MODS	path	按加载优先级排序的已启用模组着色器库路径列表（`:` 分隔）：游戏主库缺失键时依次检索，由启动器写入（`dm/peanuts/mods/mod_shaders.py`）[PEANUTS]
 DM_VK_SHPOOL_LOG	diagnostic	`1`（Android 端，读取一次，默认关闭）记录每个 `SHADER_CODE` 内存池的使用类型、是否放置并在第 60/300/1800 帧输出总览（借鉴自 Anka Native）
 DM_VK_SHUFFLE_LDS	switch	`0` / `1`（Android 端，需重启；Turnip 默认 1，其余 0）计算着色器存在 `DMSH_VK_MOD_SHUFFLE_LDS`（通过共享内存实现 32 位波群洗牌）变体时优先选用（`shaders.md`）
+DM_VK_SKIN_OPT	switch	[PEANUTS] `0`（Android 端，需重启，默认 1）关闭多骨骼蒙皮顶点着色器的权重守卫与向量化重写（`vka_spv_skin_opt`；默认将全量 16 骨骼并发标量加载改写为按 4 骨骼分组权重守卫与 `vec4` 加载，减少 Adreno 840 寄存器溢出与未用骨骼开销）
 DM_VK_SKIP_FS	switch	`=<pixel shader key>[,…]`（Android 端，实时生效，上限 8）跳过指定像素着色器所有绘制：对应“游戏设置 › 游戏选项 › 隐藏遮挡图层（实验性）”使用档案 `skip_layers` 剔除被遮盖绘制提速；手动设置用于评估耗时
 DM_VK_SKIP_NDVE	diagnostic	`0` 取消默认跳过 NDVE 计算着色器的规则照常运行（`vka_is_ndve_key`）
 DM_VK_SKIP_WARN	switch	`=<percent>`（Android 端，需重启，默认 5；0 关闭）第 900 帧后若连续两个 300 帧窗口因设备受限跳过的绘制与分派超过此比例，打印 `[RED] vk: <n> % of draws skipped...` 并在启动器提示用户更换 GPU 驱动（`rendering.md`）

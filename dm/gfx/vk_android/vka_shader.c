@@ -429,6 +429,22 @@ static void quad_shfl(uint64_t key, int stage, uint32_t **w, size_t *nb) {
     free(*w); *w = o; *nb = on * 4;
 }
 // PEANUTS end
+// PEANUTS begin: dense multi-bone matrix skinning in vertex shaders rewritten as weight-guarded per-bone blocks with vec4 UBO loads and sequential OpPhi accumulation
+// (vka_spv_skin_opt in vka_spvpatch.c). ZGW - Tears of Ecstasy's character vertex shaders read all 16 bones unconditionally (192 scalar UBO loads, 144-250 live values ->
+// Adreno 840 register spills and 25-35x slower draws even when only 4-8 bones are bound). DM_VK_SKIN_OPT (restart): 1 on by default, 0 off. Logged once per shader for the first few
+static void skin_opt(uint64_t key, int stage, uint32_t **w, size_t *nb) {
+    if (stage != DMSH_VK_STAGE_VS) return;
+    if (!VKA_ENV("DM_VK_SKIN_OPT", 1)) return;
+    size_t on = 0; int bones = 0, dots = 0; char e[200] = "";
+    uint32_t *o = vka_spv_skin_opt(*w, *nb / 4, &on, &bones, &dots, e, sizeof e);
+    if (!o) { if (e[0]) { static _Atomic int n; if (atomic_fetch_add(&n, 1) < 8) VRED("vertex shader %016llx: skinning rewrite skipped: %s", (unsigned long long)key, e); } return; }
+    static _Atomic int n;
+    if (atomic_fetch_add(&n, 1) < 8)
+        VLOG("vertex shader %016llx: %d-bone UBO skinning rewritten as weight-guarded vec4 accumulation (%d transforms, %zu -> %zu words; DM_VK_SKIN_OPT=0 off)",
+             (unsigned long long)key, bones, dots, *nb / 4, on);
+    free(*w); *w = o; *nb = on * 4;
+}
+// PEANUTS end
 // The library's words for a module, made ready for this device: subgroups of one lane where the stage has none (single_lane), a geometry shader's empty runs filled (gs_fill)
 static void prep_words(const dmsh_vk_entry *e, uint64_t key, uint32_t **w, size_t *nb) {
     if (e->stage == DMSH_VK_STAGE_FS) {   // PEANUTS(upstream-candidate): apply depth precision to existing packs and every derived pixel module.
@@ -436,6 +452,7 @@ static void prep_words(const dmsh_vk_entry *e, uint64_t key, uint32_t **w, size_
         uint32_t *precise = vka_spv_precise_depth(*w, *nb / sizeof **w, &count);
         if (precise) { free(*w); *w = precise; *nb = count * sizeof **w; }
     }
+    skin_opt(key, e->stage, w, nb);
     if (e->flags & DMSH_VK_F_SUBGROUP) single_lane(key, e->stage, w, nb);
     if (e->flags & DMSH_VK_F_SUBGROUP) quad_shfl(key, e->stage, w, nb);   // PEANUTS: quad shuffles keep their helper lanes
     gs_fill(key, e->stage, w, nb);
