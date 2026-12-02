@@ -5,40 +5,23 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The words of Prepare (the on-device job's card and Home's game cards) for the player: what happened and what to do, in one or two short sentences, with the
- * technical part (file paths, a tool's last [RED] line, exit codes, build IDs) kept apart for the card's Details, which the player can open and copy. Also what a
- * failure offers: Retry when running the step again can help, Try anyway when the job can go on with a check relaxed (with an honest warning), nothing when this app
- * version does not include the game, and an update when this app build itself is broken (its files do not match each other). No Android classes: LauncherJvmTest
- * runs it on the Mac.
+ * 准备/构建流程的玩家向说明文案（纯 Java：PrepareTextJvmTest 在 JVM 上运行测试）。
+ * 主文本保持简明易懂，路径、退出码及 [RED] 错误行均保留在详情与构建日志中。
  */
-public final class PrepareText {   // PEANUTS: Home and Prepare use the same failure summary
+public final class PrepareText {
     private PrepareText() {}
 
-    /**
-     * What a failed job's card offers: run the step again, go on with the check relaxed (Job "try_anyway"), nothing (this app cannot do it), or another app build
-     * (this build is broken: no Retry; the release app offers Check for updates)
-     */
     static final String FIX_RETRY = "retry", FIX_ANYWAY = "anyway", FIX_NONE = "none", FIX_UPDATE = "update";
 
-    /**
-     * The start of vk_android_build.py check_translator's refusal after "[RED] ": the APK's translator library is not the one its own tools expect (a library from
-     * another source tree, an embedded source that is not the lock's, a library without --tree-sha). Nothing on the phone can mend it; Gradle's nxPackXlateCheck
-     * stops such a build (android/ONDEVICE.md, In the APK). test_android_preparetext.py checks the tool still prints this text
-     */
+    /** vk_android_build.py check_translator 的固定拒绝文本（不可改动） */
     static final String XLATE_MISMATCH = "translator does not match the lock file: ";
 
-    /** The card's text for an APK whose translator does not match its tools (XLATE_MISMATCH) */
-    static final String XLATE_MISMATCH_TEXT = "This app version's shader maker does not match the rest of the app, so Retry will not help. Install the latest release "   // PEANUTS: build text in the player's words (0.1.8)
-            + "of the app, or share the build log with a bug report.";
+    static final String XLATE_MISMATCH_TEXT = "当前应用版本的着色器编译器与其他组件不匹配，重试无法解决此问题。请安装最新版本应用，或分享构建日志以反馈问题。";
 
-    /** What a failure the app cannot name asks of the player: the card keeps the tool's own words for Details and the build log */
-    static final String RETRY_SHARE = "Tap Retry. If it stops again, share the build log with a bug report.";
+    static final String RETRY_SHARE = "请点击“重试”。若仍失败，请分享构建日志以反馈问题。";
 
-    /** A failure: text for the card (short, plain), detail for Details (may be long), fix: FIX_* */
     static final class Failure {
         final String text, detail, fix;
-        // PEANUTS begin: why, for a failure whose cause the player can mend (CAUSE_*; "" for the others), with its counts: Job.fail keeps them in job.json, where
-        // the build reads them (dev.peanuts.build.AutoRelax: such a job is not tried anyway for the player) and the pack's note gets them (dev.peanuts.build.PackNote)
         final String cause;
         final long lacks, of;
 
@@ -47,244 +30,168 @@ public final class PrepareText {   // PEANUTS: Home and Prepare use the same fai
         }
 
         Failure(String text, String detail, String fix) { this(text, detail, fix, "", 0, 0); }
-        // PEANUTS end
     }
 
-    /** PEANUTS: a failure's cause (Failure.cause): shaders that come from files the import does not have, in an import without add-on content (addonNotImported) */
     static final String CAUSE_ADDON = "addon_not_imported";
-    /** PEANUTS: a failure's cause: a game file whose index points outside it (shader_split.py damaged(), GitHub issue #561); dev.peanuts.build.Prepare ends the build as FILE_DAMAGED on it */
     public static final String CAUSE_DAMAGED = "game_file_damaged";
-    /** PEANUTS: what shader_split.py's [RED] line for such a file says after the file's path */
+    /** shader_split.py 检测到文件损坏时输出的 [RED] 固定文本（不可改动） */
     static final String DAMAGED = ": the game file is damaged: ";
 
-    /** The warning Try anyway shows before it relaxes a check: what may go wrong, plainly */
-    static final String ANYWAY_WARNING = "This goes on without the check that stopped it. The game may not start, may crash, or may draw parts wrongly or not at all. "
-            + "It has not been tested this way. Your game files and saves are not changed.";
+    static final String ANYWAY_WARNING = "跳过此项检查继续构建可能导致游戏无法启动、崩溃、或出现部分贴图和画面缺失。此构建组合尚未经过验证。你的游戏本体与存档不会被修改。";
 
     static String lower(String s) { return s.isEmpty() ? s : s.substring(0, 1).toLowerCase(Locale.ROOT) + s.substring(1); }
 
     static String capital(String s) { return s.isEmpty() ? s : s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1); }
 
-    /**
-     * A tool step (step: Job.STEP_TEXT's words) that ended with a non-zero exit code; lastRed: its log's last [RED] line (or null), log: the step's log file. The
-     * kinds the tools report most (memory, storage, shaders that did not translate, a dump whose shaders are not the profile's) get a sentence of their own
-     */
+    /** 解析底层工具非零退出的错误原因并返回玩家友好的失败信息 */
     static Failure toolStopped(String step, int code, String lastRed, String log) {
         String red = lastRed == null ? "" : lastRed.replaceFirst("^\\[RED\\]\\s*", "").trim();
-        String detail = step + " ended with code " + code + "." + (red.isEmpty() ? "" : "\nLast error: " + red) + (log == null ? "" : "\nLog: " + log);   // PEANUTS: build text in the player's words (0.1.8)
-        String what = step + " stopped.";
+        String detail = step + "结束，退出码：" + code + "。" + (red.isEmpty() ? "" : "\n最后错误：" + red) + (log == null ? "" : "\n日志：" + log);
+        String what = step + "已中止。";
         if (red.startsWith(XLATE_MISMATCH))
-            return new Failure(what + " " + XLATE_MISMATCH_TEXT, detail, FIX_UPDATE);
-        // PEANUTS begin: a damaged game file stops the step the same way at every try: no Retry (FIX_NONE), and the build offers the game's sheet (CAUSE_DAMAGED)
+            return new Failure(what + XLATE_MISMATCH_TEXT, detail, FIX_UPDATE);
         if (red.contains(DAMAGED))
-            return new Failure(what + " A game file is damaged: " + shown(red.substring(0, red.indexOf(DAMAGED))) + ". Copy or dump the game again, then import it again.",
+            return new Failure(what + "游戏文件已损坏：" + shown(red.substring(0, red.indexOf(DAMAGED))) + "。请重新拷贝或提取游戏文件后再次导入。",
                     detail, FIX_NONE, CAUSE_DAMAGED, 0, 0);
-        // PEANUTS end
         if (red.contains("MemoryError") || red.contains("out of memory") || code == 137)
-            return new Failure(what + " The phone ran out of memory. Close other apps, then tap Retry.", detail, FIX_RETRY);
+            return new Failure(what + "设备内存不足。请关闭其他后台应用后点击“重试”。", detail, FIX_RETRY);
         if (red.contains("No space left") || red.contains("ENOSPC"))
-            return new Failure(what + " The storage is full. Free some space, then tap Retry.", detail, FIX_RETRY);
+            return new Failure(what + "设备存储空间已满。请清理部分空间后点击“重试”。", detail, FIX_RETRY);
         if (red.contains("did not build: no library written"))
-            return new Failure(what + " Some shaders could not be made. Try anyway builds the game without them, so some effects may not show.", detail, FIX_ANYWAY);   // PEANUTS: build text in the player's words (0.1.8)
+            return new Failure(what + "部分着色器编译失败。点击“仍要构建”可跳过这些着色器继续完成，但部分特效可能无法显示。", detail, FIX_ANYWAY);
         if (red.contains("are not in the package"))
-            return new Failure(what + " The game files do not have the shaders this app expects for this game version. If you dumped the game again, tap Retry.", detail, FIX_RETRY);
+            return new Failure(what + "游戏文件中缺少当前游戏版本所需的着色器。如果你已重新提取游戏文件，请点击“重试”。", detail, FIX_RETRY);
         if (red.contains("Killed") || code == -9)
-            return new Failure(what + " Android closed it. Close other apps, then tap Retry.", detail, FIX_RETRY);
+            return new Failure(what + "系统强制结束了此进程。请关闭其他后台应用后点击“重试”。", detail, FIX_RETRY);
         if (StopReason.EXCEPTION.matcher(red).matches() || red.contains("Traceback") || red.contains(".py:"))
-            return new Failure(step + " stopped on an unexpected error. " + RETRY_SHARE, detail, FIX_RETRY);
-        return new Failure(what + " " + RETRY_SHARE, detail, FIX_RETRY);
+            return new Failure(step + "因意外异常而中止。" + RETRY_SHARE, detail, FIX_RETRY);
+        return new Failure(what + RETRY_SHARE, detail, FIX_RETRY);
     }
 
-    /**
-     * A step's log read for the reason of a stop: the last [RED] line, or a Python traceback's last line ("KeyError: 'x'") when it comes later. The packer's runner
-     * (android/ondevice/dm_pack.c) writes an uncaught exception as a [RED] line of its own; the traceback is read too, so a tool run without it (or whose [RED] line
-     * could not be written) still gives its card a reason. Lines as PackService's Tail hands them over: trimmed, one at a time
-     */
     static final class StopReason {
-        static final Pattern EXCEPTION = Pattern.compile("^(?:[A-Za-z_][A-Za-z0-9_]*\\.)*[A-Za-z_][A-Za-z0-9_]*(?:Error|Exception|Exit|Interrupt)(?::\\s.*)?$");   // PEANUTS: build text in the player's words (0.1.8)
+        static final Pattern EXCEPTION = Pattern.compile("^(?:[A-Za-z_][A-Za-z0-9_]*\\.)*[A-Za-z_][A-Za-z0-9_]*(?:Error|Exception|Exit|Interrupt)(?::\\s.*)?$");
         private boolean inTrace;
-        volatile String reason;   // read by the step once its Tail thread is done
+        volatile String reason;
 
-        /** line: one trimmed log line; true when it is a [RED] line */
         boolean line(String line) {
             if (line.startsWith("[RED] ")) { reason = line; inTrace = false; return true; }
             if (line.startsWith("Traceback (most recent call last):")) inTrace = true;
-            else if (inTrace && EXCEPTION.matcher(line).matches()) { reason = line; inTrace = false; }   // frames and code lines before it never match: "File …", "raise …"
+            else if (inTrace && EXCEPTION.matcher(line).matches()) { reason = line; inTrace = false; }
             return false;
         }
     }
 
-    /** The job itself failed (an exception in the service): plain words, the exception in Details */
     static Failure crashed(String step, String exception) {
-        return new Failure(step + " stopped because of a problem in the app. " + RETRY_SHARE, exception, FIX_RETRY);
+        return new Failure(step + "因应用内部错误而中止。" + RETRY_SHARE, exception, FIX_RETRY);
     }
 
-    /** PEANUTS: repeated service restarts can follow a crash, memory pressure, or an unreported exit. */
     static Failure killed(String step, int times) {
-        return new Failure("Android closed the build " + times + " times while " + lower(step) + ". Close other apps, then tap Retry.",
-                "If Android reported low memory, close other apps before retrying. If it stops again, share the build log with a bug report.", FIX_RETRY);
+        return new Failure("在" + step + "期间系统已连续结束构建 " + times + " 次。请关闭其他应用后点击“重试”。",
+                "如系统因内存不足结束后台任务，请关闭其他应用后再重试。若仍持续中止，请分享构建日志反馈。", FIX_RETRY);
     }
 
-    /** The split's shaders differ from the profile's list: a dump of another version, modified or incomplete; Try anyway builds what the profile's list finds in it */
     static Failure shadersDiffer(String name, String version, String detail) {
-        return new Failure("The shaders in your game files are not the ones this app knows for " + forGame(name, version) + ", so the game files may be incomplete or "
-                + "changed. Dump the game again and tap Retry, or tap Try anyway.", detail, FIX_ANYWAY);
+        return new Failure("游戏文件中的着色器与本应用登记的" + forGame(name, version) + "信息不一致，文件可能不完整或已被修改。请重新提取游戏文件后点击“重试”，或点击“仍要构建”。", detail, FIX_ANYWAY);
     }
 
-    // PEANUTS begin: a split that lacks some of the profile's shaders says how many and names one, and tells add-on content (DLC) that was not imported from a dump
-    // of another version (2026-11-15). PackService.splitMatchesProfile gathers the evidence. No game is known that needs the add-on words: the case they were
-    // written for (Mario Kart 8 Deluxe, 135 of 29,785) was the shaders of another version in the profile's shader_versions, which is no failure at all now
-    // (ShaderLibs.otherVersionKeys, checked first). They are said only when nothing else is known to explain the missing shaders (ShaderLibs.addonCase, the rule of
-    // scripts/pack_android.py lacking_shaders), as one possible reason and no more, and are untested against a real game
     private static String count(long n) { return String.format(Locale.getDefault(), "%,d", n); }
 
-    /** The game for a main text: its name, then the version in the player's words when there is one ("Some Game, version 1.2.0"; Profile.shownVersion) */
-    private static String forGame(String name, String version) { return name + (version == null || version.isEmpty() ? "" : ", " + version); }
+    private static String forGame(String name, String version) { return name + (version == null || version.isEmpty() ? "" : "（" + version + "）"); }
 
-    /** A RomFS path for the card's main text, which carries no slash: "/Course/Gu_Cloud/course.ptcl" → "Course › Gu_Cloud › course.ptcl" */
     static String shown(String romfsPath) { return romfsPath.replaceFirst("^/+", "").replace("/", " › "); }
 
-    /**
-     * absent of the profile's total shaders are missing, every one of them from a file (file: one of them, a RomFS path) that the import does not have, and the
-     * import has no add-on content. nup: the game is a .nup file (the app's own import, or the PC builder's), which has to be made again with the DLC (the game
-     * sheet's Import again); else a dump folder. No profile says whether its game has add-on content, so it is named as one possible reason, not as a fact. The
-     * failure carries its cause and counts (CAUSE_ADDON): the build stops with this card and lets the player choose, where it presses Try anyway by itself for
-     * the other failures
-     */
     static Failure addonNotImported(String name, long absent, long total, String file, boolean nup, String detail) {
-        return new Failure(count(absent) + " of the " + count(total) + " shaders this app knows for " + name + " are missing, all of them from files that are not in your "
-                + "game files, for example " + shown(file) + ". One possible reason is DLC that was not part of the " + (nup ? "import" : "dump") + ": if you have DLC for "
-                + "this game, " + (nup ? "set the DLC folder in Settings under Library, then tap Import again on the game page"
-                : "dump the game again with its DLC and tap Retry") + ". Try anyway builds without them, so what those files hold may be drawn without "
-                + "its materials.", detail, FIX_ANYWAY, CAUSE_ADDON, absent, total);
+        return new Failure(name + " 共登记的 " + count(total) + " 个着色器中有 " + count(absent) + " 个缺失，且均来自你的游戏文件中不存在的目录，例如 " + shown(file)
+                + "。可能的原因是未一并导入游戏 DLC：如果你有此游戏的 DLC，" + (nup ? "请在“设置 › 游戏库”中添加 DLC 文件夹，然后在游戏页面点击“重新导入”"
+                : "请将游戏与 DLC 一并重新提取后点击“重试”") + "。点击“仍要构建”可在缺少这些着色器的情况下继续构建，对应材质可能无法显示。",
+                detail, FIX_ANYWAY, CAUSE_ADDON, absent, total);
     }
 
-    /** shadersDiffer with what is missing: missing of the profile's total shaders, example: a RomFS path of one, or its key */
     static Failure shadersDiffer(String name, String version, long missing, long total, String example, String detail) {
-        return new Failure(count(missing) + " of the " + count(total) + " shaders this app knows for " + forGame(name, version) + (version == null || version.isEmpty() ? "" : ",") + " are not in your game files"
-                + (example.startsWith("/") ? ", for example one from " + shown(example) : "") + ". The game files may be incomplete or changed. Dump the game again and "
-                + "tap Retry, or tap Try anyway.", detail, FIX_ANYWAY);
+        return new Failure(forGame(name, version) + " 登记的 " + count(total) + " 个着色器中有 " + count(missing) + " 个未在你的游戏文件中找到"
+                + (example.startsWith("/") ? "（例如来自 " + shown(example) + "）" : "") + "。游戏文件可能不完整或已被修改。请重新提取游戏文件后点击“重试”，或点击“仍要构建”。",
+                detail, FIX_ANYWAY);
     }
 
-    /** shadersDiffer when the dump could not be asked what it lacks: the same words, and the add-on content named as a possible reason */
     static Failure shadersDifferUnread(String name, String version, String detail) {
-        return new Failure(shadersDiffer(name, version, detail).text + " If you have DLC for this game, it may be missing from the game files.", detail, FIX_ANYWAY);
+        return new Failure(shadersDiffer(name, version, detail).text + " 如果你拥有该游戏的 DLC，可能是游戏文件中尚未包含对应 DLC。", detail, FIX_ANYWAY);
     }
 
-    /** The split read no shader at all, of a game whose profile does not say it has none (ShaderLibs.noNvnShaders): no pack is made, since it could not draw */
     static Failure noShadersRead(String name, String detail) {
-        return new Failure("The app found no shaders in the game files of " + name + ", so the game could not draw and was not built. Dump the game again, then tap "
-                + "Retry. If it stops again, share the build log with a bug report.", detail, FIX_RETRY);
+        return new Failure("未在 " + name + " 的游戏文件中找到任何着色器，若继续游戏将无法绘制画面，构建已取消。请重新提取游戏文件后点击“重试”。若仍失败，请分享构建日志以反馈问题。", detail, FIX_RETRY);
     }
-    // PEANUTS end
 
-    /** A job for a game this app version does not include (Profile.missing): nothing to retry */
     static Failure notIncluded(String sentence) { return new Failure(sentence, "", FIX_NONE); }
 
-    /**
-     * The card's main text for a failed job. A job of this version keeps its short text in "error" (structured) and the rest in "error_detail"; an older job kept
-     * everything in "error": then the card says only where it stopped, and the old text goes to Details (failedDetail)
-     */
     static String failedText(String step, String error, boolean structured) {
         if (structured && !error.isEmpty()) return error;
-        return "The build stopped while " + lower(step) + ". Tap Retry. Details says why.";
+        return "构建在" + step + "阶段中止。请点击“重试”，详情中记录了具体原因。";
     }
 
-    // PEANUTS begin: the failed card's main line (both build cards): what stopped and what to do, in the player's words. The tool's own last line (an exception,
-    // an exit code, a file name) stays in Details and the build log, where a bug report takes it from: on the card it read as the app's words (2026-11-24)
     public static String failureSummary(String step, String error, String detail) {
         String summary = error.split("\n", 2)[0].trim();
-        return summary.isEmpty() ? step + " stopped. " + RETRY_SHARE : summary;
+        return summary.isEmpty() ? step + "已中止。" + RETRY_SHARE : summary;
     }
-    // PEANUTS end
 
     static String failedDetail(String error, String detail, boolean structured) { return structured ? detail : error; }
 
-    /**
-     * The line under the progress bar: "37 %", then the shaders when the job knows how many there are ("21,548 shaders left" during the step, "1,234 of 22,852
-     * shaders" otherwise), the time left and the unchanged ones a shader update keeps. Never "0 of 0": without a total the shaders are left out
-     */
     static String progressLine(long percent, boolean during, long done, long total, String eta, long kept) {
-        StringBuilder s = new StringBuilder(String.format(Locale.getDefault(), "%d %%", percent));
+        StringBuilder s = new StringBuilder(String.format(Locale.getDefault(), "%d%%", percent));
         if (total > 0) {
-            if (during) s.append(String.format(Locale.getDefault(), ", %,d shaders left", Math.max(0, total - done)));   // PEANUTS: build text in the player's words (0.1.8)
-            else if (done > 0) s.append(String.format(Locale.getDefault(), ", %,d of %,d shaders", done, total));
-            else s.append(String.format(Locale.getDefault(), ", %,d shaders to make", total));
+            if (during) s.append(String.format(Locale.getDefault(), "，剩余 %,d 个着色器", Math.max(0, total - done)));
+            else if (done > 0) s.append(String.format(Locale.getDefault(), "，已完成 %,d / %,d 个着色器", done, total));
+            else s.append(String.format(Locale.getDefault(), "，待处理 %,d 个着色器", total));
         } else if (kept > 0) {
-            s.append(", shaders are up to date");
+            s.append("，着色器已是最新");
         }
-        if (during && eta != null && !eta.isEmpty()) s.append(", ").append(eta);
-        if (kept > 0 && total > 0) s.append(String.format(Locale.getDefault(), ", %,d kept from before", kept));
+        if (during && eta != null && !eta.isEmpty()) s.append("，").append(eta);
+        if (kept > 0 && total > 0) s.append(String.format(Locale.getDefault(), "（已复用 %,d 个）", kept));
         return s.toString();
     }
 
-    /**
-     * A step and what its tool says it is doing now (a "stage: <text>" line), with a count when there is one: "Finding the shaders: reading the game's program",
-     * "Rewriting the game's code: rewriting main (1 of 3)". The tools write the text in lower case after the colon
-     */
     static String withNote(String step, String note, String count) {
-        return step + (note == null || note.isEmpty() ? "" : ": " + note) + (count == null || count.isEmpty() ? "" : ", " + count);   // PEANUTS: build text in the player's words (0.1.8)
+        return step + (note == null || note.isEmpty() ? "" : "：" + note) + (count == null || count.isEmpty() ? "" : "，" + count);
     }
 
-    /**
-     * " · still working, last update 3 min ago" after a minute or more without a line from the running step's tool, else "": a phase that prints nothing for long
-     * (a large file read, a storage flush) shows that the app has not stopped watching it, and how long it has been
-     */
     static String quietText(long seconds) {
         if (seconds < 60) return "";
         long m = seconds / 60;
-        return m < 60 ? ", still working (no news for " + m + " min)"   // PEANUTS: build text in the player's words (0.1.8)
-                : String.format(Locale.getDefault(), ", still working (no news for %d h %02d min)", m / 60, m % 60);
+        return m < 60 ? "，仍在后台处理中（" + m + " 分钟未更新进度）"
+                : String.format(Locale.getDefault(), "，仍在后台处理中（%d 小时 %02d 分钟未更新进度）", m / 60, m % 60);
     }
 
-    /**
-     * The shaders step while a delta update writes out the shaders it keeps from the older library (vk_android_build.py's "keep" stage, before it translates the
-     * others): "Keeping the shaders already translated: 12,000 of 42,800"
-     */
     static String keepText(long done, long total) {
-        return "Keeping the shaders made before" + (total > 0 ? String.format(Locale.getDefault(), ": %,d of %,d", Math.min(done, total), total) : "");   // PEANUTS: build text in the player's words (0.1.8)
+        return "正在保留此前已编译的着色器" + (total > 0 ? String.format(Locale.getDefault(), "：%,d / %,d", Math.min(done, total), total) : "");
     }
 
-    /**
-     * A step and its count from the tool's progress lines (Job.stepText; not the shaders step's, which counts shaders). The split counts the dump's files it
-     * reads, not shaders (shader_split.py's "progress: <files done>/<files>"), so its count says so: "Finding the shaders: 1,203 of 1,890 files". part: the
-     * tool's "<n>%" inside a large file, added as ", 40 % of a large file" (PEANUTS: build text in the player's words (0.1.8))
-     */
-    /** A step's count alone, for after its stage text (withNote): "203 of 1,442 files", "40 % of a large file"; "" while it has none */
     static String countText(boolean files, long done, long total, String part) {
-        String c = total > 0 ? String.format(Locale.getDefault(), files ? "%,d of %,d " + (total == 1 ? "file" : "files") : "%,d of %,d", done, total) : "";   // PEANUTS: build text in the player's words (0.1.8)
-        String p = part != null && part.matches("\\d+%") ? part.replace("%", " %") + " of a large file" : "";
-        return c.isEmpty() ? p : p.isEmpty() ? c : c + ", " + p;
+        String c = total > 0 ? String.format(Locale.getDefault(), files ? "%,d / %,d 个文件" : "%,d / %,d", done, total) : "";
+        String p = part != null && part.matches("\\d+%") ? "大文件进度 " + part : "";
+        return c.isEmpty() ? p : p.isEmpty() ? c : c + "，" + p;
     }
 
     static String stepCountText(String step, boolean files, long done, long total, String part) {
-        String count = files ? (total > 0 ? String.format(Locale.getDefault(), ": %,d of %,d %s", done, total, total == 1 ? "file" : "files") : "")
-                : total > 1 ? String.format(Locale.getDefault(), ": %,d of %,d", done, total) : total == 1 || done == 0 ? "" : String.format(Locale.getDefault(), ": %,d", done);   // PEANUTS: build text in the player's words (0.1.8)
-        return step + count + (part != null && part.matches("\\d+%") ? (count.isEmpty() ? ": " : ", ") + part.replace("%", " %") + " of a large file" : "");
+        String count = files ? (total > 0 ? String.format(Locale.getDefault(), "：%,d / %,d 个文件", done, total) : "")
+                : total > 1 ? String.format(Locale.getDefault(), "：%,d / %,d", done, total) : total == 1 || done == 0 ? "" : String.format(Locale.getDefault(), "：%,d", done);
+        return step + count + (part != null && part.matches("\\d+%") ? (count.isEmpty() ? "：" : "，") + "大文件进度 " + part : "");
     }
 
-    /**
-     * Why a game card needs preparing, in a few words for the card (the full reason goes to its Details): no pack yet, a pack that cannot be read, a pack whose code
-     * was left unfinished, or a Prepare that stopped part way (a job beside the dump that is not done)
-     */
     static String needsPreparing(boolean packThere, boolean unfinished, boolean jobStopped) {
-        if (jobStopped) return "The build was not finished. Tap Continue preparing to go on from where it stopped.";   // PEANUTS: build text in the player's words (0.1.8)
-        if (unfinished) return "The game's build was left unfinished. Tap Prepare to finish it. It takes a few minutes, and the shaders are kept.";
-        if (packThere) return "The game's build cannot be read. Tap Prepare to build it again.";
-        return "Not built yet. Tap Prepare to build it from your game files.";
+        if (jobStopped) return "上次构建未完成。点击“继续准备”可从中断处继续。";
+        if (unfinished) return "该游戏的构建未完成。点击“准备”即可完成构建（耗时数分钟，已有着色器会保留）。";
+        if (packThere) return "无法读取该游戏的构建包。点击“准备”可重新构建。";
+        return "尚未构建。点击“准备”以根据你的游戏文件进行构建。";
     }
 
-    /** vk_android_build.py open_packs under Try anyway (DMSH_VK_REQUIRE_ALL=0): "[RED] <n> of the <m> shaders to build are not in the package …" */
+    /** vk_android_build.py open_packs 固定输出格式（不可改动） */
     private static final Pattern MISSING = Pattern.compile("^\\[RED\\] (\\d+) of the (\\d+) shaders to build are not in the package .*library is written without them");
 
-    /** {n, m} from the shaders step's line naming the shaders this game version lacks (Try anyway), else null */
     static long[] missingShaders(String line) {
         Matcher m = MISSING.matcher(line);
         return m.find() ? new long[] {Long.parseLong(m.group(1)), Long.parseLong(m.group(2))} : null;
     }
 
-    /** One sentence for the player after a Try anyway whose game version lacks some of the profile's shaders; supported: Profile.supportedShort */
     static String missingShadersText(long n, long of, String supported) {
-        return String.format(Locale.US, "%,d of its %,d shaders are not in this game version, so some things may not draw. All of them are in %s.", n, of, supported);
+        return String.format(Locale.US, "共 %,d 个着色器中缺少 %,d 个（当前游戏版本未包含），部分特效可能无法绘制。完整着色器位于 %s 中。", of, n, supported);
     }
 }

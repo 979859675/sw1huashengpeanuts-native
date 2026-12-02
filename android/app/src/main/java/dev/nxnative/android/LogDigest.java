@@ -346,14 +346,14 @@ final class LogDigest {
         else if (fatal >= 0) { set(v, "host_fatal", "host FATAL", ExitNotice.FATAL); rule = fatal; }
         else if (graceful > 0) set(v, "normal_exit", "ran and exited normally", null);
         else if (reason == R_EXIT_SELF && status != 0) set(v, "host_error", "host error", ExitNotice.HOST_ERROR);
-        else set(v, "cut_short", "log cut short", ExitNotice.UNKNOWN_TEXT + " The log ends without an exit line (stopped from outside, or the log was cut).");
+        else set(v, "cut_short", "log cut short", ExitNotice.UNKNOWN_TEXT + " 日志在写入退出记录前结束（被外部强制关闭或日志被截断）。");
         if (rule >= 0) {
             Row r = rules.get(rule);
             v.rule = r.id; v.cause = r.cause; v.meaning = r.meaning; v.doc = r.doc; v.line = hits.get(rule).first;
         }
         int last = -1;
         for (int i = 0; i < stage.length; i++) if (stage[i]) last = i + 1;
-        if (v.kind.equals("cut_short") && last > 0 && last < 8) v.sentence += " It stopped before stage " + (last + 1) + ".";
+        if (v.kind.equals("cut_short") && last > 0 && last < 8) v.sentence += " 它在第 " + (last + 1) + " 阶段前停止。";
         return v;
     }
 
@@ -431,7 +431,7 @@ final class LogDigest {
             if (hit.size() > 12) o.append("  +").append(hit.size() - 12).append(" more rules\n");
         }
         if (droppedKeys > 0) o.append("(").append(droppedKeys).append(" key-like line(s) left out)\n");
-        o.append("(the launcher's short digest of the log's last ").append(TAIL_BYTES >> 20).append(" MB; python3 scripts/log_digest.py on the log gives the whole digest)\n");
+        o.append("(以上为启动器对日志最后 ").append(TAIL_BYTES >> 20).append(" MB 的简短摘要；对日志运行 python3 scripts/log_digest.py 可获取完整摘要)\n");
         return o.toString();
     }
 

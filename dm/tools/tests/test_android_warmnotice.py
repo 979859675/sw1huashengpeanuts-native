@@ -40,8 +40,8 @@ class Notice(unittest.TestCase):
         return r.stdout.rstrip('\n')
 
     def test_shown_while_pipelines_wait(self):
-        self.assertEqual(self.java(517), 'true true Preparing graphics: 517 pipelines left. Parts of the picture may be missing until they are ready (first run only).')
-        self.assertTrue(self.java(1).startswith('true true Preparing graphics: 1 pipeline left.'))
+        self.assertEqual(self.java(517), 'true true 正在准备图形资源：剩余 517 条管线。就绪前部分画面可能暂时缺失（仅首次运行）。')
+        self.assertTrue(self.java(1).startswith('true true 正在准备图形资源：剩余 1 条管线。'))
 
     def test_hidden(self):
         self.assertTrue(self.java(0).startswith('false true '))    # nothing waits: hidden, still asked

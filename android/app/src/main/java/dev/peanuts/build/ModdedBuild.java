@@ -128,31 +128,31 @@ public final class ModdedBuild {
      * none runs; elapsedMs: how long it has run; waits: it waits for another build, an install or a delete; failed: why its last try failed, null: none
      */
     public static String waitText(String name, boolean stale, int percent, long elapsedMs, boolean waits, String failed) {
-        StringBuilder b = new StringBuilder(name).append(stale ? " has code mods on, and their build with mods was made for another version of the app or the game. It has to be made again. "
-                : " has code mods on, and their build with mods is not ready yet. ");
+        StringBuilder b = new StringBuilder(name).append(stale ? " 已开启代码模组，但其含模组构建包适用于其他应用或游戏版本，需要重新构建。"
+                : " 已开启代码模组，其含模组构建包尚未就绪。");
         if (percent >= 0) {
-            b.append("It is being made now: ").append(percent).append(" %");
+            b.append("正在构建中：").append(percent).append(" %");
             String eta = eta(elapsedMs, percent);
-            if (eta != null) b.append(", ready in ").append(eta);
-            b.append(". ");
-        } else if (waits) b.append("It starts by itself when the build that is running now finishes. ");
-        else if (failed != null) b.append("The last try failed: ").append(failed.trim()).append(failed.trim().endsWith(".") ? " " : ". ").append("The game's Mods & Cheats area can start it again. ");
-        else if (stale) b.append("Tap Rebuild with mods in the game's Mods & Cheats area to make it again. ");
-        else b.append("The game's Mods & Cheats area makes it. ");
-        return b.append("Play when it is ready: without its mods the game can write over the save you made with them, even before its first picture shows.").toString();
+            if (eta != null) b.append("，").append(eta).append("后完成");
+            b.append("。");
+        } else if (waits) b.append("将在当前运行中的构建完成后自动开始。");
+        else if (failed != null) b.append("上次尝试失败：").append(failed.trim()).append(failed.trim().endsWith(".") || failed.trim().endsWith("。") ? "" : "。").append("可在游戏页面的“模组与金手指”区域重新启动构建。");
+        else if (stale) b.append("请在游戏页面的“模组与金手指”区域点击“含模组重新构建”。");
+        else b.append("可在游戏页面的“模组与金手指”区域进行构建。");
+        return b.append("建议等待构建完成后再游玩：在未加载模组的情况下启动游戏，可能会在显示首帧画面前就覆盖你在使用模组期间保存的存档。").toString();
     }
 
-    /** What is left of a build with mods, from how long it has run and how far it is: "about a minute", "about 4 min"; null below 5 % (too early to tell) and at 100 % */
+    /** What is left of a build with mods, from how long it has run and how far it is: "约 1 分钟", "约 4 分钟"; null below 5 % (too early to tell) and at 100 % */
     public static String eta(long elapsedMs, int percent) {
         if (percent < 5 || percent >= 100 || elapsedMs <= 0) return null;
         long min = (elapsedMs * (100 - percent) / percent + 59_999) / 60_000;
-        return min <= 1 ? "about a minute" : "about " + min + " min";
+        return min <= 1 ? "约 1 分钟" : "约 " + min + " 分钟";
     }
 
     /** The warning before Play without mods (issue #514): what can happen to the save, and the backup the start makes first (dev.nxnative.android.SaveStore.beforeNewBuild) */
     public static String withoutModsWarning(String name) {
-        return name + " starts without its code mods. The game may change or replace the save you made with the mods, even before its first picture shows, and that "
-                + "cannot be undone in the game. The app backs up the save first when it changed since the last backup, and Restore saves on the game's Saves tab brings it back. If that backup fails, the game does not start.";
+        return name + " 将在不加载代码模组的状态下启动。游戏甚至可能在显示首帧画面前就修改或覆盖你使用模组期间保存的存档，且在游戏内无法撤销。"
+                + "如果存档自上次备份后发生过变化，应用会在启动前先自动备份；你可随时在游戏页面的“存档”标签页使用“还原存档”恢复。若备份失败，游戏将中止启动。";
     }
 
     /** {@link #variantProblem}'s answer for a variant that has no pack yet */
@@ -169,9 +169,9 @@ public final class ModdedBuild {
     public static String variantProblem(File variantPack) {
         if (!new File(variantPack, "pack.tsv").isFile()) return NOT_BUILT;
         List<String> modules = normalModules(variantPack);
-        if (modules == null || modules.isEmpty()) return "its build is not complete";
+        if (modules == null || modules.isEmpty()) return "构建包不完整";
         for (String m : modules)
-            if (!new File(variantPack, m + ".patched.bin").isFile() || !new File(variantPack, m + ".android.key").isFile()) return "its build did not finish: " + m;
+            if (!new File(variantPack, m + ".patched.bin").isFile() || !new File(variantPack, m + ".android.key").isFile()) return "构建未完成：" + m;
         return null;
     }
 
@@ -251,10 +251,9 @@ public final class ModdedBuild {
             if (name.equals("main") || mod == null) continue;
             boolean added = name.equals("subsdk9") && (profileModules == null || !profileModules.contains(name));
             if (!added && !containsExlaunchMarker(new File(mod.exefs(), name))) continue;
-            out.add(name + " (from " + mod.name + ") looks like an exlaunch-style hook module. It changes the game's code while the game runs. "
-                    + "A change to a part of the code this app converts differently does not take effect, and the game's log names it.\n"
-                    + "Technical: the host gives the module real writable views of the code (svcMapProcessMemory over memfd-backed modules); a hook on a word "
-                    + "main.changed.tsv lists is a [RED] hooks line, and a far hook over such a word is written back (dm/host/hle_hooks.c).");
+            out.add(name + "（来自 " + mod.name + "）疑似 exlaunch 风格钩子模块，它会在游戏运行时修改代码。"
+                    + "如果修改命中了应用重写后的代码位置则不会生效，且游戏日志中会记录该位置。\n"
+                    + "技术说明：宿主机为模块提供了可写的内存映射（基于 memfd 的 svcMapProcessMemory）；命中 main.changed.tsv 列表中字词的钩子将输出 [RED] hooks 日志，跨越该位置的远距离钩子会被写回（dm/host/hle_hooks.c）。");
         }
         return out.isEmpty() ? null : String.join("\n\n", out);
     }

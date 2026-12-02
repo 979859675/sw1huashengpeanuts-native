@@ -42,7 +42,7 @@ import dev.nxnative.android.R;
 final class AboutPage {
     private AboutPage() {}
 
-    static final String[] TABS = {"Overview", "Games", "Credits", "Licenses"};
+    static final String[] TABS = {"概览", "游戏", "鸣谢", "许可"};
     private static int tab, filter;
 
     /** The About section's page below its top: the tabs and the one picked. update and faq press the App and Help rows' own actions */
@@ -102,13 +102,13 @@ final class AboutPage {
             tag.setTextIsSelectable(true);
             PUi.add(info, tag, 10, PUi.wrap());
         }
-        TextView what = PUi.body(a, "Plays your own Switch games natively on this device.");
+        TextView what = PUi.body(a, "在当前设备上原生运行你自己的 Switch 游戏。");
         what.setLineSpacing(0, 1.3f);
         PUi.add(info, what, 12);
         Flow buttons = new Flow(a, PUi.dp(a, 8));
-        buttons.addView(PUi.button(a, "Check for updates", PUi.Kind.PRIMARY, v -> update.run()));
+        buttons.addView(PUi.button(a, "检查更新", PUi.Kind.PRIMARY, v -> update.run()));
         buttons.addView(PUi.button(a, "GitHub", PUi.Kind.TONAL, v -> open(a, AboutData.REPO)));
-        buttons.addView(PUi.button(a, "Questions and answers", PUi.Kind.TONAL, v -> faq.run()));
+        buttons.addView(PUi.button(a, "常见问题", PUi.Kind.TONAL, v -> faq.run()));
         PUi.add(info, buttons, 14);
         View cracked = crackedCard(a, wide);
         if (wide) {
@@ -142,11 +142,11 @@ final class AboutPage {
         count.setFontFeatureSettings("tnum");
         count.setGravity(Gravity.CENTER);
         PUi.add(card, count, 6, PUi.wrap());
-        TextView label = PUi.text(a, "Peanuts cracked", 15, R.color.bn_text, 700);
+        TextView label = PUi.text(a, "已剥开的花生", 15, R.color.bn_text, 700);
         label.setGravity(Gravity.CENTER);
         PUi.add(card, label, 0, PUi.wrap());
-        card.setContentDescription(number(Cracked.total(a)) + " peanuts cracked");
-        Runnable update = () -> { long n = Cracked.total(a); count.setText(number(n)); card.setContentDescription(number(n) + " peanuts cracked"); };
+        card.setContentDescription("已剥开 " + number(Cracked.total(a)) + " 颗花生");
+        Runnable update = () -> { long n = Cracked.total(a); count.setText(number(n)); card.setContentDescription("已剥开 " + number(n) + " 颗花生"); };
         card.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) { Cracked.listen(a, update); update.run(); Cracked.settle(a); }
             @Override public void onViewDetachedFromWindow(View v) { Cracked.unlisten(update); }
@@ -192,10 +192,10 @@ final class AboutPage {
 
     private static void games(Activity a, LinearLayout body, boolean wide) {
         List<Game> all = catalog(a);
-        if (all.isEmpty()) { body.addView(PUi.small(a, "The list of games is not in this build.")); return; }
+        if (all.isEmpty()) { body.addView(PUi.small(a, "当前版本未包含游戏列表。")); return; }
         List<Game> fresh = new ArrayList<>(), comp = new ArrayList<>();
         for (Game g : all) { if (g.isNew) fresh.add(g); if (g.companion) comp.add(g); }
-        String[] labels = {"All", "New in " + appVersion, "With a dual-screen companion"};
+        String[] labels = {"全部", appVersion + " 新增", "支持双屏伴侣"};
         int[] counts = {all.size(), fresh.size(), comp.size()};
         LinearLayout grid = new LinearLayout(a);
         grid.setOrientation(LinearLayout.VERTICAL);
@@ -231,7 +231,7 @@ final class AboutPage {
         t.setPadding(PUi.dp(a, 14), 0, PUi.dp(a, 14), 0);
         t.setClickable(true);
         t.setFocusable(true);
-        t.setContentDescription(label + ", " + count + " games");
+        t.setContentDescription(label + "，共 " + count + " 款游戏");
         return t;
     }
 
@@ -280,7 +280,7 @@ final class AboutPage {
             v.setFontFeatureSettings("tnum");
             line.addView(v, PUi.wrap());
         }
-        String tag = g.isNew ? "New in " + appVersion : g.companion ? "Companion" : null;
+        String tag = g.isNew ? appVersion + " 新增" : g.companion ? "双屏伴侣" : null;
         if (tag != null) {
             TextView t = PUi.text(a, tag, 11, R.color.bn_text_2, 600);
             t.setSingleLine(true);
@@ -298,9 +298,9 @@ final class AboutPage {
     // ---- Credits ----
 
     private static void credits(Activity a, LinearLayout body, boolean wide) {
-        LinearLayout made = section(a, "Made by");
+        LinearLayout made = section(a, "制作团队");
         for (String[] m : AboutData.MADE_BY) made.addView(linkRow(a, m[0], m[1], null, m[2], initial(a, m[0], 36, 11)));
-        LinearLayout people = section(a, "Contributors");
+        LinearLayout people = section(a, "贡献者");
         Flow names = new Flow(a, PUi.dp(a, 8));
         for (String c : AboutData.CONTRIBUTED) names.addView(person(a, c));
         LinearLayout pad = new LinearLayout(a);
@@ -308,11 +308,11 @@ final class AboutPage {
         int p = PUi.dp(a, 8);
         pad.setPadding(p, PUi.dp(a, 4), p, p);
         pad.addView(names, PUi.fill());
-        TextView everyone = PUi.button(a, "Everyone on GitHub", PUi.Kind.QUIET, v -> open(a, AboutData.CONTRIBUTORS));
+        TextView everyone = PUi.button(a, "在 GitHub 查看所有贡献者", PUi.Kind.QUIET, v -> open(a, AboutData.CONTRIBUTORS));
         everyone.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, Icons.get(a, "external", Icons.Ink.NORMAL), null);
         everyone.setCompoundDrawablePadding(PUi.dp(a, 6));
         PUi.add(pad, everyone, 8, PUi.wrap());
-        TextView thanks = PUi.small(a, "Thanks to everyone who tested a game on their device and wrote what they saw.");
+        TextView thanks = PUi.small(a, "感谢每一位在设备上测试游戏并反馈结果的玩家。");
         PUi.add(pad, thanks, 6);
         people.addView(pad);
         pair(a, body, wide, made, people);
@@ -350,9 +350,9 @@ final class AboutPage {
     // ---- Licenses ----
 
     private static void licenses(Activity a, LinearLayout body, boolean wide) {
-        LinearLayout built = section(a, "Built on");
+        LinearLayout built = section(a, "基于项目");
         for (String[] l : AboutData.BUILT_ON) built.addView(linkRow(a, l[0], l[1], l[2], l[3], null));
-        LinearLayout third = section(a, "In this app");
+        LinearLayout third = section(a, "内置组件");
         for (String[] l : AboutData.THIRD_PARTY) third.addView(linkRow(a, l[0], l[1], l[2], l[3], null));
         pair(a, body, wide, built, third);
     }
@@ -408,7 +408,7 @@ final class AboutPage {
         r.addView(out, new LinearLayout.LayoutParams(PUi.dp(a, 18), PUi.dp(a, 18)));
         r.setClickable(true);
         r.setFocusable(true);
-        r.setContentDescription(title + (line == null ? "" : ", " + line) + ", opens the browser");
+        r.setContentDescription(title + (line == null ? "" : "，" + line) + "，在浏览器中打开");
         r.setOnClickListener(v -> { Haptics.play(v, Haptics.Word.TICK); open(a, url); });
         return r;
     }
@@ -416,7 +416,7 @@ final class AboutPage {
     /** A page in the browser */
     static void open(Activity a, String url) {
         try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
-        catch (android.content.ActivityNotFoundException e) { Toast.makeText(a, "No browser to open " + url, Toast.LENGTH_LONG).show(); }
+        catch (android.content.ActivityNotFoundException e) { Toast.makeText(a, "没有可打开 " + url + " 的浏览器", Toast.LENGTH_LONG).show(); }
     }
 
     /** Views side by side, wrapping to the next line when one does not fit (AdvancedPage's chips do the same) */

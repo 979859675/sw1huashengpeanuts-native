@@ -17,7 +17,7 @@ APP = REPO / 'android/app/src'
 UI = APP / 'main/java/dev/peanuts/ui'
 SRC = [UI / 'PopupQueue.java']
 TEST = APP / 'jvmtest/java/dev/peanuts/ui/PopupQueueJvmTest.java'
-ROWS = ['Pop-ups', 'Pop-up place', 'Pop-up time', 'Pop-up size', 'Pop-ups at once', 'Pop-up sound']
+ROWS = ['弹窗通知', '弹窗位置', '弹窗停留时间', '弹窗大小', '同时显示数量', '弹窗音效']
 
 
 def read(p):
@@ -68,7 +68,7 @@ class Wiring(unittest.TestCase):
         p = read(UI / 'Popups.java')
         sec = read(UI / 'SettingsSections.java')
         helps = read(UI / 'SettingsHelp.java')
-        self.assertIn('new Group("Pop-ups", ', sec, 'a group of its own in App')
+        self.assertIn('new Group("弹窗通知", ', sec, 'a group of its own in App')
         for r in ROWS:
             self.assertIn('"%s"' % r, p, r)
             self.assertIn('r("%s", ' % r, sec, r)

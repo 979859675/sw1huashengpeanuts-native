@@ -34,12 +34,12 @@ final class MemText {
 
     private static String gib(long bytes) { return String.format(Locale.ROOT, "%.1f", bytes / GIB); }
 
-    /** The overlay's game line: "App 4.3 GiB" (the game process's resident set) */
-    static String app(long rssBytes) { return rssBytes < 0 ? "App ? GiB" : "App " + gib(rssBytes) + " GiB"; }
+    /** The overlay's game line: "应用 4.3 GiB" (the game process's resident set) */
+    static String app(long rssBytes) { return rssBytes < 0 ? "应用 ? GiB" : "应用 " + gib(rssBytes) + " GiB"; }
 
-    /** The overlay's phone line: "RAM 9.8/14.7 GiB" (in use / total); the caller marks lowMemory */
+    /** The overlay's phone line: "内存 9.8/14.7 GiB" (in use / total); the caller marks lowMemory */
     static String system(long totalBytes, long availBytes) {
-        if (totalBytes <= 0) return "RAM ?";
-        return "RAM " + gib(Math.max(0, totalBytes - Math.max(0, availBytes))) + "/" + gib(totalBytes) + " GiB";
+        if (totalBytes <= 0) return "内存 ?";
+        return "内存 " + gib(Math.max(0, totalBytes - Math.max(0, availBytes))) + "/" + gib(totalBytes) + " GiB";
     }
 }

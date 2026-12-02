@@ -83,14 +83,14 @@ public final class LocalStart {
      * would show
      */
     public static String startForCtl(Context c, String titleId, String mode, String room) {
-        if (titleId == null || !titleId.matches("[0-9A-Fa-f]{16}")) return "Pick a game first.";
+        if (titleId == null || !titleId.matches("[0-9A-Fa-f]{16}")) return "请先选择一款游戏。";
         RoomCode.Endpoint to = null;
         if ("join".equals(mode)) {
             String error = RoomCode.joinError(room);
             if (error != null) return error;
             to = RoomCode.join(room);
         } else if (!"host".equals(mode)) {
-            return "Choose Host a room or Join a room.";
+            return "请选择“创建房间”或“加入房间”。";
         } else if (hostAddress(c) == null) {
             return NO_WIFI;
         }
@@ -98,8 +98,8 @@ public final class LocalStart {
     }
 
     /** No LAN address to host on (C8's reach sentence, said for the host) */
-    public static final String NO_WIFI = "Connect to a Wi-Fi network or turn on this phone's hotspot first. Others join you there.";
-    static final String NOT_ARMED = "The game was not started. Peanuts could not write to its own storage. Try again.";
+    public static final String NO_WIFI = "请先连接到 Wi-Fi 网络或开启此手机的个人热点，其他玩家才能加入你。";
+    static final String NOT_ARMED = "未能启动游戏。Peanuts 无法写入自己的存储空间，请重试。";
 
     /** The device's LAN IPv4 others reach it at (LanAddress.of), null when there is none */
     public static RoomCode.Endpoint hostAddress(Context c) { return LanAddress.of(c); }
@@ -198,8 +198,8 @@ public final class LocalStart {
         run = take(a, titleId);
         if (run == null) return false;
         File game = new File(a.getIntent().getStringExtra("game")), pack = new File(a.getIntent().getStringExtra("pack"));
-        note.setText(a.getIntent().getStringExtra("name") + ": checking its mods…");
-        Runnable slow = () -> Toast.makeText(a, "Checking this game's mods for the room…", Toast.LENGTH_LONG).show();   // the start screen covers the note
+        note.setText(a.getIntent().getStringExtra("name") + "：正在检查 Mod...");
+        Runnable slow = () -> Toast.makeText(a, "正在为房间检查此游戏的 Mod...", Toast.LENGTH_LONG).show();   // the start screen covers the note
         android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
         ui.postDelayed(slow, 1500);
         new Thread(() -> {
@@ -268,7 +268,7 @@ public final class LocalStart {
     /** The user's name, the nickname the game shows (DESIGN 5) */
     private static String nickname(Context c, String userUid) {
         for (UsersPort.User u : UsersPort.list(c)) if (u.uid.equals(userUid)) return u.name;
-        return "Player";
+        return "玩家";
     }
 
     /** The room beacon (CONTRACT C3, C7) while this device hosts: main's build and the display version from the library (RoomBrowser.local reads files, so

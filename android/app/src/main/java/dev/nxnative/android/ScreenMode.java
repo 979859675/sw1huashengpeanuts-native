@@ -1,12 +1,8 @@
 package dev.nxnative.android;
-// PEANUTS: new file. Console mode (docked / handheld) for the games whose Resolution does not already set the operation mode: every Switch 1 game.
-// The host has both modes (hle_oe.c dm_opmode: DM_OPMODE, else the profile's op_mode), but the Android launcher had no row for it outside the
-// graphics_scale games, so a game started as its profile says: docked, a 1080p picture, for nearly all of them. It lives in this package because
-// Ui.Setting, Prefs.of and Profile are package-private; the hooks are one line each (Prefs.GAME_SETTINGS, GameActivity.settingsEnv, GameSettings' Picture,
-// MainActivity's Settings, the card Performance and picture: "Game defaults" before Banana Native v0.3.22).
+// PEANUTS: 主机模式（底座模式 / 掌机模式），适用于 Switch 1 游戏及未由分辨率直接设定运行模式的游戏。
 
 import android.content.Context;
-import android.view.InputDevice;   // PEANUTS: builtInPad (the Handheld default skips handhelds)
+import android.view.InputDevice;
 
 import java.util.Arrays;
 import java.util.HashSet;
@@ -17,29 +13,26 @@ import java.util.Set;
 final class ScreenMode {
     private ScreenMode() {}
 
-    static final String KEY = "console_mode";   // int: 0 docked, 1 handheld; absent: the default (the game's own key: Prefs.gameKey)
-    static final String[] NAMES = {"Docked: the TV picture, up to 1080p", "Handheld: up to 720p, lighter on the GPU"};
-    static final String[] SHORT = {"Docked", "Handheld"};
-    /** Title IDs whose profile says op_mode handheld (build.gradle handheldGames) */
+    static final String KEY = "console_mode";   // int: 0 底座模式, 1 掌机模式; 未设置则沿用默认
+    static final String[] NAMES = {"底座模式：电视输出画面，最高 1080p", "掌机模式：最高 720p，对 GPU 负载更轻"};
+    static final String[] SHORT = {"底座模式", "掌机模式"};
+    /** Profile 声明为 handheld 的游戏 Title ID */
     private static final Set<String> HANDHELD = new HashSet<>(Arrays.asList(BuildConfig.NX_PEANUTS_HANDHELD.split(" ")));
-    /** Handheld in the profile for speed only, not because the game needs it: the player may choose (Fire Emblem: Three Houses, 1080p took 17.4 ms of GPU on the Thor) */
+    /** 仅因速度考虑在 Profile 中设为掌机模式、仍允许玩家自由切换的游戏（风花雪月） */
     private static final Set<String> FREE = Set.of("010055D009F78000");
-    /** What a mode costs in a game, said under its row */
+    /** 特定游戏模式下对应行下方显示的说明 */
     private static final Map<String, String> NOTES = Map.of(
-            "0100000000010000", "Handheld turns off this game's motion moves.",
-            "010055D009F78000", "Docked is 1080p and runs below 60 fps on some devices.",
-            "01006BB00C6F0000", "Docked is 1080p and dips below 60 fps on some devices.");
+            "0100000000010000", "掌机模式会关闭本游戏的体感动作。",
+            "010055D009F78000", "底座模式为 1080p，部分设备上运行帧率可能低于 60 fps。",
+            "01006BB00C6F0000", "底座模式为 1080p，部分设备上运行可能掉至 60 fps 以下。");
 
-    /** Handheld by default here although the profile says docked: Link's Awakening's 1920x1080 frame took the Thor's GPU 15 ms at the 90th percentile and play dipped to 50 fps; handheld holds 60 */
+    /** 虽 Profile 为底座但默认建议走掌机模式的游戏（织梦岛在 1080p 下负载高、掌机可稳 60） */
     private static final Set<String> PREFER_HANDHELD = Set.of("01006BB00C6F0000");
 
-    /** PEANUTS: Handheld by default on a phone (no built-in gamepad) of 12 GB or less (Prefs.lowRam): Hogwarts Legacy docked on a Galaxy S24 Ultra (11 GB) froze for 1.2-3 s
-     *  four times in a minute through Hogsmeade, each with a burst of the low-memory killer, at GPU 22-24 ms a frame; handheld held 30 fps in two minutes of the same walk with
-     *  no frame over 135 ms and GPU 20 ms at a lower clock (2026-11-24). Devices with more RAM keep docked, and so do handhelds: a 12 GB AYN Thor reports about the same total
-     *  memory as the 12 GB S24 Ultra, so no RAM cutoff tells them apart, and the Thor held 30 docked at GPU 13-17 ms. A handheld is a device with a built-in gamepad */
+    /** 无内置手柄且内存不超过 12 GB 的手机上默认使用掌机模式的游戏（霍格沃茨之遗） */
     private static final Set<String> PREFER_HANDHELD_LOW_RAM = Set.of("0100F7E00C70E000");
     private static int ownMode(Context c, String id) { return own(id) == 1 || PREFER_HANDHELD_LOW_RAM.contains(id) && Prefs.lowRam(c) && !builtInPad() ? 1 : 0; }
-    /** A gamepad that is part of the device (InputDevice.isExternal false): a handheld such as the AYN Thor; a phone has none */
+    /** 是否存在设备内置手柄（非外接）：如掌机 AYN Thor */
     static boolean builtInPad() {
         for (int id : InputDevice.getDeviceIds()) {
             InputDevice d = InputDevice.getDevice(id);
@@ -48,21 +41,21 @@ final class ScreenMode {
         return false;
     }
 
-    /** The mode the host starts the game in without a line (its profile's op_mode) */
+    /** 宿主默认起始模式（Profile 的 op_mode） */
     static int profile(String id) { return HANDHELD.contains(id) ? 1 : 0; }
 
-    /** The mode a game has when nothing is chosen for it */
+    /** 未作单独设置时游戏的推荐模式 */
     static int own(String id) { return HANDHELD.contains(id) || PREFER_HANDHELD.contains(id) ? 1 : 0; }
 
-    /** null: the player chooses; "": no row (the game's Resolution sets the mode); else the text of a row that cannot be changed */
+    /** null：玩家可自由选择；""：不显示此项（由分辨率直接控制模式）；非空：固定不可改模式的说明 */
     static String fixed(String id) {
         Profile p = Profile.of(id);
         if (p != null && (p.resolution.startsWith("scale:") || p.renderCfg())) return "";
-        if (HANDHELD.contains(id) && !FREE.contains(id)) return "Handheld: this game needs it (touch or pointer)";
+        if (HANDHELD.contains(id) && !FREE.contains(id)) return "掌机模式：本游戏需使用掌机模式（触屏或指针操作）";
         return null;
     }
 
-    /** The default for every game: 0 docked, 1 handheld, -1 each game's own */
+    /** 全局默认：0 底座模式、1 掌机模式、-1 各游戏自行决定 */
     static int global(Context c) { int v = Prefs.of(c).getInt(KEY, -1); return v == 0 || v == 1 ? v : -1; }
 
     static void global(Context c, int v) {
@@ -74,7 +67,7 @@ final class ScreenMode {
 
     static int mode(Context c, String id) {
         int g = global(c);
-        return Prefs.of(c).getInt(Prefs.gameKey(KEY, id), g < 0 ? ownMode(c, id) : g) == 1 ? 1 : 0;   // PEANUTS: ownMode (12 GB or less)
+        return Prefs.of(c).getInt(Prefs.gameKey(KEY, id), g < 0 ? ownMode(c, id) : g) == 1 ? 1 : 0;
     }
 
     static void set(Context c, String id, Integer v) {
@@ -82,41 +75,41 @@ final class ScreenMode {
         else Prefs.of(c).edit().putInt(Prefs.gameKey(KEY, id), v).commit();
     }
 
-    /** The host's line (DM_OPMODE: 1 console, 0 handheld): none for a fixed game, nor when the choice is the profile's own mode */
+    /** 传递至宿主的环境变量（DM_OPMODE：1 底座，0 掌机） */
     static void env(Context c, String id, List<String> env) {
         if (fixed(id) != null) return;
         int m = mode(c, id);
         if (m != profile(id)) env.add("DM_OPMODE=" + (1 - m));
     }
 
-    static String globalLabel(Context c) { int g = global(c); return g < 0 ? "Each game's own (most: Docked)" : SHORT[g]; }
+    static String globalLabel(Context c) { int g = global(c); return g < 0 ? "各游戏默认（多数为底座模式）" : SHORT[g]; }
 
-    /** The game's row in Picture, or null for a game without one */
+    /** 游戏“画面”区域中的主机模式设置行 */
     static Ui.Setting row(MainActivity a, Game g, Runnable done) {
         String id = g.titleId, fx = fixed(id);
         if (fx != null && fx.isEmpty()) return null;
-        if (fx != null) return new Ui.Setting(a, "📺", "Console mode", null).value(fx);
-        Ui.Setting s = new Ui.Setting(a, "📺", "Console mode", v -> {
-            String[] labels = {"Default (" + (global(a) < 0 ? "this game: " + SHORT[ownMode(a, id)] /* PEANUTS: ownMode */ : "Settings: " + SHORT[global(a)]) + ")", NAMES[0], NAMES[1]};
-            new PadFocus.Builder(a).setTitle("Console mode · " + g.name).setSingleChoiceItems(labels, own(a, id) ? mode(a, id) + 1 : 0, (x, w) -> {
+        if (fx != null) return new Ui.Setting(a, "📺", "主机模式", null).value(fx);
+        Ui.Setting s = new Ui.Setting(a, "📺", "主机模式", v -> {
+            String[] labels = {"默认（" + (global(a) < 0 ? "本游戏默认：" + SHORT[ownMode(a, id)] : "全局设置：" + SHORT[global(a)]) + "）", NAMES[0], NAMES[1]};
+            new PadFocus.Builder(a).setTitle("主机模式 · " + g.name).setSingleChoiceItems(labels, own(a, id) ? mode(a, id) + 1 : 0, (x, w) -> {
                 set(a, id, w == 0 ? null : w - 1);
                 x.dismiss();
                 done.run();
-            }).setNegativeButton("Cancel", null).show();
-        }).value(SHORT[mode(a, id)] + (own(a, id) ? "" : " (default)")).chevron(a);
+            }).setNegativeButton("取消", null).show();
+        }).value(SHORT[mode(a, id)] + (own(a, id) ? "" : "（默认）")).chevron(a);
         String n = NOTES.get(id);
-        return s.note((n != null ? n + " " : "The picture size the game draws at, as on a Switch. Handheld also turns on the game's touch screen. ") + "From the next start; while the game runs, its in-game panel changes it at once.");
+        return s.note((n != null ? n + " " : "游戏绘制画面时所模拟的 Switch 运行模式。掌机模式同时会启用游戏的触屏交互。") + "将在下次启动时生效；游戏运行中也可通过游戏内面板实时切换。");
     }
 
-    /** Settings › Performance and picture */
+    /** 设置 › 图形 › 画面 中的主机模式默认设置行 */
     static Ui.Setting defaultRow(MainActivity a) {
         Ui.Setting[] s = new Ui.Setting[1];
-        s[0] = new Ui.Setting(a, "📺", "Console mode", v -> new PadFocus.Builder(a).setTitle("Console mode")
-                .setSingleChoiceItems(new String[] {"Each game's own", NAMES[0], NAMES[1]}, global(a) + 1, (d, w) -> {
+        s[0] = new Ui.Setting(a, "📺", "主机模式", v -> new PadFocus.Builder(a).setTitle("主机模式")
+                .setSingleChoiceItems(new String[] {"各游戏默认", NAMES[0], NAMES[1]}, global(a) + 1, (d, w) -> {
                     global(a, w - 1);
                     s[0].value(globalLabel(a));
                     d.dismiss();
-                }).setNegativeButton("Cancel", null).show()).chevron(a);
+                }).setNegativeButton("取消", null).show()).chevron(a);
         return s[0].value(globalLabel(a));
     }
 }

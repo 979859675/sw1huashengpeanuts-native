@@ -217,7 +217,7 @@ class Words(unittest.TestCase):
         self.assertNotIn('note += " " + lp;', add)
         f = read(APP / 'main/java/dev/nxnative/android/Folders.java')
         self.assertNotIn('setMessage(dir + "\\n\\n"', f)
-        self.assertIn('Ui.explain(a, "Build folder set", lp == null ? "It has this app version\'s shaders. The game is ready to play." : Pack.libraryText(dir, p.titleId),', f)
+        self.assertIn('Ui.explain(a, "已设置构建包目录", lp == null ? "包含适配当前应用版本的着色器，游戏已可启动游玩。" : Pack.libraryText(dir, p.titleId),', f)
 
 
 @unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')

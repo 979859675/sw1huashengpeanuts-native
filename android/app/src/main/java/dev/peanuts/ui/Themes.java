@@ -71,36 +71,36 @@ public final class Themes {
     /** The theme's name on screen */
     public static String name(String k) {
         switch (known(k)) {
-            case BLACK: return "Black";
-            case AURORA: return "Aurora";
-            case CONTOURS: return "Contours";
-            case HORIZON: return "Horizon";
-            case PAPER: return "Paper";
-            case MONO: return "Monochrome";
-            case FROST: return "Liquid frost";
-            case IRIDESCENT: return "Iridescent";
-            case GAMEART: return "Game art";
-            case CUSTOM: return "Custom";
-            case WINTER: return "Winter";
-            default: return "Classic";
+            case BLACK: return "纯黑";
+            case AURORA: return "极光";
+            case CONTOURS: return "等高线";
+            case HORIZON: return "地平线";
+            case PAPER: return "纸墨";
+            case MONO: return "单色";
+            case FROST: return "磨砂玻璃";
+            case IRIDESCENT: return "虹彩";
+            case GAMEART: return "游戏艺术";
+            case CUSTOM: return "自定义";
+            case WINTER: return "冬日限定";
+            default: return "经典";
         }
     }
 
     /** One line on what the theme is (the Theme page and the bottom screen's preview) */
     public static String line(String k) {
         switch (known(k)) {
-            case BLACK: return "True black, and nothing moves.";
-            case AURORA: return "Northern lights moving slowly over both screens.";
-            case CONTOURS: return "The lines of a map, standing still.";
-            case HORIZON: return "Sky above, hills below. Small stars drift slowly.";
-            case PAPER: return "Light and calm, the same day and night.";
-            case MONO: return "Only greys, from white to black. Nothing moves.";
-            case FROST: return "Frosted glass, with light shapes flowing slowly behind it.";
-            case IRIDESCENT: return "Colours that shift like a soap bubble, slowly.";
-            case GAMEART: return "The game you are on fills both screens, softly blurred.";
-            case CUSTOM: return "Your own picture or colour, with your accent.";
-            case WINTER: return "Limited edition, winter 2026. Snow falls softly over both screens.";
-            default: return "Peanuts drifting across both screens. Follows Android’s dark mode.";
+            case BLACK: return "纯粹纯黑，背景静止不动。";
+            case AURORA: return "极光在两块屏幕上缓缓流动。";
+            case CONTOURS: return "静止的地图等高线纹理。";
+            case HORIZON: return "上为夜空、下为远山，微光星辰缓缓飘动。";
+            case PAPER: return "浅色舒缓，昼夜如一。";
+            case MONO: return "仅用白到黑的灰阶呈现，画面静止。";
+            case FROST: return "磨砂玻璃质感，柔和光影在后方缓缓游动。";
+            case IRIDESCENT: return "如肥皂泡般缓缓流转的虹彩色泽。";
+            case GAMEART: return "以当前选中的游戏封面柔焦铺满双屏。";
+            case CUSTOM: return "使用你自己的图片或纯色搭配强调色。";
+            case WINTER: return "2026 冬季限定，雪花轻落双屏。";
+            default: return "花生图标在双屏间缓缓飘过，随系统深色模式自动切换。";
         }
     }
 
@@ -115,12 +115,21 @@ public final class Themes {
     /** Whether the theme's ground is light whatever Android's dark mode says: Paper, Liquid frost, and Custom on its Light ground */
     public static boolean light(Context c, String k) { return PAPER.equals(k) || FROST.equals(k) || CUSTOM.equals(k) && CustomTheme.light(c); }
 
-    /** The theme's PeanutsColors style name (its name on screen, but for the two whose name has a space) */
+    /** The theme's PeanutsColors style name */
     static String style(String k) {
         switch (known(k)) {
-            case GAMEART: return "GameArt";
+            case BLACK: return "Black";
+            case AURORA: return "Aurora";
+            case CONTOURS: return "Contours";
+            case HORIZON: return "Horizon";
+            case PAPER: return "Paper";
+            case MONO: return "Monochrome";
             case FROST: return "Frost";
-            default: return name(k);
+            case IRIDESCENT: return "Iridescent";
+            case GAMEART: return "GameArt";
+            case CUSTOM: return "Custom";
+            case WINTER: return "Winter";
+            default: return "Classic";
         }
     }
 

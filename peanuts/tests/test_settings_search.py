@@ -49,7 +49,7 @@ class Advanced(unittest.TestCase):
 class Wiring(unittest.TestCase):
     def test_sheet_and_jump(self):
         page = (UI / 'SettingsPage.java').read_text(encoding='utf-8')
-        self.assertIn('iconButton(a, "search", R.drawable.ic_search, "Search settings", v -> openSearch(a))', page)
+        self.assertIn('iconButton(a, "search", R.drawable.ic_search, "搜索设置", v -> openSearch(a))', page)
         self.assertIn('SettingsSearch.find(titles, texts, query)', page)
         self.assertIn('AdvancedPort.find(a, query)', page)
         self.assertIn('{ d.dismiss(); jump(row); }', page)

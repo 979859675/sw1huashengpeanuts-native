@@ -76,8 +76,8 @@ class SaveUiTakesThePickedUser(unittest.TestCase):
         us = read('UserSaves.java')
         body = us[us.index('static String saveOf('):]
         body = body[:body.index('\n    }\n')]
-        self.assertIn('if (!several(a, g)) return g.name + "\'s " + word;', body)
-        self.assertIn(': "Your current save"', us)
+        self.assertIn('if (!several(a, g)) return g.name + " 的" + word;', body)
+        self.assertIn(': "你当前的存档"', us)
 
 
 class Hooks(unittest.TestCase):
@@ -86,8 +86,8 @@ class Hooks(unittest.TestCase):
         src = read('MainActivity.java')
         tab = src[src.index('void gameTab(LinearLayout content, Game g, boolean savesTab)'):]
         tab = tab[:tab.index('            return;\n        }')]
-        order = ['UserSaves.picker(this, content, g);', 'LinearLayout saves = Ui.add(content, Ui.listCard(this), 16);', '"Import save"',
-                 'UserSaves.copyRow(this, saves, g);', '"Delete save data"', 'File save = UserSaves.save(this, g);', 'UserSaves.where(where, g);']
+        order = ['UserSaves.picker(this, content, g);', 'LinearLayout saves = Ui.add(content, Ui.listCard(this), 16);', '"导入存档"',
+                 'UserSaves.copyRow(this, saves, g);', '"删除存档"', 'File save = UserSaves.save(this, g);', 'UserSaves.where(where, g);']
         at = [tab.index(s) for s in order]
         self.assertEqual(at, sorted(at), list(zip(order, at)))
         self.assertNotIn('Folders.save(this, g)', tab)
@@ -125,7 +125,7 @@ class SettingsUsers(unittest.TestCase):
 
     def test_show_saves_opens_the_saves_tab_with_the_user_picked(self):
         page = (self.USERS / 'UsersPage.java').read_text(encoding='utf-8')
-        self.assertIn('if (!mine.isEmpty()) PUi.add(box, PUi.button(c, "Show saves"', page)
+        self.assertIn('if (!mine.isEmpty()) PUi.add(box, PUi.button(c, "查看存档"', page)
         us = read('UserSaves.java')
         op = us[us.index('public static boolean open(android.app.Activity a, String titleId, String uid)'):]
         op = op[:op.index('\n    }\n')]
@@ -169,17 +169,17 @@ class Words(unittest.TestCase):
         self.assertTrue(strings)
         for s in strings:
             self.assertNotRegex(s, '[—–·•]', s)
-            self.assertFalse(any(ord(ch) >= 0x2600 and ch not in '›…' for ch in s), s)
+            self.assertFalse(any((0x2600 <= ord(ch) <= 0x27BF or ord(ch) >= 0x1F000) and ch not in '›…' for ch in s), s)
         self.assertIn('rowIcon(a, s.view, "user")', src, 'Copy to another user has a Peanuts icon, no emoji')
 
     def test_a_removed_users_save_is_said_as_such(self):
         """a removed user's card reads "Removed user", a sentence "a removed user's save"; and nothing says the game starts again for them"""
         src = read('UserSaves.java')
-        self.assertIn('"Removed user"', src)
-        self.assertIn('"a removed user"', src)
+        self.assertIn('"已移除用户"', src)
+        self.assertIn('"已移除的用户"', src)
         body = src[src.index('static String forWhom('):]
         body = body[:body.index('\n    }\n')]
-        self.assertIn('return w.removed ? "" : " for " + w.name;', body)
+        self.assertIn('return w.removed ? "" : "（" + w.name + "）";', body)
         for helper in ('static String saveOf(', 'static String noSave(', 'static String yours('):
             h = src[src.index(helper):]
             h = h[:h.index('\n')] + h[h.index('\n'):][:400]

@@ -61,7 +61,7 @@ final class TouchControls extends View {
     // the D-pad, the face buttons, the right stick with R3, the left and the right shoulders with − / +) moved by (gdx, gdy) units and scaled by gsc around its centre,
     // and where the picture sits in the free space (placeX, placeY: 0 left / top, 0.5 centred, 1 right / bottom; nxhost_picture_place)
     private static final int GROUPS = 6;
-    private static final String[] GROUP_NAME = {"left stick", "D-pad", "A B X Y", "right stick", "ZL L −", "ZR R +"};
+    private static final String[] GROUP_NAME = {"左摇杆", "十字键", "A B X Y", "右摇杆", "ZL L −", "ZR R +"};
     private String prof;
     private final float[] gdx = new float[GROUPS], gdy = new float[GROUPS], gsc = new float[GROUPS];
     private float placeX = 0.5f, placeY = 0.5f;
@@ -83,7 +83,7 @@ final class TouchControls extends View {
     private int dragG = -1, dragId = -1, pinchId = -1;   // dragG: a group, GROUPS for the picture
     private float lastX, lastY, pinchD0, pinchS0;
     private final RectF[] tool = new RectF[5];   // the editor's buttons: Top, Centre, Bottom, Reset, Done
-    private static final String[] TOOL = {"Top", "Centre", "Bottom", "Reset", "Done"};
+    private static final String[] TOOL = {"顶部", "居中", "底部", "重置", "完成"};
 
     private final long[] pressed = new long[MAX], prev = new long[MAX];
     private final float[] sticks = new float[4];
@@ -121,7 +121,7 @@ final class TouchControls extends View {
     private boolean active() { return visible() && (shown || !button) && (mode == MODE_ON || !gamepad); }
 
     static final int MODE_AUTO = 0, MODE_ON = 1, MODE_OFF = 2;
-    static final String[] MODE_NAMES = {"Auto", "On", "Off"};
+    static final String[] MODE_NAMES = {"自动", "开启", "关闭"};
     /** The "On-screen controls" setting, kept for every game: Auto (hidden while a gamepad is connected), On or Off */
     static int mode(Context c) { int m = Prefs.open(c, "touch_controls").getInt("mode", MODE_AUTO); return m >= 0 && m < MODE_NAMES.length ? m : MODE_AUTO; }
     static void mode(Context c, int m) { Prefs.open(c, "touch_controls").edit().putInt("mode", m).commit(); }
@@ -347,10 +347,10 @@ final class TouchControls extends View {
     /** The picture's position on this screen (the in-game panel's Picture rows): Top / Centre / Bottom of the free space */
     void positionRows(Context ctx, LinearLayout box) {
         TextView t = new TextView(ctx);
-        t.setText("Position (this screen)");
+        t.setText("位置（当前屏幕）");
         android.widget.RadioGroup rg = new android.widget.RadioGroup(ctx);
         rg.setOrientation(LinearLayout.HORIZONTAL);
-        String[] names = {"Top", "Centre", "Bottom"};
+        String[] names = {"顶部", "居中", "底部"};
         float[] at = {0, 0.5f, 1};
         for (int i = 0; i < 3; i++) {
             android.widget.RadioButton b = new android.widget.RadioButton(ctx);
@@ -574,8 +574,8 @@ final class TouchControls extends View {
         }
         text.setTextSize(13 * u);
         text.setColor(Color.argb(230, 255, 255, 255));
-        String hint = dragG >= 0 && dragG < GROUPS ? GROUP_NAME[dragG] + ": drag to move, a second finger to resize (" + Math.round(gsc[dragG] * 100) + " %)"
-                : dragG == GROUPS ? "picture: drag into the black bars" : "Drag a control or the picture; pinch a control to resize it";
+        String hint = dragG >= 0 && dragG < GROUPS ? GROUP_NAME[dragG] + "：拖动移动，双指捏合缩放（" + Math.round(gsc[dragG] * 100) + "%）"
+                : dragG == GROUPS ? "画面：拖动到黑边区域内调整位置" : "拖动按键组或画面；双指捏合按键组调整大小";
         c.drawText(hint, w / 2f, y + bh + 22 * u, text);
     }
 
@@ -632,11 +632,11 @@ final class TouchControls extends View {
         os.setMax(90); os.setProgress(Math.round(opacity * 100) - 10);   // 10..100 %
         ss.setMax(90); ss.setProgress(Math.round(scale * 100) - 60);     // 60..150 %
         os.setKeyProgressIncrement(5); ss.setKeyProgressIncrement(5);   // the D-pad's left / right: 5 % a press
-        hb.setText("Vibrate on press"); hb.setChecked(haptics);
-        lb.setText("Show the log over the game"); lb.setChecked(showLog(ctx));
-        tb.setText("Show / hide button (top centre)"); tb.setChecked(button);
+        hb.setText("按键震动反馈"); hb.setChecked(haptics);
+        lb.setText("在画面上方显示日志"); lb.setChecked(showLog(ctx));
+        tb.setText("显示隐藏/显示按钮（顶部居中）"); tb.setChecked(button);
         tb.setOnCheckedChangeListener((b, v) -> setToggleButton(v));
-        Runnable labels = () -> { ol.setText("Opacity " + (os.getProgress() + 10) + " %"); sl.setText("Size " + (ss.getProgress() + 60) + " %"); };
+        Runnable labels = () -> { ol.setText("透明度 " + (os.getProgress() + 10) + "%"); sl.setText("大小 " + (ss.getProgress() + 60) + "%"); };
         labels.run();
         SeekBar.OnSeekBarChangeListener live = new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar b, int v, boolean user) {
@@ -655,11 +655,11 @@ final class TouchControls extends View {
         hb.setOnCheckedChangeListener((b, v) -> { haptics = v; save(); });
         lb.setOnCheckedChangeListener((b, v) -> prefs().edit().putBoolean("log", v).commit());
         android.widget.Button reset = new android.widget.Button(ctx);
-        reset.setText("Reset the controls");
+        reset.setText("重置虚拟按键");
         reset.setOnClickListener(v -> { os.setProgress(50); ss.setProgress(40); hb.setChecked(true); });   // 60 % opacity, 100 % size, the tick on
         box.addView(ol); box.addView(os); box.addView(sl); box.addView(ss); box.addView(hb); box.addView(lb); box.addView(tb); box.addView(reset);
         android.widget.Button ed = new android.widget.Button(ctx);   // the layout editor (runs onEditStart); the picture's position is in the panel's Picture rows (positionRows)
-        ed.setText("Edit the controls layout…");
+        ed.setText("编辑按键布局…");
         ed.setOnClickListener(v -> startEditLayout());
         box.addView(ed);
     }

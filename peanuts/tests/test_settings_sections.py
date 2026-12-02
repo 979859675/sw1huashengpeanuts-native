@@ -85,7 +85,7 @@ class Mapping(unittest.TestCase):
 
     def test_icons_are_in_the_resources(self):
         sections, rows = table()
-        self.assertEqual([s[1] for s in sections], ['Library', 'Console', 'Graphics', 'Controls', 'Screens', 'Users', 'App', 'Help', 'Developer', 'About'])
+        self.assertEqual([s[1] for s in sections], ['游戏库', '主机', '图形', '控制', '屏幕', '用户', '应用', '帮助', '开发者', '关于'])
         icons = {s[2] for s in sections} | {i for _, i in rows} | {'menu', 'close'}
         icons |= set(re.findall(r'\("[^"]+", "([\w-]+)", "\w+"\)', (UI / 'DeviceScreens.java').read_text(encoding='utf-8')))   # Screens on each kind of device
         icons |= {i for r in by_value() for i in r[2::2]}

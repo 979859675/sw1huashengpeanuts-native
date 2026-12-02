@@ -65,7 +65,7 @@ final class GitHubTextStyle {
             if (i > 0) s.append('\n');
             from[i] = s.length();
             if (b.kind == GitHubText.Kind.ALERT) {   // the alert's word on its own line, in its colour
-                s.append(b.label);
+                s.append(alertLabel(b.label));
                 s.setSpan(new StyleSpan(Typeface.BOLD), from[i], s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 s.setSpan(new ForegroundColorSpan(alertColor(c, b.label)), from[i], s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 if (!b.text.isEmpty()) s.append('\n');
@@ -148,6 +148,15 @@ final class GitHubTextStyle {
         if (b.kind == GitHubText.Kind.ROW && before == GitHubText.Kind.ROW) return PUi.dp(c, 2);
         if (before == GitHubText.Kind.HEADING) return PUi.dp(c, 4);
         return PUi.dp(c, 10);
+    }
+
+    private static String alertLabel(String label) {
+        if ("Note".equals(label)) return "提示";
+        if ("Tip".equals(label)) return "技巧";
+        if ("Important".equals(label)) return "重要";
+        if ("Warning".equals(label)) return "警告";
+        if ("Caution".equals(label)) return "注意";
+        return label;
     }
 
     private static int alertColor(Context c, String label) {

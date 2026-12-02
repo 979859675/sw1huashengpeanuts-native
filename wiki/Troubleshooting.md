@@ -1,62 +1,62 @@
-# Troubleshooting
+# 故障排查
 
-Start with the Readiness check, try the other GPU driver, then share a log. This page lists the common problems and how to report one.
+排查问题时，请先执行“就绪检查”，再尝试切换另一个 GPU 驱动，最后分享日志。本页汇总了常见问题及反馈方法。
 
-## Readiness check
+## 就绪检查
 
-Settings > **Readiness check** checks Android, memory, file access, storage, the GPU and its driver, and each game's needs. An item that needs fixing has a button that opens the right place (for example **Allow file access**). **Run again** checks again; **Share** and **Copy report** give you the report for an issue.
+**设置 > 就绪检查**会检测 Android 环境、内存、文件访问权限、存储空间、GPU 及其驱动，以及每款游戏的必要条件。需要处理的条目旁会提供跳转按钮（例如**授予文件访问权限**）。**重新检测**可再次检查；**分享**与**复制报告**可生成用于反馈的报告文本。
 
-## Share a log
+## 分享日志
 
-Each game start writes a log.
-- The game's ... button > **Storage** > **Share log…**: that game's newest run, or its build when it has one (you choose). <!-- PEANUTS: one row for the run and the build (BuildLogUi.shareLog) -->
-- The game's ... button > **Storage** > **Share log**: that game's newest log.
-- On the game's **Storage** tab, **Share build log** collects the preparation logs into a ZIP. Choose **Share** or **Save to a folder**.
-- In Settings, **Share log** opens the newest game log. When a build log is newer, you can choose the run or the build. <!-- PEANUTS: BuildLogUi.shareLog -->
+每次启动游戏都会写入一份日志文件。
+- 游戏卡片 `...` 按钮 > **存储** > **分享日志...**：可选择分享该游戏最新一次运行日志，或准备构建日志（如有）。 <!-- PEANUTS: one row for the run and the build (BuildLogUi.shareLog) -->
+- 游戏卡片 `...` 按钮 > **存储** > **分享日志**：分享该游戏最新一次运行的日志。
+- 在游戏卡片的**存储**标签页中，**分享构建日志**会将准备阶段的所有日志打包为一个 ZIP 压缩包，可选择**分享**或**保存到文件夹**。
+- 在**设置**中点击**分享日志**会打开最新的游戏日志；若某次构建日志更新，也可选择分享运行日志或构建日志。 <!-- PEANUTS: BuildLogUi.shareLog -->
 
-A shared log lists the settings you changed from the defaults (the Advanced switches, and any lines of your own env.txt or Extra environment), so a helper sees them without asking. Folders and secrets are left out of that list. Nothing is sent unless you share.
+分享出去的日志会自动附上与默认值不同的设置项（包括高级开关以及 `env.txt` 或额外环境变量中的设置），方便协助者直接定位，无需反复询问。路径与密钥行会自动脱敏裁剪；除非你主动分享，否则不会发送任何内容。
 
-## Common problems
+## 常见问题
 
-| What you see | What to try |
+| 遇到的现象 | 建议尝试 |
 |---|---|
-| The game is not on the list, or says "Not Supported Yet" | Your app does not include it. Settings > **About** lists the games. Update the app ([Updates](Updates)). <!-- PEANUTS --> |
-| The card says the version is untested | Your dump is another version than the tested one. It may still work; the app asks before starting. |
-| Preparing stopped | Read the card, tap **Retry**. Close other apps if memory ran out; free space if storage is full. |
-| Prepare says "Paused: the phone is too hot" | Let the phone cool; it goes on by itself, from where it stopped. If the phone is not hot, or it keeps pausing (a phone on its charger heats up more), tap **Go on anyway** on the build card or in the build notification: the app remembers it for this device. <!-- PEANUTS --> |
-| Prepare seems stuck at 1 % ("Rewriting the game code") or at "Finding the shaders" | These steps can run for minutes without a count (reported on 0.2.1 and with large `.nup` files); check it is still working before stopping it. |
-| Prepare stops with a "shaders did not build" or "is cut short" message | Tap **Retry**; if it stops the same way, report it with the log. |
-| **Add game** on a dump with no `updates/` does not offer Prepare | Known in some versions: only a pack made on a Mac worked; report your version and see [First start and Prepare](First-Start-and-Prepare). |
-| The picture is wrong or the game crashes | Try the other GPU driver ([GPU drivers](GPU-Drivers)). |
-| The phone gets hot and fps drops | Let it cool; a phone cooler helps ([Heat and battery](Heat-and-Battery)). |
-| The first start is slow or black | Normal for some games while the GPU driver builds its cache ([Playing](Playing#first-starts-can-be-slow)). |
-| "Game file gone" or "Save folder gone" | See [Saves and storage](Saves-and-Storage). |
-| A `.nup` stops right after boot with a "cannot be used as a NUP package" error | Reported on v0.2.2 for games with DLC (add-on) mounts; update the app and report if it persists. |
-| A game sees no DLC | Reported on Android with a `dlc/` folder in the dump; update the app and report with the log. |
-| A frontend starts the game but Home opens instead | Something needs you (no pack, Prepare, shaders, All files access); fix it, start again ([Playing](Playing)). |
+| 列表里没有某款游戏，或显示“暂不支持” | 当前应用版本尚未内置该游戏。可在**设置 > 关于**查看支持列表，并更新应用（[更新](Updates)）。 <!-- PEANUTS --> |
+| 游戏卡片提示版本未经测试 | 你的转储版本号与已测试版本不同，通常仍可游玩；启动前应用会提示确认。 |
+| 准备过程意外中断 | 阅读卡片提示后点击**重试**。若提示内存不足，请关闭其他应用；若存储空间不足，请清理空间。 |
+| 准备时提示“已暂停：手机温度过高” | 请等待手机降温，温度回落后会从中断处自动继续。若手机并不烫，或持续反复暂停（边充边跑更容易发热），可在构建卡片或构建通知上点击**继续执行**，应用会为本设备记住该选择。 <!-- PEANUTS --> |
+| 准备卡在 1%（“重编译游戏代码”）或“查找着色器” | 这些步骤有时会持续数分钟且期间不更新计数（0.2.1 版本及大型 `.nup` 文件均有报告），中止前请先确认它是否仍在运行。 |
+| 准备因“着色器未能构建”或日志截断而失败 | 点击**重试**；若以相同方式再次失败，请附上日志反馈问题。 |
+| 为不含 `updates/` 的转储执行**添加游戏**时没有“准备”按钮 | 部分旧版本存在此已知限制：仅支持在 Mac 上制作资源包；请反馈你的应用版本并参阅[首次启动与准备](First-Start-and-Prepare)。 |
+| 画面显示异常或游戏闪退 | 尝试切换其他 GPU 驱动（[GPU 驱动](GPU-Drivers)）。 |
+| 手机发热并出现掉帧 | 放置降温；使用散热器会有帮助（[发热与续航](Heat-and-Battery)）。 |
+| 首次启动偏慢或长时间黑屏 | 对部分游戏属于正常现象，GPU 驱动正在后台生成着色器缓存（[游玩指南](Playing#first-starts-can-be-slow)）。 |
+| 提示“游戏文件已丢失”或“存档文件夹已丢失” | 请参见[存档与存储](Saves-and-Storage)。 |
+| `.nup` 文件启动后立即报错“cannot be used as a NUP package” | 已知于 v0.2.2 版本在挂载 DLC（追加内容）时发生；请更新应用，如仍复现请反馈。 |
+| 游戏内识别不到 DLC | Android 上使用转储 `dlc/` 文件夹时曾有类似报告；请更新应用并附上日志反馈。 |
+| 通过前端启动游戏却打开了主界面 | 有前置操作尚待完成（缺少资源包、尚未准备、着色器或所有文件访问权限）；完成对应项后重新启动（[游玩指南](Playing)）。 |
 
-These entries come from the project's symptom index; a fix may already be in your version, so update first.
+上述条目来自项目的症状索引；修复可能已包含在最新版本中，反馈前请先更新应用。
 
-## Settings to try
+## 可尝试的设置
 
-When a game stops the way a row below says, the notice "The game stopped unexpectedly" (and its **What it means** page) shows a button **Try:** with the setting's name. A tap sets that row for this game only; it applies at the next start, and **Undo** puts it back to **Auto**. The button shows only while the row is still **Auto** for the game, and once per setting and game. You can set the same rows by hand ([Settings: Advanced](Settings-Advanced)).
+当游戏按下方表格中的方式异常结束时，“游戏意外停止”弹窗（及其**原因说明**页面）会显示一个**尝试：<设置名>**按钮。点击后将仅为该游戏开启该项设置（下次启动生效），点击**撤销**即可恢复为**自动**。只有当该项对该游戏仍处于**自动**状态且尚未提示过时，才会出现该按钮。你也可以手动调整这些设置（[设置：高级](Settings-Advanced)）。
 
 <!-- fix-table:begin (dm/tools/advanced_fix.py) -->
-| What you see | Settings > Advanced > row | What it does |
+| 现象 | 设置 > 高级 > 开关项 | 作用 |
 |---|---|---|
-| "The game stopped unexpectedly", likely cause: Android's low-memory killer ended the game: the phone ran out of memory | the game's ... button > Game settings > Advanced switches > Memory > **Soft textures**: On | Keeps large textures without their finest level: less memory, textures look a little softer. |
-| "The game stopped unexpectedly": Android closed it, the phone ran out of memory | the game's ... button > Game settings > Advanced switches > Memory > **Soft textures**: On | Keeps large textures without their finest level: less memory, textures look a little softer. |
+| “游戏意外停止”，可能原因：Android 的低内存杀手（LMK）终止了游戏：手机内存不足 | the game's ... button > Game settings > Advanced switches > Memory > **柔化纹理**: 开 | 让大纹理略去最精细层级：降低内存占用，贴图会略微柔和。 |
+| “游戏意外停止”：系统因内存不足关闭了游戏 | the game's ... button > Game settings > Advanced switches > Memory > **柔化纹理**: 开 | 让大纹理略去最精细层级：降低内存占用，贴图会略微柔和。 |
 <!-- fix-table:end -->
 
-## Opening an issue
+## 提交 Issue
 
-Open an [issue](https://git.eden-emu.dev/moceure/BananaNative/issues/new/choose) with the form. It asks for:
+使用模板提交一个 [Issue](https://git.eden-emu.dev/moceure/BananaNative/issues/new/choose)，并填写以下信息：
 
-- what happened, and what you did just before;
-- the phone, its chip and RAM, and the Android version;
-- the GPU driver (Settings > **GPU driver**) and its version if it is custom;
-- the game's title ID and version, and the Banana Native release;
-- the Readiness check result (**Copy report**);
-- the log (**Share log**).
+- 发生了什么，以及发生前你刚做了什么操作；
+- 手机型号、芯片与内存大小、Android 版本；
+- 使用的 GPU 驱动（**设置 > GPU 驱动**），若使用自定义驱动请附上版本号；
+- 游戏的 Title ID、游戏版本与当前应用版本；
+- 就绪检查结果（**复制报告**）；
+- 运行日志（**分享日志**）。
 
-Screenshots or a short video help for a wrong picture. Questions and "it runs on my phone" reports are welcome as issues too ([Device reports](Device-Reports)). Please don't attach, offer or link game files, keys or firmware.
+若涉及画面异常，附上截图或短视频会非常有帮助。也欢迎提交使用问题或“我的手机可以运行”的兼容性报告（[设备报告](Device-Reports)）。请勿在 Issue 中上传、提供或链接游戏文件、密钥或固件。

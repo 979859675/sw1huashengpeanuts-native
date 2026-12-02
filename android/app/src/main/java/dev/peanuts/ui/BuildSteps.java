@@ -20,9 +20,9 @@ import java.util.Map;
 final class BuildSteps {
     private BuildSteps() {}
 
-    /** The steps in the order a build runs them (BuildHistory's constants) */
-    static final String[] NAMES = {"Importing the game", "Converting the game's code", "Finding the shaders", "Making shaders for this phone", "Finishing up",
-            "Installing the companion"};
+    /** 构建阶段按执行顺序排列的名称（对应 BuildHistory 常量） */
+    static final String[] NAMES = {"导入游戏文件", "转换游戏代码", "查找着色器", "为本机编译着色器", "收尾打包",
+            "安装双屏伴侣"};
 
     /** What runs now */
     static final class Now {
@@ -87,47 +87,47 @@ final class BuildSteps {
         return BuildTime.of(h == null ? null : h.list(), p);
     }
 
-    /** "3 min", "Less than a minute" for a step's time; "" when it was not timed */
+    /** 单步耗时：“3 分钟”、“不足 1 分钟”；未计时时返回空字符串 */
     static String took(long ms) {
         if (ms < 0) return "";
-        if (ms < 60_000) return "Less than a minute";
-        return Math.round(ms / 60_000.0) + " min";
+        if (ms < 60_000) return "不足 1 分钟";
+        return Math.round(ms / 60_000.0) + " 分钟";
     }
 
-    /** Whether the build runs this step (an import only for a game file that needs one, the companion only when one is installed after it) */
+    /** 是否执行此步骤（导入仅在需要导入的游戏文件时运行，伴侣仅在构建后安装时运行） */
     static boolean runs(Now n, int step) {
         if (step == BuildHistory.IMPORT) return n.importing || n.stage == BuildHistory.IMPORT;
         if (step == BuildHistory.COMPANION) return n.companion || n.stage == BuildHistory.COMPANION;
         return true;
     }
 
-    /** Why a build stopped, in a sentence a player reads first (its message's first line keeps the details) */
+    /** 构建中止原因的完整说明（优先保留信息首行的具体详情） */
     static String cause(String code, String message) {
         String first = message == null ? "" : message.split("\n")[0].trim();
         if (code == null) code = "";
         switch (code) {
-            case BuildListener.CANCELLED: return first.startsWith("Paused") ? first : "Stopped by you. What it made so far is kept.";
-            case BuildListener.OUT_OF_SPACE: return first.isEmpty() ? "Not enough space. What it made so far is kept." : first;
-            case BuildListener.ADDON_MISSING: return first.isEmpty() ? "Its shaders need DLC that was not imported." : first;
-            case BuildListener.FILE_MISSING: return first.isEmpty() ? "A game file is no longer where it was found." : first;
-            case BuildListener.WRONG_VERSION: return first.isEmpty() ? "This game version is untested." : first;
-            default: return first.isEmpty() ? "The build stopped." : first;
+            case BuildListener.CANCELLED: return first.startsWith("Paused") || first.startsWith("已暂停") ? first : "已由你手动停止，此前已完成的内容已保留。";
+            case BuildListener.OUT_OF_SPACE: return first.isEmpty() ? "设备剩余空间不足，此前已完成的内容已保留。" : first;
+            case BuildListener.ADDON_MISSING: return first.isEmpty() ? "着色器构建需要尚未导入的 DLC 内容。" : first;
+            case BuildListener.FILE_MISSING: return first.isEmpty() ? "游戏文件已不在原有位置。" : first;
+            case BuildListener.WRONG_VERSION: return first.isEmpty() ? "此游戏版本尚未经过测试。" : first;
+            default: return first.isEmpty() ? "构建已中止。" : first;
         }
     }
 
-    /** The short cause beside a stopped build's name in a list */
+    /** 列表中展示的中止原因简述 */
     static String shortCause(String code) {
         if (code == null) code = "";
         switch (code) {
-            case BuildListener.CANCELLED: return "Stopped by you";
-            case BuildListener.OUT_OF_SPACE: return "Stopped: not enough space";
-            case BuildListener.ADDON_MISSING: return "Stopped: its shaders need the DLC";
-            case BuildListener.FILE_MISSING: return "Stopped: a game file is gone";
-            case BuildListener.FILE_DAMAGED: return "Stopped: a game file is damaged";
-            case BuildListener.WRONG_VERSION: return "Stopped: untested game version";
-            case BuildListener.INVALID_DUMP: return "Stopped: the game files cannot be used";
-            case BuildListener.STALLED: return "Stopped: it made no progress";
-            default: return "Stopped";
+            case BuildListener.CANCELLED: return "已手动停止";
+            case BuildListener.OUT_OF_SPACE: return "已中止：存储空间不足";
+            case BuildListener.ADDON_MISSING: return "已中止：着色器需要 DLC";
+            case BuildListener.FILE_MISSING: return "已中止：找不到游戏文件";
+            case BuildListener.FILE_DAMAGED: return "已中止：游戏文件已损坏";
+            case BuildListener.WRONG_VERSION: return "已中止：未经测试的游戏版本";
+            case BuildListener.INVALID_DUMP: return "已中止：无法使用当前游戏文件";
+            case BuildListener.STALLED: return "已中止：构建长时间无进度";
+            default: return "已中止";
         }
     }
 }

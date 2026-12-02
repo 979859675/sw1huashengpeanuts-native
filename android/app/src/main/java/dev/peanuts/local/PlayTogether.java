@@ -97,7 +97,7 @@ public final class PlayTogether {
         title.setAccessibilityHeading(true);
         words.addView(title);
         words.addView(PUi.small(a, LocalText.where(g.name)));
-        PUi.add(words, PUi.chip(a, LdnGames.tested(titleId) ? "Tested" : "Not tested yet"), 6, PUi.wrap());
+        PUi.add(words, PUi.chip(a, LdnGames.tested(titleId) ? "已实测" : "尚未测试"), 6, PUi.wrap());
         head.addView(words, PUi.weight());
         box.addView(head);
         AlertDialog[] d = new AlertDialog[1];
@@ -331,7 +331,7 @@ public final class PlayTogether {
             t.setEllipsize(TextUtils.TruncateAt.END);
             box.addView(t);
             String game = r.game != null ? r.game : g.name;
-            box.addView(PUi.small(a, game + ", " + LocalText.players(r.count, r.max).toLowerCase(java.util.Locale.ROOT)));
+            box.addView(PUi.small(a, game + "，" + LocalText.players(r.count, r.max).toLowerCase(java.util.Locale.ROOT)));
             LocalText.Why why = RoomsView.why(list, r);
             if (r.joinable()) {
                 String version = r.display != null ? r.display : r.here.display;
@@ -382,9 +382,9 @@ public final class PlayTogether {
                 if (a.isFinishing() || !p.d.isShowing()) return;
                 p.busy(false);
                 if (reached) { room(a, g, list, RoomsView.find(list, to.host(), to.port), to, closeJoin); return; }
-                AlertDialog q = new AlertDialog.Builder(a).setTitle("Couldn't reach the room").setMessage(LocalText.REACH)
+                AlertDialog q = new AlertDialog.Builder(a).setTitle("无法连接到房间").setMessage(LocalText.REACH)
                         .setPositiveButton(LocalText.TRY_AGAIN, Feel.confirm((x, w) -> probe(a, p, g, to, list, closeJoin)))
-                        .setNeutralButton("Start anyway", (x, w) -> start(a, p, g, to, closeJoin))
+                        .setNeutralButton("仍要启动", (x, w) -> start(a, p, g, to, closeJoin))
                         .setNegativeButton(LocalText.BACK, null).create();
                 Feel.dialog(q);
                 LocalPage.keys(q);
@@ -398,7 +398,7 @@ public final class PlayTogether {
     /** The room's page: what was checked (the list's room), or what is known (a code), the three steps with the player's name, Start game */
     private static void room(Activity a, Game g, View list, RoomsView.Room r, RoomCode.Endpoint to, Runnable closeJoin) {
         String title = r != null ? LocalText.room(r.name) : LocalText.codeRoom(RoomCode.encode(to.ip, to.port));
-        String sub = r != null ? (r.game != null ? r.game : g.name) + ", " + LocalText.players(r.count, r.max).toLowerCase(java.util.Locale.ROOT) : g.name;
+        String sub = r != null ? (r.game != null ? r.game : g.name) + "，" + LocalText.players(r.count, r.max).toLowerCase(java.util.Locale.ROOT) : g.name;
         LocalPage p = new LocalPage(a, title, sub, false);
         LinearLayout card = PUi.card(a);
         if (r != null && r.joinable()) {
@@ -451,8 +451,8 @@ public final class PlayTogether {
                 if (a.isFinishing()) return;
                 p.busy(false);
                 if (!LocalStart.arm(a, g.titleId, join)) {
-                    AlertDialog d = new AlertDialog.Builder(a).setTitle("The game was not started")
-                            .setMessage(LocalStart.NOT_ARMED.substring(LocalStart.NOT_ARMED.indexOf(". ") + 2)).setNegativeButton("OK", null).create();
+                    AlertDialog d = new AlertDialog.Builder(a).setTitle("未能启动游戏")
+                            .setMessage(LocalStart.NOT_ARMED.substring(LocalStart.NOT_ARMED.indexOf("。") + 1)).setNegativeButton("确定", null).create();
                     LocalPage.keys(d);
                     d.show();
                     return;

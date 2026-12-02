@@ -37,14 +37,14 @@ final class ResPresets {
         /** The palette scale: the target height over the window's output height; 0 for the game's own palette */
         double scale() { return overlay() && outH > 0 ? (double) height / outH : 0; }
 
-        /** The scene's size as the second line says it: "about 960x540" (open) or "960x540" (measured) */
-        String sceneSize() { return (measured ? "" : "about ") + Math.round(outW * scale()) + "x" + height; }
+        /** The scene's size as the second line says it: "约 960x540" (open) or "960x540" (measured) */
+        String sceneSize() { return (measured ? "" : "约 ") + Math.round(outW * scale()) + "x" + height; }
 
-        /** The second line: "window 1280x720 · 3D about 960x540" */
+        /** The second line: "窗口 1280x720 · 3D 约 960x540" */
         String detail() {
-            String w = window.equals("original") ? "the game's own" : window;
-            String scene = !overlay() ? "the game's own dynamic resolution" : mode.equals("floor") ? "dynamic, at least " + sceneSize() : sceneSize();
-            return "window " + w + " · 3D " + scene;
+            String w = window.equals("original") ? "游戏原生" : window;
+            String scene = !overlay() ? "游戏自带动态分辨率" : mode.equals("floor") ? "动态分辨率，不低于 " + sceneSize() : sceneSize();
+            return "窗口 " + w + " · 3D " + scene;
         }
 
         @Override public String toString() { return id + "|" + label + "|" + window + "|" + mode + "|" + height + "|" + outW + "|" + outH + "|" + (measured ? "measured" : "open"); }
@@ -75,11 +75,11 @@ final class ResPresets {
     static List<Preset> presets(Profile p) { return p == null ? Collections.emptyList() : parse(p.presets); }
 
     /** The subtitle of the Resolution setting, the same in Game settings and the in-game panel: what it sets, and when each part applies */
-    static final String NOTE = "Window and 3D picture together; lower is faster and softer. In a running game the window changes at once, the 3D picture the next time the game starts.";
+    static final String NOTE = "同时调整窗口分辨率与 3D 渲染分辨率；越低越流畅但画面更柔和。运行中调整窗口会立即生效，3D 分辨率会在下次启动游戏时生效。";
 
-    /** One choice as both lists show it: "Quality (game default, recommended for this phone)" over its second line */
+    /** One choice as both lists show it: "画质（推荐）" over its second line */
     static String itemText(Preset p, boolean dflt, boolean recommended) {
-        String tag = recommended ? " (recommended)" : dflt ? " (the game's own)" : "";
+        String tag = recommended ? "（推荐）" : dflt ? "（游戏原生）" : "";
         return p.label + tag + "\n" + p.detail();
     }
 
@@ -144,9 +144,9 @@ final class ResPresets {
         return ADVANCED.equals(choice) && legacyScene != null ? legacyScene : "";
     }
 
-    /** The choice's label in Game settings: "Balanced · window 1920x1080 · 3D dynamic, at least about 1280x720", or "Advanced" */
+    /** The choice's label in Game settings: "平衡 · 窗口 1920x1080 · 3D 动态分辨率，不低于 约 1280x720", or "高级" */
     static String label(List<Preset> ps, String choice) {
         Preset p = of(ps, choice);
-        return p != null ? p.label + " · " + p.detail() : "Advanced";
+        return p != null ? p.label + " · " + p.detail() : "高级";
     }
 }

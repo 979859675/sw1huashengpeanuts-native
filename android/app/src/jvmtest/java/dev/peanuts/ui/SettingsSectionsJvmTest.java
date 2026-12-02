@@ -17,67 +17,61 @@ public final class SettingsSectionsJvmTest {
     private static void yes(boolean b, String what) { n++; if (!b) throw new AssertionError(what); }
 
     public static void main(String[] a) {
-        // the ten sections, in the sidebar's order, each with its icon
         List<String> labels = new ArrayList<>();
         for (SettingsSections.Section s : SettingsSections.ALL) {
             labels.add(s.label);
             yes(s.icon != null && !s.icon.isEmpty(), s.key + " has an icon");
             yes(s.line != null && !s.line.isEmpty(), s.key + " has a line under its title");
-            yes(!SettingsSections.summary(s, DeviceScreens.Kind.TWO_SCREENS).equals(s.line), s.key + " has a few words of what it holds (a tablet's tile)");
-            for (DeviceScreens.Kind k : DeviceScreens.Kind.values())   // PEANUTS: only Screens shows the kind of device
+            yes(!SettingsSections.summary(s, DeviceScreens.Kind.TWO_SCREENS).equals(s.line), s.key + " has a summary");
+            for (DeviceScreens.Kind k : DeviceScreens.Kind.values())
                 eq(s.key.equals("screens") ? k.icon : s.icon, SettingsSections.icon(s, k));
             eq(s.icon, SettingsSections.icon(s, DeviceScreens.Kind.TWO_SCREENS));
         }
-        eq("[Library, Console, Graphics, Controls, Screens, Users, App, Help, Developer, About]", labels);
+        eq("[游戏库, 主机, 图形, 控制, 屏幕, 用户, 应用, 帮助, 开发者, 关于]", labels);
         eq(labels, SettingsSections.names());
 
-        // the rows of the long page, by the heading they were built under
-        eq("library/Folders", SettingsSections.place("Game folder", "Library"));
-        // PEANUTS: every folder a row of its kind, then Add folder, then the per-game Folders and Rescan (issue #546)
-        eq("library/Folders", SettingsSections.place("Update and DLC folder", "Library"));
-        eq("library/Folders", SettingsSections.place("Build folder", "Library"));
-        eq("library/Folders", SettingsSections.place("Add folder", "Library"));
+        eq("library/文件夹", SettingsSections.place("游戏文件夹", "游戏库"));
+        eq("library/文件夹", SettingsSections.place("更新与 DLC 文件夹", "游戏库"));
+        eq("library/文件夹", SettingsSections.place("构建文件夹", "游戏库"));
+        eq("library/文件夹", SettingsSections.place("添加文件夹", "游戏库"));
         SettingsSections.Section lib = SettingsSections.section("library");
-        String[] folderOrder = {"Game folder", "Update and DLC folder", "Build folder", "Add folder", "Folders", "Rescan"};
+        String[] folderOrder = {"游戏文件夹", "更新与 DLC 文件夹", "构建文件夹", "添加文件夹", "文件目录", "重新扫描"};
         for (int i = 1; i < folderOrder.length; i++)
-            yes(SettingsSections.order(lib, "Folders", folderOrder[i - 1]) < SettingsSections.order(lib, "Folders", folderOrder[i]), folderOrder[i - 1] + " before " + folderOrder[i]);
-        eq("addons", SettingsSections.place("Update and DLC folder", "Library").icon);   // PEANUTS: its own folder icon (pi_addons)
-        eq("add", SettingsSections.place("Add folder", "Library").icon);
-        eq("library/Space", SettingsSections.place("Storage", "System"));
-        eq("console/Keys and firmware", SettingsSections.place("Keys", "Library"));
-        eq("console/Keys and firmware", SettingsSections.place("Firmware", "Library"));
-        eq("console/Clock", SettingsSections.place("Time of day", "System"));
-        eq("graphics/Driver", SettingsSections.place("GPU driver", "System"));
-        eq("graphics/Picture", SettingsSections.place("Upscaler", "Performance and picture"));
-        eq("graphics/Speed", SettingsSections.place("Overlay", "Display"));
-        eq("screens/Second screen", SettingsSections.place("Swap screens", "Library"));
-        eq("screens/Display", SettingsSections.place("Keep the screen on while preparing", "System"));
-        // PEANUTS: the Xbox button label swap row is removed (owner 2026-11-26)
-        eq("users/Users", SettingsSections.place("Users", "System"));
-        eq("users/Miis", SettingsSections.place("Miis", "Library"));
-        eq("app/Feel", SettingsSections.place("Haptics", "Library"));
-        eq("app/In-game panel", SettingsSections.place("Mods tab", "Library"));   // PEANUTS: not under Controls, which is the controller's
-        eq("app/Updates", SettingsSections.place("Check for updates", "Updates"));
-        eq("app/Extras", SettingsSections.place("Smooth Experience", "Library"));   // PEANUTS: Smooth Experience (dev.peanuts.smooth), built with Library's rows
-        eq("app/Extras", SettingsSections.place("Start screen", "Library"));   // its parts right under it
-        eq("app/Extras", SettingsSections.place("Play with other apps' sound", "Library"));   // PEANUTS: #819, built with Library's rows
-        eq("audio", SettingsSections.place("Play with other apps' sound", null).icon);
-        eq("developer/Testing", SettingsSections.place("Developer view", "Library"));
-        eq("help/Questions and logs", SettingsSections.place("Questions and answers", "Updates"));
-        eq("help/Questions and logs", SettingsSections.place("Share log", "Help"));
-        eq("developer/Testing", SettingsSections.place("Advanced", "System"));
-        eq("developer/Testing", SettingsSections.place("ADB control (debug)", "Help"));
-        eq("graphics", SettingsSections.place("Upscaler", null).section.key);   // the title decides, whatever the heading
-        eq("upscale", SettingsSections.place("Upscaler", null).icon);   // PEANUTS: the game page's icon for it
+            yes(SettingsSections.order(lib, "文件夹", folderOrder[i - 1]) < SettingsSections.order(lib, "文件夹", folderOrder[i]), folderOrder[i - 1] + " before " + folderOrder[i]);
+        eq("addons", SettingsSections.place("更新与 DLC 文件夹", "游戏库").icon);
+        eq("add", SettingsSections.place("添加文件夹", "游戏库").icon);
+        eq("library/存储空间", SettingsSections.place("存储清理", "系统"));
+        eq("console/密钥与固件", SettingsSections.place("密钥", "游戏库"));
+        eq("console/密钥与固件", SettingsSections.place("固件", "游戏库"));
+        eq("console/时钟", SettingsSections.place("主机时间", "系统"));
+        eq("graphics/驱动", SettingsSections.place("GPU 驱动", "系统"));
+        eq("graphics/画面", SettingsSections.place("超分缩放", "性能与画面"));
+        eq("graphics/性能", SettingsSections.place("性能监控浮窗", "显示"));
+        eq("screens/副屏", SettingsSections.place("交换主副屏", "游戏库"));
+        eq("screens/显示设置", SettingsSections.place("准备游戏时保持屏幕常亮", "系统"));
+        eq("users/用户档案", SettingsSections.place("用户档案", "系统"));
+        eq("users/Mii 形象", SettingsSections.place("Mii 形象", "游戏库"));
+        eq("app/触感与音效", SettingsSections.place("触觉反馈", "游戏库"));
+        eq("app/游戏内面板", SettingsSections.place("模组标签页", "游戏库"));
+        eq("app/更新", SettingsSections.place("检查更新", "更新"));
+        eq("app/更多体验", SettingsSections.place("纯净体验", "游戏库"));
+        eq("app/更多体验", SettingsSections.place("启动画面", "游戏库"));
+        eq("app/更多体验", SettingsSections.place("允许与其他应用同时发声", "游戏库"));
+        eq("audio", SettingsSections.place("允许与其他应用同时发声", null).icon);
+        eq("developer/调试选项", SettingsSections.place("开发者视图", "游戏库"));
+        eq("help/问题与日志", SettingsSections.place("常见问题", "更新"));
+        eq("help/问题与日志", SettingsSections.place("分享日志", "帮助"));
+        eq("developer/调试选项", SettingsSections.place("高级开关", "系统"));
+        eq("developer/调试选项", SettingsSections.place("ADB 调试控制", "帮助"));
+        eq("graphics", SettingsSections.place("超分缩放", null).section.key);
+        eq("upscale", SettingsSections.place("超分缩放", null).icon);
 
-        // a row the table does not know: the section of its heading, in More, no icon (its emoji stays)
-        eq("screens/More", SettingsSections.place("A new display row", "Display"));
-        eq("graphics/More", SettingsSections.place("A new picture row", "performance and picture"));
-        eq("app/More", SettingsSections.place("A row under a new heading", "Somewhere new"));
-        eq("app/More", SettingsSections.place("A row with no heading", null));
+        eq("screens/更多", SettingsSections.place("A new display row", "Display"));
+        eq("graphics/更多", SettingsSections.place("A new picture row", "performance and picture"));
+        eq("app/更多", SettingsSections.place("A row under a new heading", "Somewhere new"));
+        eq("app/更多", SettingsSections.place("A row with no heading", null));
         eq("null", SettingsSections.place("A row with no heading", null).icon);
 
-        // no title in two places, every group has rows, More comes last
         Set<String> seen = new HashSet<>();
         for (SettingsSections.Section s : SettingsSections.ALL) {
             List<String> order = SettingsSections.groupOrder(s);
@@ -91,53 +85,50 @@ public final class SettingsSectionsJvmTest {
                 }
             }
         }
-        eq(Integer.MAX_VALUE, SettingsSections.order(SettingsSections.section("graphics"), "Picture", "Not in the table"));
+        eq(Integer.MAX_VALUE, SettingsSections.order(SettingsSections.section("graphics"), "画面", "Not in the table"));
 
-        // the control interface's names: a section (label or key), a group, an old heading
-        eq("graphics/null", SettingsSections.find("Graphics"));
+        eq("graphics/null", SettingsSections.find("图形"));
         eq("graphics/null", SettingsSections.find("  graphics "));
-        eq("graphics/Picture", SettingsSections.find("picture"));
+        eq("graphics/画面", SettingsSections.find("画面"));
         eq("graphics/null", SettingsSections.find("Performance and picture"));
         eq("console/null", SettingsSections.find("System"));
-        eq("app/Updates", SettingsSections.find("Updates"));   // a group of App now, and the old heading's rows are there
-        eq("screens/Display", SettingsSections.find("Display"));   // the old heading Display is a group of Screens now
+        eq("app/更新", SettingsSections.find("更新"));
+        eq("screens/显示设置", SettingsSections.find("显示设置"));
         eq("null", SettingsSections.find("Nowhere"));
         eq("null", SettingsSections.find(null));
 
-        // icons that show what a row is set to: its value line's first word(s), or its switch
-        SettingsSections.Place screens = SettingsSections.place("Bottom screen", null);
-        eq("companion", SettingsSections.icon(screens, "Bottom screen", "On: a second screen shows the game you are on", null));
-        eq("screens-android", SettingsSections.icon(screens, "Bottom screen", "Off: a second screen shows Android's own launcher", null));
-        eq("swap-on", SettingsSections.icon(screens, "Swap screens", "On: games start on the other screen", null));
-        eq("swap-off", SettingsSections.icon(screens, "Swap screens", "Off: games start on this screen", null));
-        eq("swap-off", SettingsSections.icon(SettingsSections.place("Swap screens", null), "Swap screens", "Onward", null));   // a word, not a prefix: the table's icon
-        eq("screens-cover", SettingsSections.icon(screens, "Games without a companion", "The game's cover stays on the second screen", null));
-        eq("screens-android", SettingsSections.icon(screens, "Games without a companion", "Needs Bottom screen on.", null));
-        eq("screen-rotate", SettingsSections.icon(screens, "Screen rotation", "Automatic: the game follows the phone's rotation", null));
-        eq("screen-landscape", SettingsSections.icon(screens, "Screen rotation", "Landscape: the game window stays horizontal", null));
-        eq("awake", SettingsSections.icon(screens, "Keep the screen on while preparing", "While Home shows a game being prepared", true));
-        eq("sleep", SettingsSections.icon(screens, "Keep the screen on while preparing", "While Home shows a game being prepared", false));
-        SettingsSections.Place mode = SettingsSections.place("Console mode", null);
-        eq("docked", SettingsSections.icon(mode, "Console mode", "Docked", null));
-        eq("console", SettingsSections.icon(mode, "Console mode", "Handheld", null));
-        SettingsSections.Place eye = SettingsSections.place("Show / hide button", null);
-        eq("eye", SettingsSections.icon(eye, "Show / hide button", null, true));   // PEANUTS: struck through while it is off
-        eq("eye-off", SettingsSections.icon(eye, "Show / hide button", null, false));
-        eq("docked", SettingsSections.icon(mode, "Console mode", "Each game's own (most: Docked)", null));   // PEANUTS: no word of its own: the table's
-        eq("upscale", SettingsSections.icon(SettingsSections.place("Upscaler", null), "Upscaler", "FSR", null));   // PEANUTS: a row that does not follow its value
+        SettingsSections.Place screens = SettingsSections.place("副屏显示", null);
+        eq("companion", SettingsSections.icon(screens, "副屏显示", "已开启：副屏显示当前选中的游戏及操作面板", null));
+        eq("screens-android", SettingsSections.icon(screens, "副屏显示", "已关闭：浏览主页时副屏保留 Android 系统桌面", null));
+        eq("swap-on", SettingsSections.icon(screens, "交换主副屏", "已开启：游戏在另一屏幕启动", null));
+        eq("swap-off", SettingsSections.icon(screens, "交换主副屏", "已关闭：游戏在本屏启动", null));
+        eq("swap-off", SettingsSections.icon(SettingsSections.place("交换主副屏", null), "交换主副屏", "已开启未知选项", null));
+        eq("screens-cover", SettingsSections.icon(screens, "无伴侣游戏副屏显示", "游戏封面：游玩时副屏展示当前游戏封面", null));
+        eq("screens-android", SettingsSections.icon(screens, "无伴侣游戏副屏显示", "需先开启：请先打开“副屏显示”。", null));
+        eq("screen-rotate", SettingsSections.icon(screens, "屏幕旋转", "自动：画面随手机旋转", null));
+        eq("screen-landscape", SettingsSections.icon(screens, "屏幕旋转", "横屏：游戏窗口在手机上始终保持横向", null));
+        eq("awake", SettingsSections.icon(screens, "准备游戏时保持屏幕常亮", "主页显示游戏正在准备期间防止熄屏", true));
+        eq("sleep", SettingsSections.icon(screens, "准备游戏时保持屏幕常亮", "主页显示游戏正在准备期间防止熄屏", false));
+        SettingsSections.Place mode = SettingsSections.place("主机模式", null);
+        eq("docked", SettingsSections.icon(mode, "主机模式", "底座模式", null));
+        eq("console", SettingsSections.icon(mode, "主机模式", "掌机模式", null));
+        SettingsSections.Place eye = SettingsSections.place("显示/隐藏按钮", null);
+        eq("eye", SettingsSections.icon(eye, "显示/隐藏按钮", null, true));
+        eq("eye-off", SettingsSections.icon(eye, "显示/隐藏按钮", null, false));
+        eq("docked", SettingsSections.icon(mode, "主机模式", "各游戏默认（多数为底座模式）", null));
+        eq("upscale", SettingsSections.icon(SettingsSections.place("超分缩放", null), "超分缩放", "FSR", null));
         eq("null", String.valueOf(SettingsSections.icon(SettingsSections.place("Not in the table", null), "Not in the table", "On", null)));
-        yes(SettingsSections.followsValue("Swap screens") && !SettingsSections.followsValue("Upscaler"), "followsValue");
-        yes(!SettingsSections.summary(SettingsSections.section("screens"), DeviceScreens.Kind.PHONE).contains("Both"), "one screen: Screens' tile says nothing of two");
-        // PEANUTS: Screens' groups: the second screen's rows, then where the companion goes, the TV, the display
-        eq("[Second screen, Companion, TV, Display, More]", SettingsSections.groupOrder(SettingsSections.section("screens")));
-        eq("screens/Companion", SettingsSections.place("Companion beside the game", null));
-        eq("screens/Companion", SettingsSections.place("Companion on a TV", null));
-        eq("screens/Companion", SettingsSections.place("Dual-screen companions", null));
-        eq("screens/TV", SettingsSections.place("TV and monitors", null));
-        eq("beside", SettingsSections.icon(SettingsSections.place("Companion beside the game", null), "Companion beside the game", "On", true));
-        eq("screen-landscape", SettingsSections.icon(SettingsSections.place("Companion beside the game", null), "Companion beside the game", "Off", false));
-        eq("tv-companion", SettingsSections.icon(SettingsSections.place("Companion on a TV", null), "Companion on a TV", "On", true));
-        eq("tv", SettingsSections.icon(SettingsSections.place("Companion on a TV", null), "Companion on a TV", "Off", false));
+        yes(SettingsSections.followsValue("交换主副屏") && !SettingsSections.followsValue("超分缩放"), "followsValue");
+        yes(!SettingsSections.summary(SettingsSections.section("screens"), DeviceScreens.Kind.PHONE).contains("双屏"), "one screen summary");
+        eq("[副屏, 副屏伴侣, 电视与显示器, 显示设置, 更多]", SettingsSections.groupOrder(SettingsSections.section("screens")));
+        eq("screens/副屏伴侣", SettingsSections.place("伴侣同屏并排显示", null));
+        eq("screens/副屏伴侣", SettingsSections.place("电视上显示伴侣", null));
+        eq("screens/副屏伴侣", SettingsSections.place("双屏伴侣", null));
+        eq("screens/电视与显示器", SettingsSections.place("电视与显示器", null));
+        eq("beside", SettingsSections.icon(SettingsSections.place("伴侣同屏并排显示", null), "伴侣同屏并排显示", "已开启", true));
+        eq("screen-landscape", SettingsSections.icon(SettingsSections.place("伴侣同屏并排显示", null), "伴侣同屏并排显示", "已关闭", false));
+        eq("tv-companion", SettingsSections.icon(SettingsSections.place("电视上显示伴侣", null), "电视上显示伴侣", "已开启", true));
+        eq("tv", SettingsSections.icon(SettingsSections.place("电视上显示伴侣", null), "电视上显示伴侣", "已关闭", false));
 
         System.out.println("ok " + n);
     }

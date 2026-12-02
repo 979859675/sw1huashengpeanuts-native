@@ -54,7 +54,7 @@ class Wiring(unittest.TestCase):
 
     def test_the_build_area(self):
         g = read(UI / 'GameSheet.java')
-        for words in ('"No update" + "\\nThe base game, "', '"Pick a file…"', '"DLC that goes in"', '"Add a file…"', '"Left out by you"', '"Imports the game files again first"'):
+        for words in ('"不使用更新" + "\\n游戏本体，"', '"选择文件…"', '"要包含的 DLC"', '"添加文件…"', '"已由你排除"', '"将先重新导入游戏文件"'):
             self.assertIn(words, g, words)
         self.assertIn('setMultiChoiceItems(labels, in, (d, w, on) -> in[w] = on)', g)
         self.assertIn('s.take = p.take;', g, 'Import again takes what its plan says')

@@ -44,13 +44,13 @@ class Wiring(unittest.TestCase):
         settings = (PREFS.parent / 'ui/LibrarySettings.java').read_text(encoding='utf-8')
         start = settings.index('public static void add(')
         add = settings[start:settings.index('\n    }', start)]
-        row = add[add.index('new PUi.Setting(a, "", "Play with other apps\' sound"'):]
+        row = add[add.index('new PUi.Setting(a, "", "允许与其他应用同时发声"'):]
         row = row[:row.index('card.addView(')]
         self.assertRegex(row, r'\.toggle\(a, PeanutsPrefs\.mixAudio\(a\),')
         self.assertRegex(row, r'PeanutsPrefs\.mixAudio\(a, on\);\s*refreshRows\(\);')
         # The same refresh runs when Settings builds the row again.
         self.assertTrue(add.rstrip().endswith('refreshRows();'))
-        self.assertRegex(settings, r'mixAudioRow\.value\(PeanutsPrefs\.mixAudio\(a\)\s*\? "On:[^"]+"\s*: "Off:[^"]+"\);')
+        self.assertRegex(settings, r'mixAudioRow\.value\(PeanutsPrefs\.mixAudio\(a\)\s*\? "已开启：[^"]+"\s*: "已关闭：[^"]+"\);')
     # PEANUTS end
 
     def test_constants_match_android(self):

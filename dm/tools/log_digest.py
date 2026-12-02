@@ -40,17 +40,17 @@ KINDS = ('crash', 'fatal', 'red', 'driver', 'oom', 'hang', 'perf', 'info')
 
 # The launcher's sentences (android/app/src/main/java/dev/nxnative/android/ExitNotice.java; test_log_digest.py checks they are the same)
 NOTICE = {
-    'JAVA': 'The app ran into an error and had to close the game.',
-    'NATIVE': 'The game ran into an error and crashed.',
-    'FATAL': 'The game reached something the app cannot handle yet, so it was stopped.',
-    'GPU': 'The GPU driver stopped responding, so the game had to close.',
-    'MEMORY': 'Android closed it: the phone ran out of memory. Closing other apps before playing can help.',
-    'MEMORY_BG': 'Android closed it while it was in the background: the phone ran out of memory. Unsaved progress is lost.',
-    'KILLED': 'Android closed it without saying why. This is often for memory: closing other apps before playing can help.',
-    'ANR_TEXT': 'Android closed it because it stopped responding.',
-    'RESOURCES': "Android closed it for using too much of the phone's resources.",
-    'HOST_ERROR': 'The game ended with an error.',
-    'UNKNOWN_TEXT': 'It closed without saying why.',
+    'JAVA': '应用内部发生错误，不得不关闭游戏。',
+    'NATIVE': '游戏发生错误并崩溃。',
+    'FATAL': '游戏遇到了当前应用暂不支持的功能，已停止运行。',
+    'GPU': 'GPU 驱动无响应，游戏不得不关闭。',
+    'MEMORY': '系统因内存不足关闭了游戏。游玩前关闭其他应用可能会有帮助。',
+    'MEMORY_BG': '游戏在后台时因系统内存不足被关闭，未保存的进度将会丢失。',
+    'KILLED': 'Android 终止了游戏但未说明原因，通常是因为内存不足。游玩前关闭其他应用可能会有帮助。',
+    'ANR_TEXT': 'Android 因游戏无响应将其关闭。',
+    'RESOURCES': 'Android 因占用过多手机资源关闭了游戏。',
+    'HOST_ERROR': '游戏以错误状态结束。',
+    'UNKNOWN_TEXT': '游戏在未说明原因的情况下关闭。',
 }
 # ApplicationExitInfo.REASON_* (as ExitNotice mirrors them)
 R_EXIT_SELF, R_SIGNALED, R_LOW_MEMORY, R_CRASH, R_CRASH_NATIVE, R_ANR, R_RESOURCES = 1, 2, 3, 4, 5, 6, 9
@@ -759,12 +759,12 @@ class Digest:
         elif fatal: v = ('host_fatal', 'host FATAL', NOTICE['FATAL'], fatal)
         elif self.flags['graceful']: v = ('normal_exit', 'ran and exited normally', None, None)
         elif reason == R_EXIT_SELF and status != 0: v = ('host_error', 'host error', NOTICE['HOST_ERROR'], None)
-        else: v = ('cut_short', 'log cut short', NOTICE['UNKNOWN_TEXT'] + ' The log ends without an exit line (stopped from outside, or the log was cut).', None)
+        else: v = ('cut_short', 'log cut short', NOTICE['UNKNOWN_TEXT'] + ' 日志在写入退出记录前结束（被外部强制关闭或日志被截断）。', None)
         kind, label, sentence, rule = v
         last = max(self.stage) if self.stage else None
         out = {'kind': kind, 'label': label, 'sentence': sentence, 'rule': rule['id'] if rule else None, 'cause': rule['cause'] if rule else None,
                'meaning': rule['meaning'] if rule else None, 'doc': rule['doc'] if rule else None, 'line': rule['first_line'] if rule and rule['first_line'] else None}
-        if kind == 'cut_short' and last is not None and last < 8: out['sentence'] += f' It stopped before stage {last + 1}.'
+        if kind == 'cut_short' and last is not None and last < 8: out['sentence'] += f' 它在第 {last + 1} 阶段前停止。'
         return out
 
     def symptom_matches(self):

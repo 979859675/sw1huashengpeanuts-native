@@ -210,7 +210,7 @@ class Verdicts(Base):
     def test_cut_short(self):
         d = self.digest(start()[:22])
         self.assertEqual(d['verdict']['kind'], 'cut_short')
-        self.assertIn('stopped before stage 6', d['verdict']['sentence'])
+        self.assertIn('在第 6 阶段前停止', d['verdict']['sentence'])
         self.assertEqual(d['stage']['number'], 5)
 
     def test_stopped_and_watchdog(self):
@@ -362,8 +362,8 @@ class Tables(unittest.TestCase):
         self.assertGreaterEqual(len(rows), 20)
         for r in rows:
             self.assertIn(r['kind'], L.KINDS, r['id'])
-            self.assertTrue(r['cause'].endswith('.') and len(r['cause']) < 160, r['id'])
-            self.assertTrue(r['meaning'] and r['meaning'].endswith('.'), f"{r['id']}: missing or malformed meaning")
+            self.assertTrue(r['cause'].endswith(('.', '。')) and len(r['cause']) < 160, r['id'])
+            self.assertTrue(r['meaning'] and r['meaning'].endswith(('.', '。')), f"{r['id']}: missing or malformed meaning")
             if r['doc']:
                 f, _, a = r['doc'].partition('#')
                 self.assertTrue((REPO / f).is_file(), r['doc'])

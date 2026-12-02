@@ -61,7 +61,7 @@ public final class UserSaves {   // public: Settings › Users lists a user's sa
         List<String> gone = UserSaveDirs.removed(base, uids);
         for (String u : gone) {   // two or more told apart by the start of their ID
             String code = gone.size() > 1 ? u.substring(0, 4).toUpperCase(java.util.Locale.ROOT) : "";
-            out.add(new Who(u, code.isEmpty() ? "Removed user" : "Removed user " + code, code.isEmpty() ? "a removed user" : "a removed user (" + code + ")", true, 7));
+            out.add(new Who(u, code.isEmpty() ? "已移除用户" : "已移除用户 " + code, code.isEmpty() ? "已移除的用户" : "已移除的用户（" + code + "）", true, 7));
         }
         return out;
     }
@@ -94,43 +94,43 @@ public final class UserSaves {   // public: Settings › Users lists a user's sa
 
     // ---- Words: as before with one user, naming the user with more ----
 
-    /** "Mario Kart's save" with one user, "Anna's save of Mario Kart" with more; word is "save" or "save data" */
+    /** "《马里奥赛车》的存档" with one user, "Anna 的《马里奥赛车》存档" with more; word is "存档" or "存档数据" */
     static String saveOf(Context a, Game g, String word) {
-        if (!several(a, g)) return g.name + "'s " + word;
-        return current(a, g).said + "'s " + word + " of " + g.name;
+        if (!several(a, g)) return g.name + " 的" + word;
+        return current(a, g).said + " 的 " + g.name + " " + word;
     }
 
-    /** "Mario Kart has no save", or "Anna has no save of Mario Kart" */
-    static String noSave(Context a, Game g) { return several(a, g) ? current(a, g).opening() + " has no save of " + g.name : g.name + " has no save"; }
+    /** "《马里奥赛车》还没有存档", or "Anna 在《马里奥赛车》中还没有存档" */
+    static String noSave(Context a, Game g) { return several(a, g) ? current(a, g).opening() + " 在《" + g.name + "》中还没有存档" : g.name + " 还没有存档"; }
 
-    /** "", or " for Anna" ("" for a removed user, who plays no more) */
+    /** "", or "（Anna）" ("" for a removed user, who plays no more) */
     static String forWhom(Context a, Game g) {
         if (!several(a, g)) return "";
         Who w = current(a, g);
-        return w.removed ? "" : " for " + w.name;
+        return w.removed ? "" : "（" + w.name + "）";
     }
 
-    /** "Your current save", or "Anna's current save" */
-    static String yours(Context a, Game g) { return several(a, g) ? current(a, g).opening() + "'s current save" : "Your current save"; }
+    /** "你当前的存档", or "Anna当前的存档" */
+    static String yours(Context a, Game g) { return several(a, g) ? current(a, g).opening() + "当前的存档" : "你当前的存档"; }
 
     /** Delete save data's note on the other users' saves (empty with one user) */
     static String deleteNote(Context a, Game g) {
         if (!several(a, g)) return "";
         Who w = current(a, g);
-        if (w.removed) return "\n\nThis save is " + w.said + "'s. The users' saves are in folders of their own and stay as they are.";
-        return "\n\nThis is " + w.name + "'s save. The other users' saves are in folders of their own and stay as they are.";
+        if (w.removed) return "\n\n此为" + w.said + "的存档。各用户的存档存放在各自独立的文件夹中，不会受影响。";
+        return "\n\n此为 " + w.name + " 的存档。其他用户的存档存放在各自独立的文件夹中，不会受影响。";
     }
 
-    /** A user's name for a backup or a folder of theirs: today's name, else the name the backup recorded, else "Another user" */
+    /** A user's name for a backup or a folder of theirs: today's name, else the name the backup recorded, else "其他用户" */
     static String nameOf(Context a, String uid, String recorded) {
         for (Users.User u : Users.list(a)) if (u.uid.equals(uid)) return u.name;
-        return recorded != null && !recorded.isEmpty() ? recorded : "Another user";
+        return recorded != null && !recorded.isEmpty() ? recorded : "其他用户";
     }
 
     /** Restore saves' line of a backup: whose save it is first, with two or more users or when it is not the first user's */
     static String label(Context a, Game g, SaveStore.Backup b) {
         if (!several(a, g) && Users.FIRST.equals(b.user)) return "";
-        return nameOf(a, b.user, b.who) + "'s save\n";
+        return nameOf(a, b.user, b.who) + " 的存档\n";
     }
 
     /** Restore saves' order: the backups of the user the rows work on first, each part newest first */
@@ -156,10 +156,10 @@ public final class UserSaves {   // public: Settings › Users lists a user's sa
         StringBuilder s = new StringBuilder();
         String src = m != null ? SaveStore.userOf(m) : SaveStore.userOf(from);
         boolean known = m != null || SaveStore.accountOnly(from);   // a plain folder says nothing of its user
-        if (known && several(a, g) && !src.equals(uid(a, g))) s.append("\n\nIt is ").append(nameOf(a, src, m != null ? m.who : "")).append("'s save.");
+        if (known && several(a, g) && !src.equals(uid(a, g))) s.append("\n\n这是 ").append(nameOf(a, src, m != null ? m.who : "")).append(" 的存档。");
         boolean srcDevice = m != null ? m.layout >= 2 && m.entries.containsKey(SaveStore.DEVICE) : SaveStore.device(from).isDirectory();
         boolean keep = SaveStore.accountOnly(save) ? srcDevice : !srcDevice && SaveStore.hasFiles(SaveStore.device(save)) && SaveStore.fromUser(from, m != null ? m : new SaveStore.Manifest());
-        if (keep) s.append("\n\nThe game's device save, which every user shares, stays as it is.");
+        if (keep) s.append("\n\n所有用户共用的主机设备存档部分将保持不变。");
         return s.toString();
     }
 
@@ -172,7 +172,7 @@ public final class UserSaves {   // public: Settings › Users lists a user's sa
     /** SaveUi.ready's part for users: a removed user's save can be backed up, copied to a user or deleted, not restored or imported into */
     static boolean ready(MainActivity a, Game g, String what) {
         if (!(what.equals("restore") || what.equals("import")) || !current(a, g).removed) return true;
-        a.error("Nothing is restored or imported into a removed user's save. Copy to another user gives this save to a user.");
+        a.error("无法向已移除用户的存档执行还原或导入操作。请先使用“复制到其他用户”将存档转给现有用户。");
         return false;
     }
 
@@ -210,7 +210,7 @@ public final class UserSaves {   // public: Settings › Users lists a user's sa
     static void picker(MainActivity a, LinearLayout content, Game g) {
         tab = null;
         if (!several(a, g)) return;
-        TextView label = Ui.add(content, Ui.section(a, "Whose save"), 16);
+        TextView label = Ui.add(content, Ui.section(a, "所属用户存档"), 16);
         HorizontalScrollView scroll = new HorizontalScrollView(a);
         scroll.setHorizontalScrollBarEnabled(false);
         scroll.setClipToPadding(false);
@@ -233,7 +233,7 @@ public final class UserSaves {   // public: Settings › Users lists a user's sa
     /** MainActivity.gameTab: Copy to another user, above Delete save data, with two or more users or a removed user's save */
     static void copyRow(MainActivity a, LinearLayout saves, Game g) {
         if (!several(a, g)) return;
-        Ui.Setting s = new Ui.Setting(a, "", "Copy to another user", v -> copy(a, g)).chevron(a);
+        Ui.Setting s = new Ui.Setting(a, "", "复制到其他用户", v -> copy(a, g)).chevron(a);
         dev.peanuts.users.UserFace.rowIcon(a, s.view, "user");
         saves.addView(s.view);
         Tab tb = tab();
@@ -243,7 +243,7 @@ public final class UserSaves {   // public: Settings › Users lists a user's sa
 
     private static void copyLine(Context a, Game g, Ui.Setting s) {
         Who w = current(a, g);
-        s.value(w.removed ? "Gives this save to a user; theirs is backed up first" : "Gives " + w.name + "'s save to another user; theirs is backed up first");
+        s.value(w.removed ? "将此存档复制给一位用户（复制前会先备份对方的原存档）" : "将 " + w.name + " 的存档复制给另一位用户（复制前会先备份对方的原存档）");
     }
 
     /** SaveUi.run, when a backup, restore, import, delete or copy is done: the cards and lines again */
@@ -285,7 +285,7 @@ public final class UserSaves {   // public: Settings › Users lists a user's sa
             c.setFocusable(true);
             c.setClickable(true);
             c.setTag(w.uid);
-            c.setContentDescription(w.name + (sel ? ", picked" : ""));
+            c.setContentDescription(w.name + (sel ? "，已选中" : ""));
             c.addView(dev.peanuts.users.UserFace.box(a, w.name, dev.peanuts.users.UserPictures.of(a.getFilesDir(), w.uid, w.index), 56, 14, false));
             TextView name = Ui.text(a, w.name, 14, R.color.bn_text, 600);
             name.setMaxLines(2);   // a long name, or "Removed user" and the start of its ID, on two lines
@@ -306,7 +306,7 @@ public final class UserSaves {   // public: Settings › Users lists a user's sa
             t.row.addView(c, lp);
             if (w.uid.equals(had)) c.post(c::requestFocus);   // a controller's focus stays on the card it picked
         }
-        if (t.where != null) { File s = save(a, t.g); t.where.setText("The save: " + (s != null ? s.getPath() : "not set")); }
+        if (t.where != null) { File s = save(a, t.g); t.where.setText("存档路径：" + (s != null ? s.getPath() : "未设置")); }
         if (t.copy != null) copyLine(a, t.g, t.copy);
         if (base == null) return;
         new Thread(() -> {
@@ -314,7 +314,7 @@ public final class UserSaves {   // public: Settings › Users lists a user's sa
             for (int i = 0; i < l.size(); i++) {
                 long[] fb = {0, 0};
                 count(Users.saveDir(base, l.get(i).uid), fb);
-                text[i] = fb[0] == 0 ? "No save" : SaveStore.size(fb[1]);
+                text[i] = fb[0] == 0 ? "无存档" : SaveStore.size(fb[1]);
             }
             a.runOnUiThread(() -> { for (int i = 0; i < text.length && i < lines.size(); i++) lines.get(i).setText(text[i]); });
         }, "nx-user-saves").start();
@@ -341,43 +341,43 @@ public final class UserSaves {   // public: Settings › Users lists a user's sa
         if (!SaveUi.ready(a, g, "copy the save")) return;
         File from = save(a, g);
         Who src = current(a, g);
-        if (from == null || !SaveStore.hasFiles(from)) { a.error(noSave(a, g) + ": nothing to copy."); return; }
+        if (from == null || !SaveStore.hasFiles(from)) { a.error(noSave(a, g) + "，暂无内容可复制。"); return; }
         File base = Folders.save(a, g);
         List<Users.User> to = new ArrayList<>();
         for (Users.User u : Users.list(a)) if (!u.uid.equals(src.uid)) to.add(u);
-        if (to.isEmpty()) { a.error("There is no other user to copy to. Settings › Users adds one."); return; }
+        if (to.isEmpty()) { a.error("没有其他可接收存档的用户。可在“设置 › 用户”中添加新用户。"); return; }
         String[] labels = new String[to.size()];
         for (int i = 0; i < labels.length; i++)
-            labels[i] = to.get(i).name + "\n" + (SaveStore.hasFiles(Users.saveDir(base, to.get(i).uid)) ? "Has a save of this game: it is backed up, then replaced" : "No save of this game yet");
-        new PadFocus.Builder(a).setTitle("Copy " + saveOf(a, g, "save") + " to")
+            labels[i] = to.get(i).name + "\n" + (SaveStore.hasFiles(Users.saveDir(base, to.get(i).uid)) ? "已有此游戏存档：将先自动备份再覆盖" : "尚无此游戏存档");
+        new PadFocus.Builder(a).setTitle("将" + saveOf(a, g, "存档") + "复制到")
                 .setItems(labels, (d, w) -> confirmCopy(a, g, src, from, to.get(w)))
-                .setNegativeButton("Cancel", null).show();
+                .setNegativeButton("取消", null).show();
     }
 
     private static void confirmCopy(MainActivity a, Game g, Who src, File from, Users.User dst) {
         File base = Folders.save(a, g);
         File target = Users.saveDir(base, dst.uid);
         String why = SaveStore.refuseSource(from, target);
-        if (why != null) { a.error("Not copied: " + why + "."); return; }
+        if (why != null) { a.error("未能复制：" + why + "。"); return; }
         String st = SaveUi.stamp();
         File bk = SaveUi.target(a, g);
         boolean has = SaveStore.hasFiles(target);
         boolean dev = SaveStore.accountOnly(target) ? SaveStore.device(from).isDirectory() : SaveStore.hasFiles(SaveStore.device(target));
-        String body = (has ? dst.name + "'s save of " + g.name + " is replaced with " + src.said + "'s. It is backed up first (checked), so Restore saves can bring it back. "
-                : dst.name + " gets a copy of " + src.said + "'s save of " + g.name + ". ")
-                + (src.removed ? "That save" : src.name + "'s save") + " stays as it is." + (dev ? "\n\nThe game's device save, which every user shares, stays as it is." : "")
-                + "\n\nFrom: " + from + "\nTo: " + target + (has ? "\nBackup of it: " + new File(bk, st + SaveStore.BEFORE_RESTORE) : "");
-        Ui.confirmDanger(a, "Copy to " + dst.name + "?", body, "Copy", () -> {
+        String body = (has ? dst.name + " 在《" + g.name + "》中的存档将被替换为 " + src.said + " 的存档。替换前会先完整校验并备份原存档，可随时通过“还原存档”恢复。"
+                : dst.name + " 将获得 " + src.said + " 在《" + g.name + "》中的存档副本。")
+                + (src.removed ? "原存档" : src.name + " 的原存档") + "会保持不变。" + (dev ? "\n\n所有用户共用的设备存档部分将保持不变。" : "")
+                + "\n\n源路径：" + from + "\n目标路径：" + target + (has ? "\n原存档备份：" + new File(bk, st + SaveStore.BEFORE_RESTORE) : "");
+        Ui.confirmDanger(a, "复制到 " + dst.name + "？", body, "复制", () -> {
             if (!SaveUi.ready(a, g, "copy the save")) return;
-            SaveUi.run(a, g, "Copying " + src.said + "'s save to " + dst.name + "…", () -> locked(a, g, target, () -> SaveStore.restore(from, target, bk, st)), (r, err) -> {
+            SaveUi.run(a, g, "正在将" + src.said + "的存档复制到 " + dst.name + "…", () -> locked(a, g, target, () -> SaveStore.restore(from, target, bk, st)), (r, err) -> {
                 if (err != null) {
-                    Ui.explain(a, "Not copied", dst.name + "'s save is as it was" + (SaveStore.pending(target) ? ", but for a copy that finishes at the next backup, restore or game start" : "")
-                            + ". " + (src.removed ? "The save copied" : src.name + "'s save") + " was only read.", err + "\nFrom: " + from + "\nTo: " + target).setPositiveButton("OK", null).show();
+                    Ui.explain(a, "未能复制", dst.name + " 的存档保持原样" + (SaveStore.pending(target) ? "，但有未完成的复制操作将在下次备份、还原或启动游戏时完成" : "")
+                            + "。" + (src.removed ? "原存档" : src.name + " 的存档") + "仅被读取。", err + "\n源路径：" + from + "\n目标路径：" + target).setPositiveButton("确定", null).show();
                     return;
                 }
                 SaveStore.Restored x = (SaveStore.Restored) r;
-                Toast.makeText(a, "Copied to " + dst.name + ": " + x.now.files + " files (" + SaveStore.size(x.now.bytes) + ")"
-                        + (x.before != null ? "; their old save is in Restore saves" : ""), Toast.LENGTH_LONG).show();
+                Toast.makeText(a, "已复制到 " + dst.name + "：" + x.now.files + " 个文件（" + SaveStore.size(x.now.bytes) + "）"
+                        + (x.before != null ? "；原有存档已备份至“还原存档”" : ""), Toast.LENGTH_LONG).show();
             });
         });
     }

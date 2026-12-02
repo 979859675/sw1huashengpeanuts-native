@@ -1,54 +1,54 @@
-# Settings: Advanced
+# 设置：高级
 
-**Settings > Advanced** lists the switches the game host offers, each with a plain name and a line that says when to try it. The same rows appear on a game's page, under **Advanced switches** in its Advanced section, for that game only; the page opens in place of the game page. Every row starts at **Auto**: nothing is written and the app or the game's profile decides. Pick another value only when the row's "Try this if" line matches what you see. A change applies at the next start.
+**设置 > 高级**列出了游戏宿主提供的所有开关，每项都带有通俗名称与适用场景说明。同一套选项也出现在每款游戏页面“高级”区域下的**高级开关**中（仅针对该游戏生效；页面会在当前页面位置打开）。所有开关初始均为**自动**：不写入覆盖值，由应用或游戏配置档案自动决定。仅当某项“若……，可尝试此项”的描述与你遇到的现象相符时再进行调整。改动将在下次启动游戏时生效。
 
 <!-- TODO screenshot: Settings > Advanced with the search box and the area sections -->
 
-## How the page is laid out
+## 页面布局
 
-Each row has its name, a line "Try this if ...", a line "Auto: ..." that says what happens when you set nothing, and a row of chips: **Auto**, then the values. One tap sets one. A number with a few useful values is also chips; the other numbers open a small box.
+每个开关项都包含名称、一行适用提示（“若……，可尝试此项”）、一行默认行为（“自动：……”），以及一排按钮：**自动**和各个选项值，轻触即可切换。带有常用预设的数值项也以按钮形式展示，其余数值项则会弹出输入框。
 
-- **Search** at the top finds a row by its name, its "Try this if" line or its `DM_` name.
-- **Experimental** adds the rows that are not measured on every game, with a warning: they may look wrong or crash.
-- **Developer** lists every other switch by area, with its `DM_` name and what it does, and the rows a Settings control already sets. These are for bug hunting; set one when a maintainer asks.
-- **Reset all** undoes every row you set. **Back** returns to Settings or to the game's page.
-- A line in `env.txt` or in a game's **Extra environment** wins over this page.
+- 顶部的**搜索**框支持按开关名称、现象描述或 `DM_` 环境变量名查找。
+- **实验性**开关会显示未在全部游戏上实测的选项（带有警告提示，可能导致画面异常或崩溃）。
+- **开发者**开关会按分类列出所有其余开关（附带 `DM_` 环境变量名与说明），以及那些已由设置页面直接控制的开关。此类选项用于排查问题，一般仅在维护者要求时设置。
+- **全部重置**可将你设置过的所有开关恢复为**自动**；**返回**可回到设置页或游戏页面。
+- `env.txt` 或游戏中的**额外环境变量**中的设置优先级高于本页面。
 
-Rows you set are written into the log of the next run (`[adv]` lines), so a shared log shows what you changed.
+你在此页面调整过的开关会记录在下一次运行的日志中（`[adv]` 行），方便在分享日志时一并展示修改项。
 
-## Rows you may want
+## 常用开关
 
-### Graphics quality
-- **What it does:** the graphics quality of a game with a render configuration (Fire Emblem: Fortune's Weave): Performance or Quality.
-- **When to toggle:** Quality when the game looks too plain, Performance when it is too slow.
-- **Default:** Auto, which is Performance.
+### 画质模式
+- **作用：** 控制带有渲染配置的游戏（如《火焰之纹章：万缕千丝》）的画质挡位：性能或高画质。
+- **何时切换：** 画面显得过于简陋时选“高画质”，运行过慢时选“性能”。
+- **默认值：** 自动（即“性能”）。
 
-### Render size
-- **What it does:** the size the game draws at, as a share of the output its upscaler takes it to: 33, 50, 59, 67 or 100 %.
-- **When to toggle:** raise it when the picture is too soft, lower it when the game is too slow.
-- **Default:** Auto, which is 50 %.
+### 渲染分辨率
+- **作用：** 控制游戏实际渲染分辨率占最终缩放输出的比例：33%、50%、59%、67% 或 100%。
+- **何时切换：** 画面发糊时调高，游戏运行过慢时调低。
+- **默认值：** 自动（即 50%）。
 
-### Mesh prepass workaround
-- **What it does:** draws some depth-only model passes another way, a workaround for spikes and flicker on models with Qualcomm's driver.
-- **When to toggle:** when the picture shows spikes or flicker on models.
-- **Default:** Auto: on with Qualcomm's driver when its mesh shaders are on (`DM_VK_MESH=1`), off otherwise. Qualcomm's driver draws mesh shaders through compute by default, where this workaround is not needed.
+### 网格预通道绕过
+- **作用：** 改用另一种方式绘制部分仅写入深度的模型通道，用于绕过 Qualcomm 驱动上的模型尖刺或闪烁问题。
+- **何时切换：** 画面中的模型出现尖刺或闪烁时开启。
+- **默认值：** 自动：使用 Qualcomm 驱动且开启网格着色器（`DM_VK_MESH=1`）时开启，其余情况关闭。Qualcomm 驱动默认通过计算着色器走网格绘制，此时无需此绕过。
 
-## Rows for memory and speed
+## 内存与速度相关开关
 
-These are in the Advanced group, collapsed. None is measured on every game.
+以下开关位于折叠的“高级”分组中，均未在全部游戏上实测。
 
-| Row | Try this if | Default |
+| 开关项 | 若……，可尝试此项 | 默认值 |
 |---|---|---|
-| **Memory pressure guard** | textures reload and stutter although the phone has free memory (Off gives the older behaviour) | On |
-| **Texture cache limit** | the game is killed for memory (lower it) or textures keep reloading (raise it) | measured from free memory |
-| **Soft textures** | the game runs out of memory; large textures lose their finest level | the game's profile |
-| **Soft texture levels** | the game still runs out of memory with Soft textures on | 1 level |
-| **Frame generation floor** | generated frames look bad when the game runs slowly | 30 fps |
-| **Skipped-work notice** | the notice "Part of the picture is not drawn" appears and you want it off (0) or only for larger gaps | 5 % |
+| **内存压力保护** | 手机仍有空余内存但纹理仍重载卡顿（选“关”可恢复旧行为） | 开 |
+| **纹理缓存上限** | 游戏因内存不足闪退（调小）或纹理反复重载（调大） | 根据可用内存自动估算 |
+| **柔化纹理** | 游戏经常内存不足；大纹理略去最精细层级以换取更少内存 | 跟随游戏配置档案 |
+| **柔化纹理层级** | 开启“柔化纹理”后依然内存不足（层级越多越省内存，贴图越糊） | 1 级 |
+| **帧生成最低帧率** | 游戏跑得慢时生成帧观感变差（调高）或希望始终开启生成（0） | 30 fps |
+| **跳过绘制提示** | 频繁出现“部分画面未绘制”提示且想关闭（0）或放宽阈值 | 5 % |
 
-Rows that a launcher control sets (**Frame rate cap**, **Instanced draws**, **Classic render passes**, **Background pipelines**, **RAM saver**, **Motion sensitivity**, **Full vegetation**, **Game language**, **GPU timing**, **GPU driver**, **Rumble**) are described on [Settings: Performance](Settings-Performance), [Settings: Game](Settings-Game) and [Settings: Controls](Settings-Controls).
+已由启动器专门控件控制的开关（**帧率上限**、**实例化绘制**、**经典渲染通道**、**后台管线编译**、**内存节省模式**、**体感灵敏度**、**完整植被**、**游戏语言**、**GPU 计时**、**GPU 驱动**、**震动**）请参见[设置：性能](Settings-Performance)、[设置：游戏](Settings-Game)与[设置：控制](Settings-Controls)。
 
-## Limits
+## 注意事项
 
-- The list grows with each release; a row you set stays until you reset it, even when a later version makes it the default.
-- Wrong values in a developer row can stop a game from starting. Reset all clears them.
+- 开关列表会随版本更新扩充；你设定过的值会一直保留到手动重置为止，即使后续版本已将其设为默认值也是如此。
+- 在开发者开关中填入错误的值可能导致游戏无法启动，点击“全部重置”即可清除。

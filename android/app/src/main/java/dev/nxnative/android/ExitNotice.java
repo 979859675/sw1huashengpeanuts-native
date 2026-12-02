@@ -20,21 +20,21 @@ final class ExitNotice {
     /** No ApplicationExitInfo was found for the run's process */
     static final int NONE = -1;
 
-    static final String TITLE = "The game stopped unexpectedly";
-    static final String MEANING_TITLE = "What it means";
+    static final String TITLE = "游戏意外停止";
+    static final String MEANING_TITLE = "原因说明";
 
-    static final String JAVA = "The app ran into an error and had to close the game.";
-    static final String NATIVE = "The game ran into an error and crashed.";
-    static final String FATAL = "The game reached something the app cannot handle yet, so it was stopped.";
-    static final String GPU = "The GPU driver stopped responding, so the game had to close.";
-    static final String MEMORY = "Android closed it: the phone ran out of memory. Closing other apps before playing can help.";
-    static final String MEMORY_BG = "Android closed it while it was in the background: the phone ran out of memory. Unsaved progress is lost.";
-    static final String KILLED = "Android closed it without saying why. This is often for memory: closing other apps before playing can help.";
-    static final String ANR_TEXT = "Android closed it because it stopped responding.";
-    static final String RESOURCES = "Android closed it for using too much of the phone's resources.";
-    static final String PERMISSION = "Android closed it because one of the app's permissions changed.";
-    static final String HOST_ERROR = "The game ended with an error.";
-    static final String UNKNOWN_TEXT = "It closed without saying why.";
+    static final String JAVA = "应用内部发生错误，不得不关闭游戏。";
+    static final String NATIVE = "游戏发生错误并崩溃。";
+    static final String FATAL = "游戏遇到了当前应用暂不支持的功能，已停止运行。";
+    static final String GPU = "GPU 驱动无响应，游戏不得不关闭。";
+    static final String MEMORY = "系统因内存不足关闭了游戏。游玩前关闭其他应用可能会有帮助。";
+    static final String MEMORY_BG = "游戏在后台时因系统内存不足被关闭，未保存的进度将会丢失。";
+    static final String KILLED = "Android 终止了游戏但未说明原因，通常是因为内存不足。游玩前关闭其他应用可能会有帮助。";
+    static final String ANR_TEXT = "Android 因游戏无响应将其关闭。";
+    static final String RESOURCES = "Android 因占用过多手机资源关闭了游戏。";
+    static final String PERMISSION = "Android 因应用的某项权限发生变更关闭了游戏。";
+    static final String HOST_ERROR = "游戏以错误状态结束。";
+    static final String UNKNOWN_TEXT = "游戏在未说明原因的情况下关闭。";
 
     /** The record's keys (last value wins); an empty map for no record */
     static Map<String, String> parse(String text) {
@@ -116,8 +116,8 @@ final class ExitNotice {
 
     /** The same with the log's likely cause (LogDigest.likely: what a line of the log means, from dm/tools/log_rules.tsv), when one was found */
     static String message(String name, String cause, String likely) {
-        String n = name == null || name.isEmpty() || name.equals("null") ? "The game" : name;
-        return n + ": " + cause + (likely == null || likely.isEmpty() ? "" : "\n\nLikely cause: " + likely) + "\n\nShare log sends the log of that run, which says more.";
+        String n = name == null || name.isEmpty() || name.equals("null") ? "该游戏" : name;
+        return n + "：" + cause + (likely == null || likely.isEmpty() ? "" : "\n\n可能原因：" + likely) + "\n\n“分享日志”会发送本次运行的日志，其中包含更多线索。";
     }
 
     /** The "What it means" dialog text: the plain-words meaning, with the technical cause below it */

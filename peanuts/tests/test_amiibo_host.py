@@ -262,7 +262,7 @@ class Wiring(unittest.TestCase):
         page = (ROOT / 'android/app/src/main/java/dev/peanuts/ui/SettingsPage.java').read_text(encoding='utf-8')
         self.assertIn('UsersPage.fill(a, col, wide || tablet, more.getChildCount() == 0 ? null : more)', page,
                       'Settings › Users draws its other groups (amiibo) under the users\' part, not only the table')
-        self.assertIn('java.util.Arrays.asList("Users", "Miis")', page, 'the users\' part keeps drawing its own Users and Miis rows')
+        self.assertIn('java.util.Arrays.asList("用户档案", "Mii 形象")', page, 'the users\' part keeps drawing its own Users and Miis rows')
         users_page = (ROOT / 'android/app/src/main/java/dev/peanuts/users/UsersPage.java').read_text(encoding='utf-8')
         self.assertIn('PUi.add(col, tail, 0)', users_page, 'UsersPage puts them back at its end each time it draws anew')
 

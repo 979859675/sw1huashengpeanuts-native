@@ -12,27 +12,25 @@ import android.widget.TextView;
 import java.util.function.Consumer;
 
 /**
- * The Button mapping editor (PadMap): a row per Switch button with the controller button that presses it; a tap waits for a press on the controller ("press a
- * button") and puts that button there, swapping with the one it replaces. Save stores the map (DM_PAD_MAP for the next start), Reset to default drops it.
- * Settings has the default for every game; a game's own (Game settings) wins. The on-screen controls are not changed.
+ * 按键映射编辑器（PadMap）。
  */
 final class PadMapUi {
     private PadMapUi() {}
 
-    /** Settings › Button mapping: the default of every game */
+    /** 设置 › 控制 › 按键映射：全局默认映射 */
     static void forDefault(Activity a, Runnable done) {
-        edit(a, "Button mapping", "For every game without its own mapping, from its next start.", Prefs.padMap(a), 0,   // PEANUTS: 0, Xbox button label swap removed
-                spec -> { Prefs.padMapDefault(a, spec); done.run(); }, "Reset to default", () -> { Prefs.padMapReset(a); done.run(); });   // PEANUTS: padMapReset (was padMapDefault(a, ""))
+        edit(a, "按键映射", "适用于所有未单独配置映射的游戏，将在下次启动时生效。", Prefs.padMap(a), 0,
+                spec -> { Prefs.padMapDefault(a, spec); done.run(); }, "恢复默认", () -> { Prefs.padMapReset(a); done.run(); });
     }
 
-    /** Game settings › Button mapping: this game's own; Reset follows Settings again */
+    /** 游戏设置 › 按键映射：当前游戏独立映射 */
     static void forGame(Activity a, Game g, Runnable done) {
         String id = g.titleId;
-        edit(a, "Button mapping · " + g.name, "For " + g.name + " only, from its next start. Reset: back to Settings' mapping.", Prefs.padMap(a, id),
-                0 /* PEANUTS: Xbox button label swap removed */, spec -> { Prefs.padMap(a, id, spec); done.run(); }, "Reset to default", () -> { Prefs.padMap(a, id, null); done.run(); });
+        edit(a, "按键映射 · " + g.name, "仅对 " + g.name + " 生效，下次启动游戏后应用。“恢复默认”将沿用全局设置中的按键映射。", Prefs.padMap(a, id),
+                0, spec -> { Prefs.padMap(a, id, spec); done.run(); }, "恢复默认", () -> { Prefs.padMap(a, id, null); done.run(); });
     }
 
-    /** The value a settings row shows */
+    /** 设置行显示的当前值 */
     static String label(Activity a, String titleId) {
         if (titleId == null) return PadMap.summary(Prefs.padMap(a));
         return PadMap.gameLabel(Prefs.ownPadMap(a, titleId), Prefs.padMap(a, titleId));
@@ -42,27 +40,26 @@ final class PadMapUi {
         PadMap m = PadMap.parse(spec, labelled);
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.addView(Ui.small(a, note + " Tap a Switch button, then press the controller button for it."));
+        box.addView(Ui.small(a, note + " 点击某一个 Switch 按键，然后按下手柄上对应的按键即可绑定。"));
         Ui.Setting[] rows = new Ui.Setting[PadMap.SWITCH.length];
-        Runnable refresh = () -> { for (int sw : PadMap.EDIT_ORDER) rows[sw].value("Controller: " + m.pressedBy(sw)); };
+        Runnable refresh = () -> { for (int sw : PadMap.EDIT_ORDER) rows[sw].value("手柄按键：" + m.pressedBy(sw)); };
         for (int sw : PadMap.EDIT_ORDER) {
             rows[sw] = new Ui.Setting(a, "🎮", "Switch " + PadMap.SWITCH_NAMES[sw], v -> capture(a, sw, src -> { m.assign(src, sw); refresh.run(); })).chevron(a);
             Ui.add(box, rows[sw].view, 0);
         }
         refresh.run();
-        Ui.sheet(a, title, box).setPositiveButton("Save", (x, w) -> save.accept(m.edited() ? m.spec() : ""))
-                .setNeutralButton(resetName, (x, w) -> reset.run()).setNegativeButton("Cancel", null).show();
+        Ui.sheet(a, title, box).setPositiveButton("保存", (x, w) -> save.accept(m.edited() ? m.spec() : ""))
+                .setNeutralButton(resetName, (x, w) -> reset.run()).setNegativeButton("取消", null).show();
     }
 
-    /** Waits for one controller button (a key, an analog trigger past half way, or the hat) and hands its source on; Back or Cancel ends it */
     private static void capture(Activity a, int sw, java.util.function.IntConsumer picked) {
         FrameLayout f = new FrameLayout(a);
-        TextView t = Ui.small(a, "Press the controller button for Switch " + PadMap.SWITCH_NAMES[sw] + ".");
+        TextView t = Ui.small(a, "请按下手柄上要映射为 Switch " + PadMap.SWITCH_NAMES[sw] + " 的按键。");
         t.setTextSize(16);
         f.addView(t);
         f.setFocusable(true);
         f.setFocusableInTouchMode(true);
-        AlertDialog d = Ui.sheet(a, "Switch " + PadMap.SWITCH_NAMES[sw], f).setNegativeButton("Cancel", null).create();
+        AlertDialog d = Ui.sheet(a, "Switch " + PadMap.SWITCH_NAMES[sw], f).setNegativeButton("取消", null).create();
         boolean[] done = {false};
         java.util.function.IntConsumer take = src -> {
             if (done[0] || src < 0) return;
@@ -70,9 +67,9 @@ final class PadMapUi {
             picked.accept(src);
             d.dismiss();
         };
-        d.setOnKeyListener((x, code, e) -> {   // before the dialog's views: the D-pad would move the focus, B would close it
+        d.setOnKeyListener((x, code, e) -> {
             int src = PadMap.sourceOfKey(code);
-            if (src < 0) return false;   // Back, a keyboard key: the dialog's own
+            if (src < 0) return false;
             if (e.getAction() == KeyEvent.ACTION_UP) take.accept(src);
             return true;
         });

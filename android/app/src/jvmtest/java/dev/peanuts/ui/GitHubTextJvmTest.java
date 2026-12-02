@@ -152,7 +152,7 @@ public final class GitHubTextJvmTest {
         eq("Before.\n[+] All changes (3)\n  ## Games\n  \u2022 one\n    \u2022 two\nAfter.",
                 release("Before.\n\n<details>\n<summary><b>All changes</b> (3)</summary>\n\n## Games\n\n- one\n  - two\n\n</details>\n\nAfter."));
         eq("[+] Outer\n  a\n  [+] Inner\n    b\n  c", release("<details><summary>Outer</summary>\n\na\n\n<details>\n<summary>Inner</summary>\n\nb\n\n</details>\n\nc\n</details>"));
-        eq("[+] Details\n  never closed", release("<details>\n\nnever closed"));
+        eq("[+] 详情\n  never closed", release("<details>\n\nnever closed"));
         eq("shown", release("</details>\nshown\n</details>"));
         eq("<details>\nx\n</details>\nend", release("```\n<details>\nx\n</details>\n```\nend"));
         eq("Uses <details> here", release("Uses `&lt;details&gt;` here"));

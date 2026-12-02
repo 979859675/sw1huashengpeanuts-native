@@ -81,19 +81,19 @@ public final class ModKitUi {
         if (s.port == null) return null;
         String id = titleId.toUpperCase(Locale.ROOT);
         if (s.raw != null || s.old != null) {
-            if (s.update == null) return row.make("Its mod kit needs a newer Peanuts Native.", null);
-            return shut(chip(a, row.make(s.raw != null ? "Made for another version of the game. Version " + s.update.version + " converts it, without adding it again."
-                    : "Added before mod kits. Add its download once more to get version " + s.update.version + " and its updates.",
-                    Haptics.on(Haptics.Word.TICK, v -> { if (s.raw != null) act.convert(s.raw); else act.again(s.old); })), s.raw != null ? "Convert" : "Add again"), enabled);
+            if (s.update == null) return row.make("其模组套件需要更新版本的 Peanuts Native。", null);
+            return shut(chip(a, row.make(s.raw != null ? "该模组适配游戏其他版本。使用版本 " + s.update.version + " 转换后即可运行，无需重新添加。"
+                    : "添加时尚未支持模组套件。请重新添加一次安装包以获取版本 " + s.update.version + " 及后续更新。",
+                    Haptics.on(Haptics.Word.TICK, v -> { if (s.raw != null) act.convert(s.raw); else act.again(s.old); })), s.raw != null ? "转换" : "重新添加"), enabled);
         }
         View.OnClickListener tap = Haptics.on(Haptics.Word.TICK, v -> whatsNew(a, id, m.name, s, act::change));
-        String date = KitsUi.day(ModKits.date(a, id, s.port, s.version)), now = s.version + (date == null ? "" : ", " + date);
+        String date = KitsUi.day(ModKits.date(a, id, s.port, s.version)), now = s.version + (date == null ? "" : "，" + date);
         View r;
         if (s.update != null) {
             String line = "";
             for (KitNotes.Note n : ModKits.notes(a, id, s.port)) if (n.version.equals(s.update.version) && !n.kind.equals(KitNotes.ABOUT)) { line = " " + n.text; break; }
-            r = chip(a, row.make(s.update.version + " is ready." + line, tap), "Update");
-        } else r = row.make(now + (s.newer != null ? ". Version " + s.newer.version + " needs a newer Peanuts Native." : ". What's new"), tap);
+            r = chip(a, row.make(s.update.version + " 已就绪。" + line, tap), "更新");
+        } else r = row.make(now + (s.newer != null ? "。版本 " + s.newer.version + " 需要更新版本的 Peanuts Native。" : "。查看更新内容"), tap);
         return shut(r, enabled);
     }
 
@@ -124,13 +124,13 @@ public final class ModKitUi {
             String v = notes.get(from).version;
             for (to = from; to < notes.size() && notes.get(to).version.equals(v); ) to++;
             ModKits.Kit k = ModKits.find(a, titleId, s.port, v);
-            PUi.add(wrap, KitsUi.version(a, v + (v.equals(s.version) ? ", in use" : k != null && !k.runs() ? ", needs a newer Peanuts Native" : ""), k == null ? null : KitsUi.day(k.date),
+            PUi.add(wrap, KitsUi.version(a, v + (v.equals(s.version) ? "（当前使用）" : k != null && !k.runs() ? "（需要更新版本的 Peanuts Native）" : ""), k == null ? null : KitsUi.day(k.date),
                     notes.subList(from, to), true), 10);
         }
-        if (notes.isEmpty()) PUi.add(wrap, PUi.body(a, "No notes for this mod kit yet."), 10);
-        android.app.AlertDialog.Builder d = PUi.sheet(a, "What's new in " + name, wrap).setNegativeButton(s.update != null ? "Later" : "Close", null);
-        if (s.update != null) d.setPositiveButton("Update to " + s.update.version, Feel.confirm((x, w) -> change.accept(s.update)));
-        if (s.back != null) d.setNeutralButton("Go back to " + s.back.version, Feel.confirm((x, w) -> change.accept(s.back)));
+        if (notes.isEmpty()) PUi.add(wrap, PUi.body(a, "此模组套件暂无更新说明。"), 10);
+        android.app.AlertDialog.Builder d = PUi.sheet(a, name + " 更新内容", wrap).setNegativeButton(s.update != null ? "稍后" : "关闭", null);
+        if (s.update != null) d.setPositiveButton("更新至 " + s.update.version, Feel.confirm((x, w) -> change.accept(s.update)));
+        if (s.back != null) d.setNeutralButton("回退至 " + s.back.version, Feel.confirm((x, w) -> change.accept(s.back)));
         d.show();
     }
 }

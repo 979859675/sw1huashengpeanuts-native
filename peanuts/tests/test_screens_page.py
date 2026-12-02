@@ -38,7 +38,7 @@ class Picture(unittest.TestCase):
     def test_groups_are_screens_groups(self):
         src = read('SettingsSections.java')
         groups = re.findall(r'new Group\("([^"]+)"', src[src.index('new Section("screens"'):src.index('new Section("users"')])
-        self.assertEqual(groups, ['Second screen', 'Companion', 'TV', 'Display'])
+        self.assertEqual(groups, ['副屏', '副屏伴侣', '电视与显示器', '显示设置'])
         named = re.search(r'SECOND = "([^"]+)", COMPANION = "([^"]+)", TV = "([^"]+)", DISPLAY = "([^"]+)"', read('DeviceScreens.java'))
         self.assertEqual(list(named.groups()), groups, 'a screen of the picture leads to a group Screens has')
 
@@ -52,12 +52,12 @@ class Page(unittest.TestCase):
 
     def test_second_screen_rows_only_with_a_second_screen(self):
         add = body(read('LibrarySettings.java'), 'public static void add(Activity a, LinearLayout content)')
-        for title in ('Swap screens', 'Bottom screen', 'Games without a companion'):
+        for title in ('交换主副屏', '副屏显示', '无伴侣游戏副屏显示'):
             at = add.index(f'"{title}"')
             guard = add.rfind('if (dev.peanuts.Companion.hasSecondDisplay(a)) {', 0, at)
             self.assertGreater(guard, 0, f'{title} only with a second screen')
             self.assertEqual(add.count('\n        }\n', guard, at), 0, f'{title} inside the guard')
-        self.assertIn('"Companion beside the game"', add[add.index('if (!dev.peanuts.Companion.hasSecondDisplay(a)) {'):])
+        self.assertIn('"伴侣同屏并排显示"', add[add.index('if (!dev.peanuts.Companion.hasSecondDisplay(a)) {'):])
 
     def test_picture_follows_settings_and_a_tv(self):
         self.assertIn('ScreensCard.refresh();', body(read('LibrarySettings.java'), 'static void refreshRows() {'))

@@ -33,7 +33,7 @@ public final class LibrarySortJvmTest {
         check("index of an unknown mode", String.valueOf(LibrarySort.index("nope")), "0");
         check("index of null", String.valueOf(LibrarySort.index(null)), "0");
         check("index of time", String.valueOf(LibrarySort.index(LibrarySort.TIME)), "3");
-        check("label of az", LibrarySort.label("az"), "Name A–Z");
+        check("label of az", LibrarySort.label("az"), "名称 A-Z");
         check("one label and hint slot per mode", LibrarySort.LABELS.length + "," + LibrarySort.HINTS.length, LibrarySort.MODES.length + "," + LibrarySort.MODES.length);
 
         // each order; ties and games without a value go A–Z, ignoring case

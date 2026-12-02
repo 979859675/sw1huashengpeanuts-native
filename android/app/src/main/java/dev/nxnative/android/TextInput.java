@@ -124,9 +124,9 @@ final class TextInput {
 
         StringBuilder msg = new StringBuilder(r.sub);
         if (!r.guide.isEmpty()) msg.append(msg.length() > 0 ? "\n" : "").append(r.guide);
-        if (min > 0) msg.append(msg.length() > 0 ? "\n" : "").append("At least ").append(min).append(min == 1 ? " character." : " characters.");
-        AlertDialog.Builder b = new PadFocus.Builder(a).setTitle(r.title.isEmpty() ? "Enter text" : r.title).setView(box)
-                .setPositiveButton("OK", null).setNegativeButton("Cancel", (x, w) -> finish(r, null)).setCancelable(true);
+        if (min > 0) msg.append(msg.length() > 0 ? "\n" : "").append("至少需要 ").append(min).append(" 个字符。");
+        AlertDialog.Builder b = new PadFocus.Builder(a).setTitle(r.title.isEmpty() ? "输入文本" : r.title).setView(box)
+                .setPositiveButton("确定", null).setNegativeButton("取消", (x, w) -> finish(r, null)).setCancelable(true);
         if (msg.length() > 0) b.setMessage(msg);
         AlertDialog d = b.create();
         d.setCanceledOnTouchOutside(false);

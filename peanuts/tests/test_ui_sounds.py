@@ -82,11 +82,11 @@ class Wiring(unittest.TestCase):
 
     def test_settings(self):
         lib = (UI / 'LibrarySettings.java').read_text(encoding='utf-8')
-        self.assertIn('soundsRow = new PUi.Setting(a, "", "Sounds", v -> {', lib)
+        self.assertIn('soundsRow = new PUi.Setting(a, "", "界面音效", v -> {', lib)
         self.assertIn('Sounds.on(a, !Sounds.on(a));', lib)
         sections = (UI / 'SettingsSections.java').read_text(encoding='utf-8')
-        self.assertIn('new Group("Feel", r("Haptics", "haptics"), r("Motion", "motion"), r("Sounds", "sound")),', sections)
-        self.assertIn('put(m, "Sounds", ', (UI / 'SettingsHelp.java').read_text(encoding='utf-8'))
+        self.assertIn('new Group("触感与音效", r("触觉反馈", "haptics"), r("动画效果", "motion"), r("界面音效", "sound")),', sections)
+        self.assertIn('put(m, "界面音效", ', (UI / 'SettingsHelp.java').read_text(encoding='utf-8'))
         self.assertIn('"sound":', (REPO / 'peanuts/scripts/icons.py').read_text(encoding='utf-8'))
 
 

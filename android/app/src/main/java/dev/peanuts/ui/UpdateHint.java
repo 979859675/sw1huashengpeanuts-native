@@ -27,7 +27,7 @@ final class UpdateHint {
 
     /** Home's button: hidden while there is nothing newer or the player skipped it; space lays the header out again when it comes or goes */
     static View button(Activity a, Runnable space) {
-        View b = Library.headerAction(a, R.drawable.ic_build, "Update", "Update", null, Haptics.on(Haptics.Word.CLICK, v -> UpdatePage.open(a)));
+        View b = Library.headerAction(a, R.drawable.ic_build, "更新", "更新", null, Haptics.on(Haptics.Word.CLICK, v -> UpdatePage.open(a)));
         ImageView icon = (ImageView) ((ViewGroup) b).getChildAt(0);
         TextView caption = (TextView) ((ViewGroup) b).getChildAt(1);
         Drawable d = Icons.get(a, "download", Icons.Ink.NORMAL);
@@ -38,7 +38,7 @@ final class UpdateHint {
             Offer o = Updates.offer();
             if (o != null) {
                 caption.setText(word());
-                icon.setContentDescription("Update " + o.version + ". " + line());
+                icon.setContentDescription("更新 " + o.version + "。" + line());
             }
             if (was != b.getVisibility()) space.run();
         });
@@ -49,9 +49,9 @@ final class UpdateHint {
     private static String word() {
         switch (Updates.phase()) {
             case RUNNING: return Updates.done() * 100 / Math.max(1, Updates.total()) + "%";
-            case PAUSED: return "Paused";
-            case READY: case INSTALLING: return "Install";
-            default: return "Update";
+            case PAUSED: return "已暂停";
+            case READY: case INSTALLING: return "安装";
+            default: return "更新";
         }
     }
 
@@ -59,14 +59,14 @@ final class UpdateHint {
     static String line() {
         Offer o = Updates.offer();
         if (o == null) return "";
-        String v = "Version " + o.version, part = Math.round(Updates.done() / 1048576.0) + " of " + Problem.mb(Updates.total());
+        String v = "版本 " + o.version, part = Math.round(Updates.done() / 1048576.0) + " / " + Problem.mb(Updates.total());
         switch (Updates.phase()) {
-            case RUNNING: return v + ", downloading, " + part;
-            case PAUSED: return v + ", paused at " + part;
-            case READY: return v + " is downloaded and ready to install";
-            case INSTALLING: return v + " is being installed";
-            case FAILED: return v + ". " + Updates.problem().why.title;
-            default: return v + " is available, " + Problem.mb(o.apk.size);
+            case RUNNING: return v + "，正在下载，" + part;
+            case PAUSED: return v + "，已暂停（" + part + "）";
+            case READY: return v + " 已下载完成，可进行安装";
+            case INSTALLING: return v + " 正在安装";
+            case FAILED: return v + "。" + Updates.problem().why.title;
+            default: return v + " 可用，" + Problem.mb(o.apk.size);
         }
     }
 }

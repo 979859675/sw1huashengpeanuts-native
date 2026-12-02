@@ -95,7 +95,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('if (ev.getAction() == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0 && code == KeyEvent.KEYCODE_BUTTON_Y) {', lib,
                       "the cover's Y acts at the press, which the page never sees: PressesJvmTest plays that order")
         ys = [l.strip() for l in page.splitlines() if '"Y"' in l]
-        self.assertTrue(all('PLAY = {"Y", "Play"}' in l or 'new String[] {"Y", playLabel}' in l for l in ys),
+        self.assertTrue(all('PLAY = {"Y", "开始游玩"}' in l or 'new String[] {"Y", playLabel}' in l for l in ys),
                         f'Y only in the keys of the second screen (Play, or the Build area button), no Y glyph on the button: {ys}')
 
     def test_presses_constants_match_android(self):
@@ -105,11 +105,11 @@ class Wiring(unittest.TestCase):
 
     def test_every_icon_has_a_drawable(self):
         src = (UI / 'GameAreas.java').read_text(encoding='utf-8')
-        table = src[src.index('static {'):src.index('/** The headings upstream builds')]
-        icons = {i for _, i in re.findall(r'"([A-Z0-9][^"]*)", "([a-z][a-z0-9-]*)"', table)}   # group(...): title, icon
+        table = src[src.index('static {'):src.index('private static final Map<String, String> HEADINGS')]
+        icons = {i for _, i in re.findall(r'"([^"]+)", "([a-z][a-z0-9-]*)"', table)}   # group(...): title, icon
         icons |= set(re.findall(r'new Area\([A-Z]+, "[^"]+", "([a-z-]+)"', src))
         icons |= {v for v in re.findall(r'OPTION_EMOJI\.put\("[^"]+", "([a-z-]+)"\)', src)}
-        icons |= {i for row in re.findall(r'\{"[A-Z][^}]*\}', src[src.index('BY_VALUE = {'):]) for i in re.findall(r'"([a-z][a-z-]+)"', row)}
+        icons |= {i for row in re.findall(r'\{[^{}]+\}', src[src.index('BY_VALUE = {'):src.index('};', src.index('BY_VALUE = {'))]) for i in re.findall(r'"([a-z][a-z-]+)"', row)}
         icons |= {'game', 'update', 'dlc', 'warning'}   # Game files' rows (GamePage.filesIcons)
         self.assertGreater(len(icons), 50)
         missing = sorted(i for i in icons if not (DRAWABLE / f'pi_{i.replace("-", "_")}.xml').is_file())

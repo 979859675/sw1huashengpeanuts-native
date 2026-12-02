@@ -303,7 +303,7 @@ public final class BottomScreen {
         launch = l;
         rooms();
         if (pendingCard != null) { UI.removeCallbacks(pendingCard); pendingCard = null; }
-        if (page) { panel.dim(false); panel.showLaunch(titleId, name, icon, "Starting the game"); }
+        if (page) { panel.dim(false); panel.showLaunch(titleId, name, icon, "正在启动游戏"); }
         UI.removeCallbacks(launchStuck);
         UI.postDelayed(launchStuck, LAUNCH_STUCK_MS);
     }
@@ -410,7 +410,7 @@ public final class BottomScreen {
         panel.setActive(on(d));
         BackgroundFlow.field(a.getDisplay(), d);
         Launch l = launch;
-        if (l != null && l.page) panel.showLaunch(l.titleId, l.name, l.icon, "Starting the game");
+        if (l != null && l.page) panel.showLaunch(l.titleId, l.name, l.icon, "正在启动游戏");
         else if (!started && pageExplain != null) panel.showExplain(pageExplain);
         else if (started && building != null && card != null && card.kind == Card.K_BUILDING) panel.showBuild(building);
         else if (started && card != null && openSettings != null) panel.showCard(card);

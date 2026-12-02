@@ -182,7 +182,7 @@ public final class Installer {
             String active = installedVersion(root, packageName);
             if (version.equals(active)) return null;
             File src = versionDir(root, packageName, version);
-            if (!src.isDirectory()) throw new IOException(packageName + " " + version + " is not on this device");
+            if (!src.isDirectory()) throw new IOException(packageName + " " + version + " 不在此设备上");
             refuseIfIncompatible(src);
             String warning = buildIdWarning(src, knownBuildId);
             refuseIfGameRunning(ctx);   // re-check right before the swap (found in review): this window is tiny, but still a window
@@ -219,7 +219,7 @@ public final class Installer {
         ReentrantLock lock = lockFor(packageName);
         lock.lock();
         try {
-            if (version.equals(installedVersion(root, packageName))) throw new IOException("cannot remove the installed version; switch away from it first");
+            if (version.equals(installedVersion(root, packageName))) throw new IOException("无法删除正在使用的版本，请先切换为其他版本");
             delete(versionDir(root, packageName, version));
         } finally {
             lock.unlock();
@@ -250,7 +250,7 @@ public final class Installer {
     }
 
     private static void refuseIfGameRunning(Context ctx) throws IOException {
-        if (gameRunning(ctx)) throw new IOException("close the game first. Its companion cannot be changed while the game runs.");
+        if (gameRunning(ctx)) throw new IOException("请先关闭游戏。游戏运行期间无法更改其双屏伴侣。");
     }
 
     // ---- Compatibility: refuse a package this runtime cannot load, warn when it may not support the running game's build ----
@@ -271,7 +271,7 @@ public final class Installer {
     /** Refuses before anything is touched (pkgDir is still just a staging/archived folder, safe to abandon) when the package needs a newer runtime than this app has */
     private static void refuseIfIncompatible(File pkgDir) throws IOException {
         int min = minRuntimeOf(pkgDir);
-        if (min > RUNTIME_VERSION) throw new IOException("this version needs a newer app (companion runtime " + min + ", this app has " + RUNTIME_VERSION + "). Update the app first.");
+        if (min > RUNTIME_VERSION) throw new IOException("此版本需要更新的 Peanuts（需要伴侣运行时 " + min + "，当前应用为 " + RUNTIME_VERSION + "）。请先更新应用。");
     }
 
     /** Null when ok, unknown (knownBuildId null), or the package declares no native module (asset-only, nothing to check); else a warning the caller should
@@ -294,7 +294,7 @@ public final class Installer {
                 if (b.isEmpty()) continue;
                 if (host.startsWith(b) || b.startsWith(trimmedHost)) return null;   // a match: same prefix rule as mod_module.cpp's GameModule::Load
             }
-            return "this package's module does not list your game's build; it may fail to load (dualscreen/manifest.json's module.build_ids)";
+            return "该伴侣包的模块未列出你当前游戏的 Build ID，可能无法加载（见 dualscreen/manifest.json 的 module.build_ids）";
         } catch (Exception e) { return null; }
     }
 
@@ -305,9 +305,9 @@ public final class Installer {
     private static void verify(File zip, Catalog.Item item, Progress progress) throws IOException {
         String want = item.sha256;
         if (want == null && item.sha256Url != null) want = parseSha256(fetchText(item.sha256Url));   // a network/parse failure here throws out of fetchText/is left null by parseSha256 - either way "want" stays null and the check below refuses, it does not silently downgrade
-        if (want == null) throw new IOException("no checksum published for " + item.packageName + " " + item.version + " - refusing to install an unverified native package (no release digest and no .sha256 asset)");
+        if (want == null) throw new IOException("未发布 " + item.packageName + " " + item.version + " 的校验和，拒绝安装未经校验的原生包（缺少发布摘要和 .sha256 文件）");
         String got = sha256(zip, progress);
-        if (!want.equalsIgnoreCase(got)) throw new IOException("sha256 mismatch for " + item.packageName + " " + item.version + ": the download does not match the published checksum - refusing to install it");
+        if (!want.equalsIgnoreCase(got)) throw new IOException(item.packageName + " " + item.version + " 的 SHA-256 校验失败：下载文件与发布校验和不匹配，已拒绝安装");
     }
 
     private static String sha256(File f, Progress progress) throws IOException {
@@ -315,7 +315,7 @@ public final class Installer {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             try (InputStream in = new FileInputStream(f)) {
                 byte[] buf = new byte[65536]; int n; long done = 0;
-                while ((n = in.read(buf)) > 0) { md.update(buf, 0, n); done += n; if (progress != null) progress.on("verify", done, f.length()); }
+                while ((n = in.read(buf)) > 0) { md.update(buf, 0, n); done += n; if (progress != null) progress.on("正在校验", done, f.length()); }
             }
             StringBuilder sb = new StringBuilder();
             for (byte b : md.digest()) sb.append(String.format("%02x", b));
@@ -352,7 +352,7 @@ public final class Installer {
         try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(to)) {
             if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
             byte[] buf = new byte[65536]; long done = 0; int n;
-            while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); done += n; if (progress != null) progress.on("download", done, total); }
+            while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); done += n; if (progress != null) progress.on("正在下载", done, total); }
         } finally { c.disconnect(); }
     }
 
@@ -363,10 +363,10 @@ public final class Installer {
         if (!fresh.mkdirs()) throw new IOException("cannot create " + fresh);
         try {
             extract(zip, fresh, progress);
-            if (!new File(fresh, "package.json").isFile() || !new File(fresh, "dualscreen/manifest.json").isFile()) throw new IOException("this file is not a dual-screen companion (no package.json and dualscreen/manifest.json)");
+            if (!new File(fresh, "package.json").isFile() || !new File(fresh, "dualscreen/manifest.json").isFile()) throw new IOException("此文件不是双屏伴侣包（缺少 package.json 或 dualscreen/manifest.json）");
             String manifest = new String(Files.readAllBytes(new File(fresh, "dualscreen/manifest.json").toPath()), StandardCharsets.UTF_8);
             String title = new JSONObject(manifest).optString("title_id", "").toUpperCase(Locale.ROOT);
-            if (!title.isEmpty() && !title.equals(titleId)) throw new IOException("package is for title " + title + ", not " + titleId);
+            if (!title.isEmpty() && !title.equals(titleId)) throw new IOException("该伴侣包适用于游戏 " + title + "，而不是 " + titleId);
             refuseIfIncompatible(fresh);   // before anything is activated - fresh is still just a staging folder, safe to abandon on throw (the finally below deletes it)
             String warning = buildIdWarning(fresh, knownBuildId);
             try (OutputStream o = new FileOutputStream(new File(fresh, "installed.json"))) {
@@ -404,13 +404,13 @@ public final class Installer {
         }
         boolean movedOld = false;
         if (active.isDirectory()) {
-            if (!active.renameTo(oldSlot)) throw new IOException("cannot activate " + packageName + " " + newVersion + ": the currently active version would not move aside");
+            if (!active.renameTo(oldSlot)) throw new IOException("无法启用 " + packageName + " " + newVersion + "：无法移开当前正在使用的版本");
             movedOld = true;
         }
         if (!newActiveSource.renameTo(active)) {
-            if (movedOld && oldSlot.renameTo(active)) throw new IOException("cannot activate " + packageName + " " + newVersion + "; the previous version is still active");
+            if (movedOld && oldSlot.renameTo(active)) throw new IOException("无法启用 " + packageName + " " + newVersion + "；已恢复此前版本");
             // both renames failed - the rarest case. The previous version (if any) stays parked in "<package>.old", never deleted, so repair() can restore it later
-            throw new IOException("cannot activate " + packageName + " " + newVersion + (movedOld ? "; the previous version is safely parked and will be restored automatically" : ""));
+            throw new IOException("无法启用 " + packageName + " " + newVersion + (movedOld ? "；此前版本已安全暂存，将自动恢复" : ""));
         }
         if (movedOld) archiveOldSlot(root, packageName, oldSlot);
     }
@@ -495,7 +495,7 @@ public final class Installer {
                 if (e.isDirectory()) { f.mkdirs(); continue; }
                 f.getParentFile().mkdirs();
                 try (OutputStream o = new FileOutputStream(f)) { byte[] buf = new byte[65536]; int n; while ((n = z.read(buf)) > 0) o.write(buf, 0, n); }
-                if (progress != null) progress.on("extract", ++files, 0);
+                if (progress != null) progress.on("正在解压", ++files, 0);
             }
         }
     }

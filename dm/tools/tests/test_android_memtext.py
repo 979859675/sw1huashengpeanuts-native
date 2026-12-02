@@ -41,11 +41,11 @@ class MemText(unittest.TestCase):
         self.assertEqual(self.status('Name:\tVmRSS: 5 kB\n'), -1)          # only a line's own key counts
 
     def test_overlay_lines(self):
-        self.assertEqual(self.java('app', 4508876 * 1024), 'App 4.3 GiB')
-        self.assertEqual(self.java('app', -1), 'App ? GiB')
-        self.assertEqual(self.java('system', int(14.7 * GIB), int(4.9 * GIB)), 'RAM 9.8/14.7 GiB')
-        self.assertEqual(self.java('system', 0, 0), 'RAM ?')
-        self.assertEqual(self.java('system', 2 * GIB, 3 * GIB), 'RAM 0.0/2.0 GiB')   # availMem above totalMem never reads negative
+        self.assertEqual(self.java('app', 4508876 * 1024), '应用 4.3 GiB')
+        self.assertEqual(self.java('app', -1), '应用 ? GiB')
+        self.assertEqual(self.java('system', int(14.7 * GIB), int(4.9 * GIB)), '内存 9.8/14.7 GiB')
+        self.assertEqual(self.java('system', 0, 0), '内存 ?')
+        self.assertEqual(self.java('system', 2 * GIB, 3 * GIB), '内存 0.0/2.0 GiB')   # availMem above totalMem never reads negative
 
 
 if __name__ == '__main__':

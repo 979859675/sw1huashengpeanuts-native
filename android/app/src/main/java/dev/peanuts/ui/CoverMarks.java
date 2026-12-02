@@ -48,7 +48,7 @@ final class CoverMarks {
      */
     static TextView newPill(Context c, int markDp, boolean edged) {
         TextView t = new TextView(c);
-        t.setText("New");
+        t.setText("新");
         t.setAllCaps(false);
         t.setTextColor(PUi.col(c, R.color.bn_on_banana));
         t.setTypeface(PUi.face(800));
@@ -288,7 +288,7 @@ final class CoverMarks {
     static final class Tape extends View {
         private static final android.util.LruCache<String, android.graphics.Bitmap> DRAWN = new android.util.LruCache<>(6);   // by size and colours
         private static final Paint PICTURE = new Paint(Paint.FILTER_BITMAP_FLAG);
-        private static final String WORDS = "NO SUPPORT";
+        private static final String WORDS = "暂不支持";
         private final Paint band = new Paint(Paint.ANTI_ALIAS_FLAG), letters = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Drawable peanut;
         private final Path shape = new Path(), round = new Path();
@@ -302,7 +302,7 @@ final class CoverMarks {
             band.setShadowLayer(PUi.dp(c, 2), 0, PUi.dp(c, 1), 0x55000000);
             letters.setColor(PUi.col(c, R.color.bn_on_banana));
             letters.setTypeface(Typeface.create(Typeface.SANS_SERIF, 800, false));
-            letters.setLetterSpacing(0.12f);
+            letters.setLetterSpacing(0.06f);
             peanut = icon(c, "peanut", PUi.col(c, R.color.bn_on_banana));
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }

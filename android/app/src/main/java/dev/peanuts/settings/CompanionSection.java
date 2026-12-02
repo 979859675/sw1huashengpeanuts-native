@@ -87,7 +87,7 @@ public final class CompanionSection {
         LinearLayout box = new LinearLayout(ctx);
         box.setOrientation(LinearLayout.VERTICAL);
         SectionUi ui = new SectionUi(ctx);
-        box.addView(ui.section("Companion"), SectionUi.lp(0, 12));
+        box.addView(ui.section("双屏伴侣"), SectionUi.lp(0, 12));
         new Rows(ctx, ui, titleId, companionRoot, box).render();
         return box;
     }
@@ -159,50 +159,50 @@ public final class CompanionSection {
             boolean update = item != null && have != null && Companions.compareVersions(item.version, have) > 0;
             CharSequence value;
             if (busy) value = busyText;
-            else if (have != null) value = dev.peanuts.ui.PUi.joined("Installed: version " + have, !installedVerified ? "unverified" : null,
-                    item == null ? (catalog == null && catalogError == null ? "checking the catalog…" : null) : update ? "update " + item.version + " available" : "up to date");
-            else if (item != null) value = dev.peanuts.ui.PUi.joined("Available: version " + item.version, root == null ? "build the game first" : null);
-            else if (catalog == null && catalogError == null) value = "Checking the catalog…";
-            else if (catalogError != null) value = "Catalog not loaded. Check the connection.";
-            else value = "No dual-screen companion for this game yet";
+            else if (have != null) value = dev.peanuts.ui.PUi.joined("已安装：版本 " + have, !installedVerified ? "未校验" : null,
+                    item == null ? (catalog == null && catalogError == null ? "正在检查目录..." : null) : update ? "可更新至 " + item.version : "已是最新");
+            else if (item != null) value = dev.peanuts.ui.PUi.joined("可安装：版本 " + item.version, root == null ? "请先构建游戏" : null);
+            else if (catalog == null && catalogError == null) value = "正在检查目录...";
+            else if (catalogError != null) value = "目录加载失败，请检查网络。";
+            else value = "此游戏暂无双屏伴侣";
             boolean hasVersions = root != null && (item != null || have != null) && c instanceof Activity;
             View.OnClickListener openVersions = !hasVersions ? null : v -> dev.peanuts.ui.CompanionVersions.open((Activity) c, titleId, () -> { installedKnown = false; render(); });
-            body.addView(ui.setting("🖥️", "Dual-screen companion", value, openVersions), SectionUi.lp(0, 0));
+            body.addView(ui.setting("🖥️", "双屏伴侣", value, openVersions), SectionUi.lp(0, 0));
             LinearLayout buttons = SectionUi.buttons(c);
-            if (have == null && item != null) SectionUi.add(buttons, ui.button("Install", SectionUi.PRIMARY, v -> install(item)), !busy && root != null);
-            if (update) SectionUi.add(buttons, ui.button("Update", SectionUi.PRIMARY, v -> install(item)), !busy);
-            if (have != null) SectionUi.add(buttons, ui.button("Remove", SectionUi.DANGER, v -> remove(pkg)), !busy);
-            if (hasVersions) SectionUi.add(buttons, ui.button("Versions", SectionUi.QUIET, v -> dev.peanuts.ui.CompanionVersions.open((Activity) c, titleId, () -> { installedKnown = false; render(); })), !busy);
+            if (have == null && item != null) SectionUi.add(buttons, ui.button("安装", SectionUi.PRIMARY, v -> install(item)), !busy && root != null);
+            if (update) SectionUi.add(buttons, ui.button("更新", SectionUi.PRIMARY, v -> install(item)), !busy);
+            if (have != null) SectionUi.add(buttons, ui.button("移除", SectionUi.DANGER, v -> remove(pkg)), !busy);
+            if (hasVersions) SectionUi.add(buttons, ui.button("版本", SectionUi.QUIET, v -> dev.peanuts.ui.CompanionVersions.open((Activity) c, titleId, () -> { installedKnown = false; render(); })), !busy);
             buttonsRow = buttons.getChildCount() > 0 ? buttons : null;
             if (buttonsRow != null) body.addView(buttons, SectionUi.lp(0, 0));
-            if (root != null && c instanceof Activity) body.addView(ui.setting("📦", "Install from file", "A .dsmod.zip on this device. No internet needed.", busy ? null : v -> installFromFile()), SectionUi.lp(0, 0));
+            if (root != null && c instanceof Activity) body.addView(ui.setting("📦", "从文件安装", "使用设备上的 .dsmod.zip 文件，无需联网。", busy ? null : v -> installFromFile()), SectionUi.lp(0, 0));
             // A pack built before the app kept the game's original code, which the last start could not add: the companion works with less, and only this row says so
             if (have != null && packNotice != null) body.addView(ui.setting("⚠️", packNotice[0], packNotice[1], null), SectionUi.lp(0, 0));
             String ss = secondScreen(c, titleId);
-            body.addView(ui.setting("📱", "Second screen", ss.equals(OFF) ? "Off: the companion does not load" : dev.peanuts.Companion.hasSecondDisplay(c) ? "On: the companion shows on the second screen" : "On: Companion in the in-game menu opens it",
-                    v -> new AlertDialog.Builder(c).setTitle("Second screen").setSingleChoiceItems(new String[] {"On", "Off"}, ss.equals(OFF) ? 1 : 0, (d, w) -> {
+            body.addView(ui.setting("📱", "副屏显示", ss.equals(OFF) ? "关闭：不加载伴侣" : dev.peanuts.Companion.hasSecondDisplay(c) ? "开启：在副屏上显示伴侣" : "开启：可在游戏内菜单的“伴侣”打开",
+                    v -> new AlertDialog.Builder(c).setTitle("副屏显示").setSingleChoiceItems(new String[] {"开启", "关闭"}, ss.equals(OFF) ? 1 : 0, (d, w) -> {
                         dev.peanuts.ui.Feel.picked(d);
                         secondScreen(c, titleId, w == 1 ? OFF : PHYSICAL);
                         d.dismiss();
                         render();
-                    }).setNegativeButton("Cancel", null).show()), SectionUi.lp(0, 0));
+                    }).setNegativeButton("取消", null).show()), SectionUi.lp(0, 0));
         }
 
         void install(Companions.Item item) {
-            if (root == null) { dev.peanuts.ui.Feel.refused(c); Toast.makeText(c, "Build the game first. Its companion is installed next to the build.", Toast.LENGTH_LONG).show(); return; }
-            busy = true; busyText = "Downloading version " + item.version + "…";
+            if (root == null) { dev.peanuts.ui.Feel.refused(c); Toast.makeText(c, "请先构建游戏，伴侣会安装在游戏整合包旁。", Toast.LENGTH_LONG).show(); return; }
+            busy = true; busyText = "正在下载版本 " + item.version + "...";
             render();
             new Thread(() -> {
                 String err = null;
                 try {
-                    Companions.install(item, root, c.getCacheDir(), (what, done, total) -> main.post(() -> { busyText = what + (total > 0 ? " " + (done * 100 / total) + " %" : ""); render(); }), c);   // ctx = c: refuses with "close the game first" while the game is running (found in review)
+                    Companions.install(item, root, c.getCacheDir(), (what, done, total) -> main.post(() -> { busyText = what + (total > 0 ? " " + (done * 100 / total) + "%" : ""); render(); }), c);   // ctx = c: refuses with "close the game first" while the game is running (found in review)
                 } catch (IOException | RuntimeException e) { err = e.getMessage() == null ? e.toString() : e.getMessage(); }
                 final String ferr = err;
                 main.post(() -> {
                     busy = false;
                     installedKnown = false;   // Found in review: the one point this cache is invalidated - an install actually finished, not merely ticked
                     if (ferr == null) dev.peanuts.ui.Feel.accepted(c); else dev.peanuts.ui.Feel.refused(c);   // the install ended: done, or refused
-                    Toast.makeText(c, ferr == null ? "Installed version " + item.version + ". It shows on the second screen the next time the game starts." : "Not installed: " + ferr, Toast.LENGTH_LONG).show();
+                    Toast.makeText(c, ferr == null ? "已安装版本 " + item.version + "，下次启动游戏时将显示在副屏上。" : "未安装：" + ferr, Toast.LENGTH_LONG).show();
                     render();
                 });
             }, "peanuts-install").start();
@@ -223,8 +223,8 @@ public final class CompanionSection {
         }
 
         void remove(String pkg) {
-            new AlertDialog.Builder(c).setTitle("Remove the companion?").setMessage("The dual-screen companion is deleted from this device. The catalog can install it again.")
-                    .setPositiveButton("Remove", dev.peanuts.ui.Feel.confirm((d, w) -> {
+            new AlertDialog.Builder(c).setTitle("移除双屏伴侣？").setMessage("该双屏伴侣将从此设备中删除。之后可随时从目录重新安装。")
+                    .setPositiveButton("移除", dev.peanuts.ui.Feel.confirm((d, w) -> {
                         // off the UI thread: the delete walks shared storage and waits for the package's lock (an install of it may be downloading)
                         Handler mainUi = new Handler(Looper.getMainLooper());
                         new Thread(() -> {
@@ -233,12 +233,12 @@ public final class CompanionSection {
                             final String ferr = err;
                             mainUi.post(() -> {
                                 if (ferr != null) dev.peanuts.ui.Feel.refused(c);
-                                Toast.makeText(c, ferr == null ? "Removed" : "Remove failed: " + ferr, ferr == null ? Toast.LENGTH_SHORT : Toast.LENGTH_LONG).show();
+                                Toast.makeText(c, ferr == null ? "已移除" : "移除失败：" + ferr, ferr == null ? Toast.LENGTH_SHORT : Toast.LENGTH_LONG).show();
                                 installedKnown = false;
                                 render();
                             });
                         }, "peanuts-companion-remove").start();
-                    })).setNegativeButton("Cancel", null).show();
+                    })).setNegativeButton("取消", null).show();
         }
     }
 }

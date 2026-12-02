@@ -87,7 +87,7 @@ class LauncherDigest(unittest.TestCase):
         py, v = self.same(start() + frames(2) + CRASH, RUN + 'state=native\nsig=11\n', CRASH_NATIVE, 11)
         self.assertEqual(v[:2], ['crashed', 'crash-segv'])
         self.assertEqual(v[2], DOCS + 'docs/agents/05-debugging.md#reading-a-crash-report')
-        self.assertEqual(v[3], 'The game crashed reading or writing memory it should not (SIGSEGV).')   # the notice's line under its own sentence
+        self.assertEqual(v[3], '游戏因读写无权限或无效的内存地址而崩溃（SIGSEGV）。')   # the notice's line under its own sentence
         self.assertIn('  first game frame: main+0x8109d8', py['-- crash'])
 
     def test_host_fatal(self):
@@ -123,7 +123,7 @@ class LauncherDigest(unittest.TestCase):
         self.assertEqual(v[:2], ['hang', 'watchdog'])
         py, v = self.same(start()[:22], RUN)
         self.assertEqual(v[0], 'cut_short')
-        self.assertIn('It stopped before stage 6.', py['-- verdict'][1])
+        self.assertIn('它在第 6 阶段前停止。', py['-- verdict'][1])
 
     def test_many_groups_keys_and_paths(self):
         lines = start() + [f'[dm] [RED] svc: unknown thing kind{chr(97 + i)} at /storage/emulated/0/Android/data/dev.nxnative.android/files/x{i}' for i in range(20)]
@@ -179,7 +179,7 @@ class LauncherDigest(unittest.TestCase):
         py_rules = L.load_rules()
         for r in py_rules:
             self.assertTrue(r['meaning'], f"{r['id']} has no meaning")
-            self.assertTrue(r['meaning'].endswith('.'), f"{r['id']}: meaning must end with a period")
+            self.assertTrue(r['meaning'].endswith(('.', '。')), f"{r['id']}: meaning must end with a period")
         out = self.java('meanings', RULES).splitlines()
         jv_map = dict(line.split('\t', 1) for line in out if '\t' in line)
         for r in py_rules:

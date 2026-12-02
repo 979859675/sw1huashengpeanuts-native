@@ -122,11 +122,11 @@ public final class UsersPage {
             row.addView(new View(a), lp);
         }
         LinearLayout card = PUi.add(col, PUi.listCard(a), 12);
-        card.addView(new PUi.Setting(a, "", "Who's playing?", Feel.row(v -> whoPlays())).value(whoLabel()).chevron(a).view);
+        card.addView(new PUi.Setting(a, "", "当前游玩角色", Feel.row(v -> whoPlays())).value(whoLabel()).chevron(a).view);
         UserFace.rowIcon(a, card.getChildAt(0), "user");
         int miis = MiiStore.load(a.getFilesDir()).size();
-        card.addView(new PUi.Setting(a, "", "Miis", Feel.row(v -> a.startActivity(new Intent().setClassName(a.getPackageName(), "dev.peanuts.mii.MiiActivity"))))
-                .value(miis == 0 ? "No Miis yet, shared by every user" : miis == 1 ? "1 Mii, shared by every user" : miis + " Miis, shared by every user").chevron(a).view);
+        card.addView(new PUi.Setting(a, "", "Mii 形象", Feel.row(v -> a.startActivity(new Intent().setClassName(a.getPackageName(), "dev.peanuts.mii.MiiActivity"))))
+                .value(miis == 0 ? "暂无 Mii，所有用户共用" : "已创建 " + miis + " 个 Mii，所有用户共用").chevron(a).view);
         UserFace.rowIcon(a, card.getChildAt(1), "mii");
         if (below != null) {
             if (below.getParent() instanceof ViewGroup) ((ViewGroup) below.getParent()).removeView(below);
@@ -186,12 +186,12 @@ public final class UsersPage {
         ImageView plus = new ImageView(a);
         plus.setImageDrawable(PUi.icon(a, R.drawable.ic_add, R.color.bn_text_2));
         c.addView(plus, new LinearLayout.LayoutParams(PUi.dp(a, 26), PUi.dp(a, 26)));
-        TextView t = PUi.text(a, "Add a user", 13, R.color.bn_text_2, 600);
+        TextView t = PUi.text(a, "添加用户", 13, R.color.bn_text_2, 600);
         t.setPadding(0, PUi.dp(a, 6), 0, 0);
         c.addView(t, PUi.wrap());
-        c.setOnClickListener(Feel.button(v -> name("Add a user", "", n -> {
+        c.setOnClickListener(Feel.button(v -> name("添加用户", "", n -> {
             UsersPort.User u = UsersPort.add(a, n);
-            if (u == null) { Toast.makeText(a, "There are already " + UsersPort.MAX + " users", Toast.LENGTH_SHORT).show(); return; }
+            if (u == null) { Toast.makeText(a, "最多已有 " + UsersPort.MAX + " 位用户", Toast.LENGTH_SHORT).show(); return; }
             focused = u.uid;
             refresh();
         })));
@@ -210,11 +210,11 @@ public final class UsersPage {
     // ---- What a user's card says ----
 
     private String meta(UsersPort.User u) {
-        if (u.uid.equals(UsersPort.defaultUid(a)) && users.size() > 1) return "Playing now";
+        if (u.uid.equals(UsersPort.defaultUid(a)) && users.size() > 1) return "当前使用中";
         return savesText(saves(a, u.uid));
     }
 
-    static String savesText(int n) { return n == 0 ? "No saves yet" : n == 1 ? "1 save" : n + " saves"; }
+    static String savesText(int n) { return n == 0 ? "暂无存档" : n + " 个存档"; }
 
     /**
      * How many games of the library keep a save for this user: their folder of each game's save (UserSaves.of: the game's own save folder for the first user, the
@@ -248,20 +248,20 @@ public final class UsersPage {
         chips.setOrientation(LinearLayout.HORIZONTAL);
         chips.setPadding(0, PUi.dp(c, 8), 0, 0);
         boolean starts = u.uid.equals(UsersPort.defaultUid(a));
-        if (starts && users.size() > 1) chips.addView(PUi.chip(c, "Playing now"), chipLp(c));
+        if (starts && users.size() > 1) chips.addView(PUi.chip(c, "当前使用中"), chipLp(c));
         List<dev.nxnative.android.UserSaves.Saved> mine = dev.nxnative.android.UserSaves.of(a, u.uid);
         chips.addView(PUi.chip(c, savesText(mine.size())), chipLp(c));
         text.addView(chips);
         card.addView(text, PUi.weight());
         box.addView(card, PUi.fill());
-        PUi.add(box, PUi.button(c, "Change picture", PUi.Kind.PRIMARY, Feel.button(v ->
+        PUi.add(box, PUi.button(c, "更换头像", PUi.Kind.PRIMARY, Feel.button(v ->
                 a.startActivity(new Intent(a, PictureActivity.class).putExtra(PictureActivity.EXTRA_UID, u.uid).putExtra(PictureActivity.EXTRA_INDEX, index)))), 12);
-        View rename = PUi.button(c, "Rename", PUi.Kind.TONAL, Feel.button(v -> name("Rename", u.name, nn -> { UsersPort.rename(a, u.uid, nn); refresh(); })));
+        View rename = PUi.button(c, "重命名", PUi.Kind.TONAL, Feel.button(v -> name("重命名", u.name, nn -> { UsersPort.rename(a, u.uid, nn); refresh(); })));
         if (u.first()) PUi.add(box, rename, 8);
-        else PUi.add(box, PUi.pair(c, rename, PUi.button(c, "Remove user", PUi.Kind.DANGER, Feel.button(v -> remove(u)))), 8);
+        else PUi.add(box, PUi.pair(c, rename, PUi.button(c, "移除用户", PUi.Kind.DANGER, Feel.button(v -> remove(u)))), 8);
         if (!starts && users.size() > 1)
-            PUi.add(box, PUi.button(c, "Switch to " + u.name, PUi.Kind.SOFT, Feel.button(v -> { UsersPort.setDefault(a, u.uid); refresh(); })), 8);   // the user playing now: games start as them
-        if (!mine.isEmpty()) PUi.add(box, PUi.button(c, "Show saves", PUi.Kind.TONAL, Feel.button(v -> showSaves(u, mine))), 8);   // each game's Saves tab, this user picked
+            PUi.add(box, PUi.button(c, "切换为 " + u.name, PUi.Kind.SOFT, Feel.button(v -> { UsersPort.setDefault(a, u.uid); refresh(); })), 8);   // the user playing now: games start as them
+        if (!mine.isEmpty()) PUi.add(box, PUi.button(c, "查看存档", PUi.Kind.TONAL, Feel.button(v -> showSaves(u, mine))), 8);   // each game's Saves tab, this user picked
         return box;
     }
 
@@ -272,13 +272,13 @@ public final class UsersPage {
             for (int i = 0; i < items.length; i++) items[i] = mine.get(i).name + "\n" + dev.nxnative.android.UserSaves.size(dev.nxnative.android.UserSaves.bytes(mine.get(i).dir));
             a.runOnUiThread(() -> {
                 if (a.isFinishing() || a.isDestroyed()) return;
-                AlertDialog d = new AlertDialog.Builder(a).setTitle(u.name + "'s saves")
+                AlertDialog d = new AlertDialog.Builder(a).setTitle(u.name + " 的存档")
                         .setItems(items, (x, w) -> {
                             Feel.picked(x);
                             if (!dev.nxnative.android.UserSaves.open(a, mine.get(w).titleId, u.uid))
-                                Toast.makeText(a, mine.get(w).name + " is not in the library", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(a, "游戏库中暂无 " + mine.get(w).name, Toast.LENGTH_SHORT).show();
                         })
-                        .setNegativeButton("Cancel", null).create();
+                        .setNegativeButton("取消", null).create();
                 Feel.dialog(d);
                 d.show();
             });
@@ -292,8 +292,7 @@ public final class UsersPage {
     }
 
     private void remove(UsersPort.User u) {
-        PUi.confirmDanger(a, "Remove " + u.name + "?", "Games no longer offer this user. Their saves stay on the phone: each game's Saves tab shows them as a removed "
-                + "user's, to back up, copy to another user or delete.", "Remove", () -> {
+        PUi.confirmDanger(a, "移除 " + u.name + "？", "游戏将不再列出此用户。该用户的存档仍保留在手机上：可在各游戏的“存档”标签页中作为“已移除用户”的存档查看，进行备份、复制到其他用户或删除。", "移除", () -> {
             UsersPort.remove(a, u.uid);
             try { UserPictures.remove(a.getFilesDir(), u.uid); } catch (IOException ignored) { }
             UserImages.removed(a, u.uid);
@@ -312,7 +311,7 @@ public final class UsersPage {
      * refused. Returned unshown
      */
     public static AlertDialog nameDialog(Activity a, String title, String initial, java.util.function.Consumer<String> done) {
-        return nameDialog(a, title, initial, null, "OK", done);
+        return nameDialog(a, title, initial, null, "确定", done);
     }
 
     /**
@@ -325,11 +324,11 @@ public final class UsersPage {
         f.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         f.setText(initial);
         f.setSelection(f.getText().length());
-        f.setHint("Name");
-        f.setContentDescription("Name");
+        f.setHint("名称");
+        f.setContentDescription("名称");
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        TextView label = PUi.section(a, "Name");
+        TextView label = PUi.section(a, "名称");
         label.setTextColor(PUi.col(a, R.color.bn_accent));
         label.setPadding(0, 0, 0, 0);
         label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);   // the field says it
@@ -353,25 +352,25 @@ public final class UsersPage {
         }
         AlertDialog d = PUi.sheet(a, title, box).setPositiveButton(ok, Feel.confirm((x, w) -> {
             String n = UsersPort.clean(f.getText().toString());
-            if (n.isEmpty()) { Feel.refused(a); Toast.makeText(a, "A user needs a name", Toast.LENGTH_SHORT).show(); return; }
+            if (n.isEmpty()) { Feel.refused(a); Toast.makeText(a, "用户名称不能为空", Toast.LENGTH_SHORT).show(); return; }
             done.accept(n);
-        })).setNegativeButton("Cancel", null).create();
+        })).setNegativeButton("取消", null).create();
         Feel.dialog(d);
         return d;
     }
 
     private String whoLabel() {
-        if (users.size() < 2) return "Asks when there are two or more users";
-        if (UsersPrefs.whoMode(a) == WhoPlays.ASK) return "Asks when the app opens and before games from shortcuts";
+        if (users.size() < 2) return "有两位及以上用户时将询问使用哪位";
+        if (UsersPrefs.whoMode(a) == WhoPlays.ASK) return "打开应用或从桌面快捷方式/前端启动游戏前询问";
         UsersPort.User d = find(UsersPort.defaultUid(a));
-        return "Don't ask, " + (d != null ? d.name : users.get(0).name) + " plays";
+        return "不再询问，固定使用 " + (d != null ? d.name : users.get(0).name);
     }
 
     private void whoPlays() {
-        String[] items = {"Ask when the app opens and before games from shortcuts or frontends", "Don't ask"};   // one setting for both questions (WhoPlays)
-        AlertDialog d = new AlertDialog.Builder(a).setTitle("Who's playing?")
+        String[] items = {"打开应用或从快捷方式/前端启动游戏前询问", "不再询问"};   // one setting for both questions (WhoPlays)
+        AlertDialog d = new AlertDialog.Builder(a).setTitle("选择游玩用户")
                 .setSingleChoiceItems(items, UsersPrefs.whoMode(a), (x, w) -> { UsersPrefs.whoMode(a, w); Feel.picked(x); x.dismiss(); refresh(); })
-                .setNegativeButton("Cancel", null).create();
+                .setNegativeButton("取消", null).create();
         Feel.dialog(d);
         d.show();
     }

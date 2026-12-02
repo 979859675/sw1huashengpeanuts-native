@@ -60,7 +60,7 @@ final class SaveZip {
     /** The backup folder dir (with its manifest beside it, dir.getName() + MANIFEST) as one zip into out; out is not closed */
     static void write(File dir, OutputStream out) throws IOException {
         File mf = new File(dir.getParentFile(), dir.getName() + SaveStore.MANIFEST);
-        if (!mf.isFile()) throw new IOException("the backup " + dir + " has no manifest");
+        if (!mf.isFile()) throw new IOException("备份 " + dir + " 缺少清单（manifest）");
         ZipOutputStream z = new ZipOutputStream(out);
         byte[] buf = new byte[1 << 16];
         put(z, mf.getName(), mf, buf);
@@ -108,13 +108,13 @@ final class SaveZip {
             for (int k; (k = z.read(buf)) > 0; ) { h.update(buf, 0, k); size += k; }
             got.put(rel, "f " + hex(h.digest()) + " " + size);
         }
-        if (!manifest) return "the manifest is missing";
+        if (!manifest) return "缺少清单（manifest）";
         for (Map.Entry<String, String> e : want.entries.entrySet()) {
             String v = got.get(e.getKey());
-            if (v == null) return e.getKey() + " is missing";
-            if (!v.equals(e.getValue())) return e.getKey() + " differs";
+            if (v == null) return e.getKey() + " 缺失";
+            if (!v.equals(e.getValue())) return e.getKey() + " 不一致";
         }
-        for (String k : got.keySet()) if (!want.entries.containsKey(k)) return k + " is extra";
+        for (String k : got.keySet()) if (!want.entries.containsKey(k)) return k + " 多余";
         return null;
     }
 
@@ -128,7 +128,7 @@ final class SaveZip {
 
     /** A zip entry's name as a relative path inside the staging folder (no trailing '/'); IOException for one that would land outside it (zip slip) */
     static String safeName(String name) throws IOException {
-        String bad = "the zip has an entry outside its folder (" + name + "), so nothing of it is imported";
+        String bad = "压缩包中存在指向目录外部的越界条目（" + name + "），已取消导入";
         if (name.isEmpty() || name.indexOf('\\') >= 0 || name.startsWith("/") || name.indexOf('\0') >= 0 || name.matches("^[A-Za-z]:.*")) throw new IOException(bad);
         String n = name.endsWith("/") ? name.substring(0, name.length() - 1) : name;
         for (String s : n.split("/", -1)) if (s.isEmpty() || s.equals("..") || s.equals(".")) throw new IOException(bad);
@@ -137,7 +137,7 @@ final class SaveZip {
 
     /** Unpacks a zip into stage (made, empty); refuses zip slip and more than MAX_FILES files or MAX_BYTES bytes. Returns the number of files */
     static int unpack(InputStream zip, File stage) throws IOException {
-        if (!stage.isDirectory() && !stage.mkdirs()) throw new IOException("cannot make " + stage);
+        if (!stage.isDirectory() && !stage.mkdirs()) throw new IOException("无法创建目录 " + stage);
         String root = stage.getCanonicalPath() + File.separator;
         ZipInputStream z = new ZipInputStream(zip);
         byte[] buf = new byte[1 << 16];
@@ -146,24 +146,24 @@ final class SaveZip {
         for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
             String rel = safeName(e.getName());
             File f = new File(stage, rel);
-            if (!f.getCanonicalPath().startsWith(root)) throw new IOException("the zip has an entry outside its folder (" + e.getName() + "), so nothing of it is imported");
+            if (!f.getCanonicalPath().startsWith(root)) throw new IOException("压缩包中存在指向目录外部的越界条目（" + e.getName() + "），已取消导入");
             if (e.isDirectory()) {
-                if (!f.isDirectory() && !f.mkdirs()) throw new IOException("cannot make " + f);
+                if (!f.isDirectory() && !f.mkdirs()) throw new IOException("无法创建目录 " + f);
                 continue;
             }
-            if (++files > MAX_FILES) throw new IOException("the zip has more than " + MAX_FILES + " files: it is not a save");
+            if (++files > MAX_FILES) throw new IOException("压缩包内包含超过 " + MAX_FILES + " 个文件，不是有效存档");
             File p = f.getParentFile();
-            if (!p.isDirectory() && !p.mkdirs()) throw new IOException("cannot make " + p);
-            if (f.exists()) throw new IOException("the zip has " + rel + " twice");
+            if (!p.isDirectory() && !p.mkdirs()) throw new IOException("无法创建目录 " + p);
+            if (f.exists()) throw new IOException("压缩包中存在重复文件 " + rel);
             try (OutputStream o = new FileOutputStream(f)) {
                 for (int n; (n = z.read(buf)) > 0; ) {
                     bytes += n;
-                    if (bytes > MAX_BYTES) throw new IOException("the zip unpacks to more than " + (MAX_BYTES >> 30) + " GiB: it is not a save");
+                    if (bytes > MAX_BYTES) throw new IOException("压缩包解压后超过 " + (MAX_BYTES >> 30) + " GiB，不是有效存档");
                     o.write(buf, 0, n);
                 }
             }
         }
-        if (files == 0 && list(stage).isEmpty()) throw new IOException("the zip is empty");
+        if (files == 0 && list(stage).isEmpty()) throw new IOException("压缩包为空");
         return files;
     }
 

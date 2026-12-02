@@ -66,7 +66,7 @@ public final class BuildLogUi {
         TextView text = PUi.body(a, "");
         text.setVisibility(View.GONE);
         PUi.add(box, text, 4);
-        AlertDialog d = PUi.sheet(a, "Build log of " + shown, box).setPositiveButton("Share", null).setNeutralButton("Save to a folder", null).setNegativeButton("Cancel", null).show();
+        AlertDialog d = PUi.sheet(a, shown + " 的构建日志", box).setPositiveButton("分享", null).setNeutralButton("保存到文件夹", null).setNegativeButton("取消", null).show();
         Button share = d.getButton(AlertDialog.BUTTON_POSITIVE), save = d.getButton(AlertDialog.BUTTON_NEUTRAL);
         share.setEnabled(false);
         save.setEnabled(false);
@@ -82,10 +82,10 @@ public final class BuildLogUi {
                 bar.setVisibility(View.GONE);
                 text.setVisibility(View.VISIBLE);
                 if (fm == null || !fm.anything) {
-                    text.setText(fm == null ? "The build log could not be made: " + sentence(fe) : "No build log of " + shown + " yet. A log is written from the next build on.");
+                    text.setText(fm == null ? "无法生成构建日志：" + sentence(fe) : "尚无 " + shown + " 的构建日志。将在下次构建后生成。");
                     share.setVisibility(View.GONE);
                     save.setVisibility(View.GONE);
-                    d.getButton(AlertDialog.BUTTON_NEGATIVE).setText("OK");
+                    d.getButton(AlertDialog.BUTTON_NEGATIVE).setText("确定");
                     return;
                 }
                 text.setText(contents(fm));
@@ -99,29 +99,29 @@ public final class BuildLogUi {
 
     /** What the sheet says the bundle holds */
     static String contents(BuildLogShare.Made m) {
-        return m.files + " files, " + BuildLogBundle.size(m.bytes) + ". Holds the build's step logs, its progress file, the app's own messages and a summary of this phone: "
-                + "its model, Android version, memory and free space. No keys, game files or saves." + (m.cut ? " Long logs are cut to their first and last part." : "");
+        return "共 " + m.files + " 个文件，" + BuildLogBundle.size(m.bytes) + "。包含本次构建的分步日志、进度记录、应用运行信息以及设备摘要（机型、Android 版本、内存与可用存储空间）。不含密钥、游戏文件或存档。"
+                + (m.cut ? "过长日志已自动截断并保留首尾部分。" : "");
     }
 
     private static String sentence(String s) {
-        if (s == null || s.isEmpty()) return "unknown reason.";
-        return s.endsWith(".") ? s : s + ".";
+        if (s == null || s.isEmpty()) return "未知原因。";
+        return s.endsWith(".") || s.endsWith("。") ? s : s + "。";
     }
 
     /** ACTION_SEND of the zip, read-only, on the display the app is on (the Thor's two screens: the chooser comes up where the player tapped) */
     static void send(Activity a, File zip, String name) {
         Uri uri = BuildLogProvider.uri(a, zip);
         Intent send = new Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, uri)
-                .putExtra(Intent.EXTRA_SUBJECT, "Peanuts Native build log: " + name).putExtra(Intent.EXTRA_TITLE, zip.getName());
+                .putExtra(Intent.EXTRA_SUBJECT, "Peanuts Native 构建日志：" + name).putExtra(Intent.EXTRA_TITLE, zip.getName());
         send.setClipData(ClipData.newRawUri(zip.getName(), uri));
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        Intent chooser = Intent.createChooser(send, "Share the build log");
+        Intent chooser = Intent.createChooser(send, "分享构建日志");
         try {
             a.startActivity(chooser, onThisDisplay(a));
         } catch (ActivityNotFoundException | SecurityException e) {
             Log.w(TAG, "share build log: " + e);
-            new AlertDialog.Builder(a).setMessage("No app on this phone can share a file. Save it to a folder instead.")
-                    .setPositiveButton("Save to a folder", (x, w) -> saveTo(a, zip)).setNegativeButton("Cancel", null).show();
+            new AlertDialog.Builder(a).setMessage("此设备没有可用来分享文件的应用。你可以改为将其保存到文件夹。")
+                    .setPositiveButton("保存到文件夹", (x, w) -> saveTo(a, zip)).setNegativeButton("取消", null).show();
         }
     }
 
@@ -135,7 +135,7 @@ public final class BuildLogUi {
         a.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(SAVE, zip.getPath()).apply();   // the picker may outlive this process
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, zip.getName());
         try { a.startActivityForResult(i, REQ_SAVE, onThisDisplay(a)); }
-        catch (ActivityNotFoundException e) { Toast.makeText(a, "This phone has no file picker to save with.", Toast.LENGTH_LONG).show(); }
+        catch (ActivityNotFoundException e) { Toast.makeText(a, "此设备没有可用来保存文件的文件选择器。", Toast.LENGTH_LONG).show(); }
     }
 
     /** The file picker's answer (LibrarySettings.result asks here first); true when it was Save to a folder's */
@@ -149,15 +149,15 @@ public final class BuildLogUi {
         Context app = a.getApplicationContext();
         new Thread(() -> {
             String msg;
-            if (!zip.isFile()) msg = "The build log is no longer there. A build log is kept for a day. Open Share log again.";
+            if (!zip.isFile()) msg = "构建日志已失效（构建日志保留一天）。请重新打开“分享日志”。";
             else try (InputStream in = new FileInputStream(zip); OutputStream out = app.getContentResolver().openOutputStream(to, "w")) {
-                if (out == null) throw new IOException("the folder took no file");
+                if (out == null) throw new IOException("无法写入目标文件夹");
                 byte[] b = new byte[64 << 10];
                 for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
-                msg = "Saved " + zip.getName() + ".";
+                msg = "已保存 " + zip.getName() + "。";
             } catch (IOException | RuntimeException e) {
                 Log.w(TAG, "save build log: " + e);
-                msg = "The build log was not saved: " + sentence(e.getMessage());
+                msg = "未能保存构建日志：" + sentence(e.getMessage());
             }
             String fm = msg;
             MAIN.post(() -> Toast.makeText(app, fm, Toast.LENGTH_LONG).show());
@@ -207,13 +207,13 @@ public final class BuildLogUi {
         if (p.what != LogChoice.ASK) return p;
         String rt = run.getName().length() > 16 ? run.getName().substring(0, 16) : "";
         if (rt.equalsIgnoreCase(b.titleId)) {   // both of one game: its name in the title, so each line has room for when and how
-            p.title = "Share a log of " + p.buildName;
+            p.title = "分享 " + p.buildName + " 的日志";
             p.run = runLine(c, run);
             p.build = buildLine(b);
             return p;
         }
-        String rn = run.getName().startsWith("selftest") ? "Graphics self-test" : BuildLogShare.gameName(c, rt);
-        p.title = "Share log";
+        String rn = run.getName().startsWith("selftest") ? "图形自检" : BuildLogShare.gameName(c, rt);
+        p.title = "分享日志";
         p.run = PUi.joined(rn, runLine(c, run));
         p.build = PUi.joined(p.buildName, buildLine(b));
         return p;
@@ -249,7 +249,7 @@ public final class BuildLogUi {
         p.buildTitle = titleId;
         p.buildName = name != null && !name.isEmpty() ? name : BuildLogShare.gameName(c, titleId);
         if (p.what == LogChoice.ASK) {
-            p.title = "Share a log of " + p.buildName;
+            p.title = "分享 " + p.buildName + " 的日志";
             p.run = runLine(c, p.runLog);
             p.build = buildLine(b);
         }
@@ -262,7 +262,7 @@ public final class BuildLogUi {
     /** The worker could not read what Share log needs (no access to a folder, an unreadable file): said, nothing shared */
     private static void notRead(Activity a, Exception e) {
         Log.w(TAG, "share log: " + e);
-        Toast.makeText(a, "The logs could not be read: " + sentence(e.getMessage()), Toast.LENGTH_LONG).show();
+        Toast.makeText(a, "无法读取日志：" + sentence(e.getMessage()), Toast.LENGTH_LONG).show();
     }
 
     /** The choice: two rows, the game run and the build, each with its line */
@@ -270,13 +270,13 @@ public final class BuildLogUi {
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         AlertDialog[] d = new AlertDialog[1];
-        PUi.Setting r = new PUi.Setting(a, "", "Newest game run", v -> { d[0].dismiss(); shareRun.run(); }).value(run).chevron(a);
+        PUi.Setting r = new PUi.Setting(a, "", "最新游戏运行日志", v -> { d[0].dismiss(); shareRun.run(); }).value(run).chevron(a);
         Icons.tile((TextView) r.view.getChildAt(0), "log-run");
         box.addView(r.view);
-        PUi.Setting b = new PUi.Setting(a, "", "Newest build", v -> { d[0].dismiss(); shareBuild.run(); }).value(build).chevron(a);
+        PUi.Setting b = new PUi.Setting(a, "", "最新构建日志", v -> { d[0].dismiss(); shareBuild.run(); }).value(build).chevron(a);
         Icons.tile((TextView) b.view.getChildAt(0), "log-build");
         box.addView(b.view);
-        d[0] = PUi.sheet(a, title, box).setNegativeButton("Cancel", null).show();
+        d[0] = PUi.sheet(a, title, box).setNegativeButton("取消", null).show();
     }
 
     /** The newest run log (&lt;app files&gt;/logs/&lt;title ID&gt;-&lt;time&gt;.log, LogProvider) of one game, or of any run (titleId null: the self-test's too); null when there is none */
@@ -311,7 +311,7 @@ public final class BuildLogUi {
         String fromLog = b.log == null ? null : LogChoice.buildLine(b.log, buildsNow(b.titleId), now, z);
         boolean job = b.jobState != null && !b.jobState.isEmpty();
         if (job && (fromLog == null || Math.max(b.jobUpdated, b.jobCreated) > b.logChanged)) return LogChoice.jobLine(b.jobState, b.jobStep, b.jobCreated, b.jobUpdated, now, z);
-        return fromLog != null ? fromLog : "An older build";
+        return fromLog != null ? fromLog : "更早的构建";
     }
 
     /** A build of this game runs in this process now (BuildPipeline) */
@@ -334,7 +334,7 @@ public final class BuildLogUi {
             m.invoke(a, log, digest);
         } catch (ReflectiveOperationException | RuntimeException e) {
             Log.w(TAG, "share log: " + e);
-            Toast.makeText(a, "The log could not be shared from here. Settings › Share log sends it.", Toast.LENGTH_LONG).show();
+            Toast.makeText(a, "无法从此处分享日志，请前往“设置 › 帮助 › 分享日志”发送。", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -345,7 +345,7 @@ public final class BuildLogUi {
      * without one; the button reads it again every second while it is attached (the card itself is upstream's and draws on its own tick)
      */
     public static void card(Activity a, LinearLayout card, Supplier<String[]> job) {
-        Button b = PUi.button(a, "Share log", PUi.Kind.QUIET, v -> {
+        Button b = PUi.button(a, "分享日志", PUi.Kind.QUIET, v -> {
             String[] j = job.get();
             if (j != null) shareLog(a, j[0], j[1], null, null);
         });

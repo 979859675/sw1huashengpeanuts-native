@@ -48,7 +48,7 @@ final class CheatsUi {
     static void rows(MainActivity a, Game g, java.util.function.Consumer<Ui.Setting> add, Runnable again) {
         String id = g.titleId;
         Ui.Setting sw = new Ui.Setting(a, "🧪", a.getString(R.string.cheats_title), null).toggle(a, Prefs.cheats(a, id), (b, on) -> Prefs.cheats(a, id, on));
-        sw.badge("Experimental").says(a.getString(R.string.cheats_on), a.getString(R.string.cheats_off));
+        sw.badge("实验性").says(a.getString(R.string.cheats_on), a.getString(R.string.cheats_off));
         add.accept(sw);
         add.accept(CheatsBridge.filesRow(a, g, again));   // PEANUTS: the game's cheat sources (.txt, .zip, a folder) in place of imported/: was the row with sheet(a, g, again), "The game's own and N imported" and R.string.cheats_files_note
     }
@@ -70,10 +70,10 @@ final class CheatsUi {
             if (w == 0) return;   // the game's own file: nothing to do
             if (w <= imported.size()) {
                 File f = imported.get(w - 1);
-                new PadFocus.Builder(a).setTitle(a.getString(R.string.cheats_remove) + " " + f.getName() + "?")
-                        .setMessage("Its cheats leave the in-game panel from the next start. The game's own file stays.")
+                new PadFocus.Builder(a).setTitle(a.getString(R.string.cheats_remove) + " " + f.getName() + "？")
+                        .setMessage("其中的金手指将在下次启动游戏时从快捷菜单移除，游戏自带文件仍会保留。")
                         .setPositiveButton(a.getString(R.string.cheats_remove), (x, y) -> { Cheats.remove(folder, f.getName()); again.run(); })
-                        .setNegativeButton("Cancel", null).show();
+                        .setNegativeButton("取消", null).show();
                 return;
             }
             int k = w - imported.size();
@@ -82,7 +82,7 @@ final class CheatsUi {
             else if (k == 2) a.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
                     .putExtra(Intent.EXTRA_TITLE, Cheats.zipName(g.titleId, new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date()))), CREATE_ZIP);
             else a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_ZIP);
-        }).setNegativeButton("Close", null).show();
+        }).setNegativeButton("关闭", null).show();
     }
 
     /** MainActivity.onActivityResult: the documents of Import cheat file…, Export cheats… and Import cheats… */
@@ -101,7 +101,7 @@ final class CheatsUi {
             } else if (request == PICK_ZIP) {
                 Cheats.ZipContent c;
                 try (InputStream in = cr.openInputStream(doc)) {
-                    if (in == null) throw new IOException("the zip cannot be opened");
+                    if (in == null) throw new IOException("无法打开压缩包");
                     c = Cheats.readZip(in, g.titleId, builds);
                 }
                 int n = Cheats.takeZip(folder, c, builds);
@@ -111,7 +111,7 @@ final class CheatsUi {
             } else {
                 String build = builds.isEmpty() ? "" : builds.iterator().next();
                 try (OutputStream os = cr.openOutputStream(doc)) {
-                    if (os == null) throw new IOException("the place picked cannot be written");
+                    if (os == null) throw new IOException("无法写入所选位置");
                     Cheats.exportZip(os, g.titleId, build, folder, Prefs.cheats(a, g.titleId), Prefs.cheatsOn(a, g.titleId));
                 }
                 Toast.makeText(a, a.getString(R.string.cheats_exported), Toast.LENGTH_LONG).show();
@@ -125,7 +125,7 @@ final class CheatsUi {
 
     private static byte[] read(ContentResolver cr, Uri doc) throws IOException {
         try (InputStream in = cr.openInputStream(doc)) {
-            if (in == null) throw new IOException("the file cannot be opened");
+            if (in == null) throw new IOException("无法打开该文件");
             ByteArrayOutputStream o = new ByteArrayOutputStream();
             byte[] b = new byte[8192];
             for (int n; (n = in.read(b)) > 0; ) { o.write(b, 0, n); if (o.size() > Cheats.MAX_FILE) break; }   // checkImport refuses it by its size

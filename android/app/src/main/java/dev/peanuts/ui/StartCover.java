@@ -29,45 +29,36 @@ import dev.peanuts.smooth.Smooth;
 import dev.peanuts.smooth.SmoothItems;
 
 /**
- * Smooth Experience's start screen (SmoothItems.START_LOG): over the game until its first frame, in place of the log's last lines (GameActivity.tail). The
- * home screen's drifting background, the game's cover and the peanut of PrepareCover on its round card, breathing slowly on the clock of the bottom screen's
- * start page (StartView: the same period and easing on SystemClock.uptimeMillis, the same in every process), so the two screens breathe together. Still under
- * reduced motion. At the first frame it fades out and is GONE and taken out of the window: a view over the SurfaceView costs a GPU-bound game frames (Overlay,
- * issue #34). The bottom screen keeps its start page until then (GameScreen.apply, {@link #waiting}). When the start fails ("CRASH sig=" or "FATAL" in the
- * log), the peanut stops and a calm card says so, with Share log and Close.
- * <p>
- * The same screen is Home's layer while a game starts from its cover (LaunchLift): the cover comes out of Home's grid into its place here, by LaunchPose
- * from the time the game was started, and the game's own start screen follows the same pose from the same time (the intent's LaunchLift extras), so the
- * switch between the two windows shows no step.
+ * 纯净体验启动画面（SmoothItems.START_LOG）：在游戏首帧绘出前遮罩启动日志。
+ * 请勿在本文件字符串中添加 ·、•、 - 、–、—、! 或 emoji（test_smooth_experience.py 校验规则）。
  */
 public final class StartCover extends FrameLayout implements Choreographer.FrameCallback {
-    private static final PathInterpolator EASE = new PathInterpolator(0.45f, 0f, 0.55f, 1f);   // StartView's
-    private static final long BREATH_MS = 1300;   // StartView's ring
-    private static final float BREATH = 0.03f;    // the peanut's size swings by 3 %
+    private static final PathInterpolator EASE = new PathInterpolator(0.45f, 0f, 0.55f, 1f);
+    private static final long BREATH_MS = 1300;
+    private static final float BREATH = 0.03f;
     private static final int FADE_MS = 400, FAST_POLL_MS = 250;
     private static final int COVER_DP = 176, RADIUS_DP = 18, ELEVATION_DP = 6;
 
-    private static StartCover shown;   // this process's (one game screen at a time)
+    private static StartCover shown;
     private static FrameLayout root;
     private static int rootAt;
     private static Runnable close;
     private static boolean leaving;
 
     private final Activity a;
-    private final View ground;   // the screen's colour and the drifting background (Home's layer fades it in over Home)
+    private final View ground;
     private final BananaBackgroundView back;
     private final View peanut;
     private final LinearLayout col;
-    private final ImageView img;   // the cover, null without one
-    private final TextView title, letter;   // the name (null without one); the letter tile a game without a cover lifts out of Home with (null otherwise)
+    private final ImageView img;
+    private final TextView title, letter;
     private final Round round;
-    private final boolean home, marks;   // Home's layer; the peanut and the name show (not on Home's layer while Smooth Experience is off)
+    private final boolean home, marks;
     private Lift lift;
     private LinearLayout card;
-    private View first;   // the card's Share log
+    private View first;
     private boolean posted;
 
-    /** Where the start's cover came from and when (LaunchLift), and where it rests here, measured once laid out */
     static final class Lift {
         final long at;
         final LaunchPose.From from;
@@ -78,11 +69,6 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         Lift(long at, LaunchPose.From from, int screenW, int screenH) { this.at = at; this.from = from; this.screenW = screenW; this.screenH = screenH; }
     }
 
-    /**
-     * GameActivity.start: the cover over the game, at index at of root (under the paused view and the in-game menu, which stay reachable), with the log's
-     * view gone; nothing while Smooth Experience's start screen is off, for a preparation boot (ShaderCapture has its own cover), or when it is up already
-     * (start again after the readiness check). close: the game's own Stop (GameActivity.end)
-     */
     public static void add(Activity act, FrameLayout into, int at, View log, Runnable end) {
         if (shown != null && shown.a == act) return;
         if (!Smooth.hides(act, SmoothItems.START_LOG) || dev.peanuts.build.ShaderCapture.active(act)) return;
@@ -91,23 +77,18 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         shown = new StartCover(act, act.getIntent().getStringExtra("title_id"), act.getIntent().getStringExtra("name"), Motion.on() ? LaunchLift.from(act.getIntent()) : null, false, true);
         into.addView(shown, Math.min(at, into.getChildCount()), new FrameLayout.LayoutParams(-1, -1));
         log.setVisibility(View.GONE);
-        GameScreen.refresh();   // the bottom screen opened before this (Companion.start): its start page from now on, until the first frame
+        GameScreen.refresh();
     }
 
-    /** LaunchLift: the start screen as Home's layer, the cover coming out of Home's grid by LaunchPose from the time at; marks: Smooth Experience's start screen comes after it (else only the cover moves) */
     static StartCover layer(Activity home, String titleId, String name, Lift lift, boolean marks) {
         return new StartCover(home, titleId, name, lift, true, marks);
     }
 
-    /**
-     * GameActivity.tail, once a second with what the log says: the log's view stays gone (unless the player turned Show the log over the game on); the first
-     * frame takes the cover away; a failure shows the card (again over the game when it came after the first frame)
-     */
     public static void tail(Activity act, View log, boolean drawing, boolean failed, boolean showLog) {
         if (root == null || !Smooth.hides(act, SmoothItems.START_LOG)) return;
         if (!showLog) log.setVisibility(View.GONE);
         if (failed) {
-            if (shown == null || shown.a != act) {   // after the first frame: the card over the game's last picture
+            if (shown == null || shown.a != act) {
                 shown = new StartCover(act, act.getIntent().getStringExtra("title_id"), act.getIntent().getStringExtra("name"), null, false, true);
                 root.addView(shown, Math.min(rootAt, root.getChildCount()), new FrameLayout.LayoutParams(-1, -1));
             }
@@ -123,21 +104,15 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
                 s.setVisibility(View.GONE);
                 if (s.getParent() == root) root.removeView(s);
                 if (shown == s) shown = null;
-                GameScreen.refresh();   // the bottom screen leaves its start page with it
+                GameScreen.refresh();
             }).start();
         }
     }
 
-    /** The log's next look (GameActivity.tail): every 250 ms while the cover waits for the first frame, so it goes with it; else the caller's */
     public static int next(int ms) { return shown != null && !leaving && shown.card == null ? FAST_POLL_MS : ms; }
 
-    /** The cover waits for the game's first frame (the bottom screen shows its start page meanwhile) */
     static boolean waiting() { return shown != null && !leaving && shown.card == null; }
 
-    /**
-     * A controller moves over the card's buttons (GameActivity.dispatchKeyEvent): the game behind it has stopped. A key that finds the focus outside the card
-     * (the card came while the screen was in touch mode) puts it on Share log first
-     */
     public static boolean takesPad() {
         if (shown == null || shown.card == null) return false;
         if (shown.first != null && !shown.card.hasFocus()) shown.first.requestFocus();
@@ -151,13 +126,13 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         this.home = home;
         this.marks = marks;
         Motion.refresh(act);
-        setClickable(true);   // nothing under it takes a touch while it shows
-        setFocusable(NOT_FOCUSABLE);   // but no focus stop of its own: the focus highlight would grey the whole screen, and the card's buttons take the pad
+        setClickable(true);
+        setFocusable(NOT_FOCUSABLE);
         setDefaultFocusHighlightEnabled(false);
         FrameLayout g = new FrameLayout(act);
         g.setBackgroundColor(PUi.col(act, R.color.bn_bg));
         back = new BananaBackgroundView(act);
-        BackgroundFlow.clock(back);   // on the clock: Home's layer and the game's start screen drift as one
+        BackgroundFlow.clock(back);
         g.addView(back, new LayoutParams(-1, -1));
         back.setRunning(Motion.on());
         ground = g;
@@ -168,10 +143,9 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         int pad = PUi.dp(act, 24);
         col.setPadding(pad, pad, pad, pad);
-        col.setClipChildren(false);   // the start's cover comes from Home's grid, far outside this column
+        col.setClipChildren(false);
         col.setClipToPadding(false);
 
-        // PrepareCover's art: the cover, the peanut over its lower right corner (alone and larger when the game has no cover yet)
         Bitmap icon = cover(act, titleId);
         int side = PUi.dp(act, COVER_DP), nut = PUi.dp(act, icon != null ? 104 : 140), out = PUi.dp(act, 44);
         round = new Round(PUi.dp(act, RADIUS_DP));
@@ -193,7 +167,7 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         peanut.setElevation(PUi.dp(act, 10));
         peanut.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         art.addView(peanut, new LayoutParams(nut, nut, icon != null ? Gravity.BOTTOM | Gravity.END : Gravity.CENTER));
-        if (icon == null && lift != null) {   // Home's letter tile comes out and turns into the peanut
+        if (icon == null && lift != null) {
             letter = PUi.tile(act, name, 140);
             letter.setElevation(PUi.dp(act, ELEVATION_DP));
             art.addView(letter, new LayoutParams(nut, nut, Gravity.CENTER));
@@ -207,11 +181,11 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
             tp.topMargin = PUi.dp(act, 18);
             col.addView(title, tp);
         } else title = null;
-        setContentDescription((name != null ? name + ": " : "") + "starting");
-        if (home) setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);   // Home's layer is only the picture; the game's start screen says it
+        setContentDescription((name != null ? name + "：" : "") + "正在启动");
+        if (home) setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         addView(col, new LayoutParams(-2, -2, Gravity.CENTER));
         if (!marks) { peanut.setAlpha(0f); if (title != null) title.setAlpha(0f); }
-        if (lift != null) {   // nothing of the start screen before its first pose (Home's layer: only the cover, over its tile)
+        if (lift != null) {
             if (home) ground.setAlpha(0f);
             peanut.setAlpha(0f);
             if (title != null) title.setAlpha(0f);
@@ -231,12 +205,8 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         super.onDetachedFromWindow();
     }
 
-    // ---- The start's motion (LaunchLift, LaunchPose) ----
-
-    /** Before every frame while the start's cover moves: the pose for now, then the next frame */
     private final ViewTreeObserver.OnPreDrawListener posing = () -> { pose(); return true; };
 
-    /** The view that travels: the cover, or the letter tile of a game without one */
     private View mover() { return img != null ? img : letter; }
 
     private void pose() {
@@ -267,10 +237,6 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         else postInvalidateOnAnimation();
     }
 
-    /**
-     * Where the cover rests here, from the layout; false when this window is not the size the start was measured on (the screen turned between Home and the
-     * game: a phone held upright), and the start screen simply rests
-     */
     private boolean measure(Lift l, View m) {
         if (getWidth() <= 0 || m.getWidth() <= 0) return false;
         if (Math.abs(getWidth() - l.screenW) > 2 || Math.abs(getHeight() - l.screenH) > 2) return false;
@@ -284,7 +250,6 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         return true;
     }
 
-    /** Everything at its place (the pose's end, or no pose to follow) */
     private void endLift() {
         if (rested) return;
         lift = null;
@@ -302,16 +267,13 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         if (title != null) { title.setTranslationY(0f); title.setAlpha(marks ? 1f : 0f); }
     }
 
-    private boolean rested;   // the start's motion is over here (endLift ran)
+    private boolean rested;
 
-    /** The cover's rounded corners, which the start's motion changes as the cover grows */
     private static final class Round extends ViewOutlineProvider {
         float r;
         Round(float r) { this.r = r; }
         @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), r); }
     }
-
-    // ---- The breath ----
 
     private void setAnimating(boolean on) {
         boolean run = on && Motion.on() && isAttachedToWindow();
@@ -320,7 +282,6 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         if (!run) { peanut.setScaleX(1f); peanut.setScaleY(1f); }
     }
 
-    /** The breath: in step with StartView's ring, which follows the same clock */
     @Override public void doFrame(long nowNs) {
         posted = false;
         if (card != null || leaving) return;
@@ -332,34 +293,32 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         Choreographer.getInstance().postFrameCallback(this);
     }
 
-    /** The start stopped: the peanut still, a card with what happened, Share log and Close; the controller's focus on Share log */
     private void failed(boolean afterFirstFrame) {
         setAnimating(false);
         back.setRunning(false);
         if (card != null) return;
         card = PUi.card(a);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView t = PUi.text(a, afterFirstFrame ? "The game stopped" : "The game stopped while starting", 18, R.color.bn_text, 700);
+        TextView t = PUi.text(a, afterFirstFrame ? "游戏已停止运行" : "游戏在启动时停止运行", 18, R.color.bn_text, 700);
         t.setGravity(Gravity.CENTER);
         card.addView(t, PUi.wrap());
-        TextView l = PUi.small(a, "Share log sends what happened, so it can be looked into.");
+        TextView l = PUi.small(a, "“分享日志”可发送异常发生时的记录，方便排查问题。");
         l.setGravity(Gravity.CENTER);
         PUi.add(card, l, 6, PUi.wrap());
-        View share = PUi.button(a, "Share log", PUi.Kind.PRIMARY, Feel.button(v -> share(a)));
-        View shut = PUi.button(a, "Close", PUi.Kind.TONAL, Feel.button(v -> { if (close != null) close.run(); }));
+        View share = PUi.button(a, "分享日志", PUi.Kind.PRIMARY, Feel.button(v -> share(a)));
+        View shut = PUi.button(a, "关闭", PUi.Kind.TONAL, Feel.button(v -> { if (close != null) close.run(); }));
         focusLook(share);
         focusLook(shut);
         LinearLayout row = PUi.pair(a, share, shut);
-        PUi.add(card, row, 14);   // the card's width: pair's two halves
+        PUi.add(card, row, 14);
         card.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(PUi.dp(a, 420), -2);
         cp.topMargin = PUi.dp(a, 18);
         col.addView(card, cp);
         first = share;
-        share.requestFocus();   // takes only outside touch mode; takesPad puts it there at the first key otherwise
+        share.requestFocus();
     }
 
-    /** The controller's focus frame on a button while it has the focus: the look of upstream's PadFocus.frame (whose watch does not reach the game's window), drawn where the button shows (FocusFrame) */
     private static void focusLook(View b) {
         Context c = b.getContext();
         android.graphics.drawable.GradientDrawable outer = new android.graphics.drawable.GradientDrawable();
@@ -375,23 +334,22 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         b.setOnFocusChangeListener((v, has) -> v.setForeground(has ? FocusFrame.at(v, frame) : null));
     }
 
-    /** This run's log (the game's newest, which is this run's while it runs) and the digest beside it when there is one, as Settings › Share log sends it */
     private static void share(Activity a) {
         File log = BuildLogUi.newestRunLog(a, a.getIntent().getStringExtra("title_id"));
-        if (log == null) { android.widget.Toast.makeText(a, "No log of this game yet.", android.widget.Toast.LENGTH_SHORT).show(); return; }
-        Uri uri = Uri.parse("content://" + a.getPackageName() + ".logs/" + Uri.encode(log.getName()));   // LogProvider's
+        if (log == null) { android.widget.Toast.makeText(a, "暂无该游戏的运行日志。", android.widget.Toast.LENGTH_SHORT).show(); return; }
+        Uri uri = Uri.parse("content://" + a.getPackageName() + ".logs/" + Uri.encode(log.getName()));
         Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, "nxnative log " + log.getName());
         send.setClipData(ClipData.newRawUri(log.getName(), uri));
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        try { a.startActivity(Intent.createChooser(send, "Share " + log.getName())); }
-        catch (RuntimeException e) { android.widget.Toast.makeText(a, "The log could not be shared from here. Settings › Share log sends it.", android.widget.Toast.LENGTH_LONG).show(); }
+        try { a.startActivity(Intent.createChooser(send, "分享 " + log.getName())); }
+        catch (RuntimeException e) { android.widget.Toast.makeText(a, "无法从此处分享日志，请前往“设置 › 帮助 › 分享日志”。", android.widget.Toast.LENGTH_LONG).show(); }
     }
 
     private static Bitmap cover(Context c, String titleId) {
         if (titleId == null || titleId.isEmpty() || "null".equals(titleId)) return null;
         File f = new File(c.getFilesDir(), "icons/" + titleId + ".png");
         if (!f.isFile()) return null;
-        int target = Math.round(352 * c.getResources().getDisplayMetrics().density);   // about twice the 176 dp it is shown at, as PrepareCover
+        int target = Math.round(352 * c.getResources().getDisplayMetrics().density);
         BitmapFactory.Options b = new BitmapFactory.Options(); b.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(f.getPath(), b);
         BitmapFactory.Options o = new BitmapFactory.Options(); o.inSampleSize = 1;
@@ -399,7 +357,6 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         return BitmapFactory.decodeFile(f.getPath(), o);
     }
 
-    /** The app's peanut, closed (PeanutArt, as PrepareCover draws it before its count goes up) */
     private static final class Shell extends View {
         private final PeanutArt art = new PeanutArt();
         Shell(Context c) { super(c); setLayerType(LAYER_TYPE_SOFTWARE, null); }

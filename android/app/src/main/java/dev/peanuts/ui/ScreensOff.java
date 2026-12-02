@@ -71,7 +71,7 @@ public final class ScreensOff {
         root.setBackgroundColor(Color.BLACK);
         if (hint) {   // said once, then gone: nothing stays lit
             TextView t = new TextView(d.getContext());
-            t.setText("The build goes on. Tap a screen to bring it back.");
+            t.setText("构建仍在后台继续。轻触任意屏幕即可唤醒。");
             t.setTextColor(0xFF8A8A8A);
             t.setTextSize(16);
             t.setGravity(Gravity.CENTER);

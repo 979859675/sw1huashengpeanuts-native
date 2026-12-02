@@ -34,8 +34,8 @@ final class PackUi {
 
     private static boolean ready(MainActivity a, Game g) {
         if (a.needAccess()) return false;
-        if (busy(g.titleId)) { a.error("An export or import of " + g.name + "'s pack is still working."); return false; }
-        if (SaveUi.gameRunning(a, g)) { a.error(g.name + " is running: stop it first (its in-game panel › Stop the game)."); return false; }
+        if (busy(g.titleId)) { a.error(g.name + " 正在导出或导入数据包，请稍候。"); return false; }
+        if (SaveUi.gameRunning(a, g)) { a.error(g.name + " 正在运行，请先停止游戏（游戏内面板 › 停止游戏）。"); return false; }
         return true;
     }
 
@@ -44,25 +44,25 @@ final class PackUi {
         try {
             Pack.read(new File(g.packDir));
         } catch (IOException e) {
-            a.error("There is no pack to export: " + e.getMessage());
+            a.error("没有可导出的数据包：" + e.getMessage());
             return;
         }
         pending = g;
-        a.pickFolder(PICK_EXPORT, "Pick the folder for the pack's .zip");
+        a.pickFolder(PICK_EXPORT, "请选择存放数据包 .zip 的文件夹");
     }
 
     static void importPick(MainActivity a, Game g) {
         if (!ready(a, g)) return;
-        new PadFocus.Builder(a).setTitle("Import " + g.name + "'s pack from…")
-                .setItems(new String[] {"A .zip file (made by Export pack…)", "A pack folder (with pack.tsv and shaders/)"}, (d, w) -> {
+        new PadFocus.Builder(a).setTitle("从以下位置导入 " + g.name + " 的数据包")
+                .setItems(new String[] {".zip 压缩包（通过导出数据包生成）", "数据包文件夹（包含 pack.tsv 与 shaders/）"}, (d, w) -> {
                     pending = g;
-                    if (w == 1) { a.pickFolder(PICK_IMPORT_DIR, "Pick the pack folder (the one with pack.tsv and shaders/)"); return; }
-                    Toast.makeText(a, "Pick the pack's .zip file", Toast.LENGTH_LONG).show();
+                    if (w == 1) { a.pickFolder(PICK_IMPORT_DIR, "请选择数据包文件夹（包含 pack.tsv 与 shaders/）"); return; }
+                    Toast.makeText(a, "请选择数据包 .zip 文件", Toast.LENGTH_LONG).show();
                     Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
                     i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse("content://com.android.externalstorage.documents/document/primary%3A"));
                     a.startActivityForResult(i, PICK_IMPORT_ZIP);
                 })
-                .setNegativeButton("Cancel", null).show();
+                .setNegativeButton("取消", null).show();
     }
 
     /**
@@ -79,7 +79,7 @@ final class PackUi {
             else importRun(a, g, new File(im));
             return;
         }
-        a.error("No game of " + id + " in the list.");
+        a.error("列表中没有 " + id + "。");
     }
 
     /** MainActivity.onActivityResult, before a folder's path is read: the .zip picked for Import pack… */
@@ -89,7 +89,7 @@ final class PackUi {
         pending = null;
         if (g == null) return true;
         String p = PathUtil.documentToPath(doc);
-        if (p == null) { a.error("That file is not on this phone's storage by a path the app can read (" + doc + "). Pick it from the phone's storage (☰ › the phone's name), not from Recent or Downloads."); return true; }
+        if (p == null) { a.error("该文件不在本机可读存储路径中（" + doc + "）。请从左侧菜单选择本机存储路径，不要从“最近”或“下载”中选取。"); return true; }
         importRun(a, g, new File(p));
         return true;
     }
@@ -116,37 +116,37 @@ final class PackUi {
     private static void exportRun(MainActivity a, Game g, File dir) {
         if (!ready(a, g)) return;
         File pack = new File(g.packDir);
-        run(a, g, "Exporting " + g.name + "'s pack…", () -> {
+        run(a, g, "正在导出 " + g.name + " 的数据包…", () -> {
             long need = size(pack);
             if (dir.isDirectory() && dir.getUsableSpace() < need + (64L << 20))
-                throw new IOException("the zip needs " + SaveStore.size(need) + ", and " + dir + " has " + SaveStore.size(dir.getUsableSpace()) + " free");
+                throw new IOException("压缩包需要 " + SaveStore.size(need) + "，但 " + dir + " 仅余 " + SaveStore.size(dir.getUsableSpace()) + " 可用空间");
             return PackZip.export(pack, dir);
         }, (r, err) -> {
-            if (err != null) { a.error("No pack was exported: " + err + "\n\nThe pack in " + pack + " was only read."); return; }
+            if (err != null) { a.error("未能导出数据包：" + err + "\n\n位于 " + pack + " 的原数据包仅被读取，未受影响。"); return; }
             File z = (File) r;
-            new PadFocus.Builder(a).setTitle("Pack exported").setMessage(z + "\n\n" + SaveStore.size(z.length()) + ", checked against the pack file by file. Import pack… on another "
-                    + "phone (or after a new install) puts it back.").setPositiveButton("OK", null).show();
+            new PadFocus.Builder(a).setTitle("数据包已导出").setMessage(z + "\n\n大小 " + SaveStore.size(z.length()) + "，已逐个文件校验。可在其他设备或重装应用后通过“导入数据包…”恢复。")
+                    .setPositiveButton("确定", null).show();
         });
     }
 
     private static void importRun(MainActivity a, Game g, File source) {
         if (!ready(a, g)) return;
         File packs = AppStorage.packs(a), target = AppStorage.pack(a, g.titleId);
-        run(a, g, "Importing " + g.name + "'s pack…", () -> {
+        run(a, g, "正在导入 " + g.name + " 的数据包…", () -> {
             long need = size(source);
             if (packs.getParentFile() != null && packs.getParentFile().getUsableSpace() < need + (256L << 20))
-                throw new IOException("the pack needs " + SaveStore.size(need) + ", and the app's storage has " + SaveStore.size(packs.getParentFile().getUsableSpace()) + " free");
+                throw new IOException("数据包需要 " + SaveStore.size(need) + "，但应用存储仅余 " + SaveStore.size(packs.getParentFile().getUsableSpace()) + " 可用空间");
             File remembered = Job.remembered(a);
             if (remembered != null && remembered.isFile()) {
                 Job j = Job.read(remembered);
                 if (SaveStore.same(j.pack(), target) && !"done".equals(j.state()))
-                    throw new IOException("a Prepare job of this game writes to " + target + " (" + j.statusText(false) + "): let it finish, or forget it in its ⋯ Manage, first");
+                    throw new IOException("当前有正在向 " + target + " 写入的构建任务（" + j.statusText(false) + "），请先等待其完成或在管理菜单中遗忘该任务");
             }
             Pack p = PackZip.stage(source, packs, g.titleId);
             try {
                 String bad = PackCheck.blocking(a, p, new File(g.gameDir));
                 if (bad != null) throw new IOException(bad);
-                if (SaveUi.gameRunning(a, g)) throw new IOException(g.name + " was started meanwhile");
+                if (SaveUi.gameRunning(a, g)) throw new IOException(g.name + " 在导入期间已启动运行");
                 PackZip.swapIn(p.dir, target);
             } finally {
                 if (p.dir.exists()) SaveStore.deleteTree(p.dir);
@@ -155,8 +155,8 @@ final class PackUi {
         }, (r, err) -> {
             if (err != null) {
                 int cut = err.indexOf("\n\n");   // a build check's sentence, then the build IDs
-                Ui.explain(a, "Pack not imported", PrepareText.capital(cut > 0 ? err.substring(0, cut) : err) + (err.endsWith(".") ? "" : ".") + " Nothing was changed.",
-                        (cut > 0 ? err.substring(cut + 2) + "\n" : "") + "Pack folder: " + target).setPositiveButton("OK", null).show();
+                Ui.explain(a, "未能导入数据包", PrepareText.capital(cut > 0 ? err.substring(0, cut) : err) + (err.endsWith(".") || err.endsWith("。") ? "" : "。") + "未做任何修改。",
+                        (cut > 0 ? err.substring(cut + 2) + "\n" : "") + "数据包目录：" + target).setPositiveButton("确定", null).show();
                 return;
             }
             String old = Folders.pickedPack(a, g.titleId);
@@ -164,11 +164,11 @@ final class PackUi {
             if (old != null && old.equals(Prefs.folder(a, "pack"))) Prefs.folder(a, "pack", null);
             Folders.setPack(a, g.titleId, target);
             String lp = Pack.libraryProblem(target, g.titleId);
-            String shaders = lp == null ? "It has this app's shader library (" + BuildConfig.NX_DMSH_VK_CHAIN + "): ready to play."
+            String shaders = lp == null ? "包含适配当前应用的着色器库（" + BuildConfig.NX_DMSH_VK_CHAIN + "），已可启动游玩。"
                     : Pack.playableLibrary(target, g.titleId) != null || Pack.legacyLibrary(target, g.titleId) != null
-                    ? "Its shaders are of an older version: the game plays with them while the app updates them, as after an app update." : lp + " The game's card offers what fixes it.";
-            Ui.explain(a, "Pack imported", shaders, "Pack folder: " + target + (old != null ? "\nThe pack folder picked before (" + old + ") is kept as it was; the game now uses this one." : ""))
-                    .setPositiveButton("OK", null).show();
+                    ? "包含旧版本着色器：游戏可直接启动并在后台自动升级着色器。" : lp + " 游戏卡片会提供对应的修复操作。";
+            Ui.explain(a, "数据包已导入", shaders, "数据包目录：" + target + (old != null ? "\n此前指定的数据包目录（" + old + "）保持不变，现已切换使用此目录。" : ""))
+                    .setPositiveButton("确定", null).show();
         });
     }
 

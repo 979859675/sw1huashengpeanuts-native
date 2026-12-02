@@ -41,7 +41,7 @@ import java.util.zip.ZipOutputStream;
 final class Cheats {
     private Cheats() {}
 
-    static final String SECTION_IMPORTED = "Imported: ";
+    static final String SECTION_IMPORTED = "已导入：";
     static final String SUFFIX = " (imported)";
     static final int MAX_FILE = 256 * 1024, MAX_ZIP_FILES = 64;
 
@@ -143,16 +143,16 @@ final class Cheats {
 
     /** Why a file cannot be imported for a game whose main builds are these (null: it can): too large, not text, no build named, another build, no cheat in it */
     static String checkImport(byte[] data, String fileName, Set<String> builds) {
-        if (data.length > MAX_FILE) return "It is larger than " + (MAX_FILE / 1024) + " KB: not a cheat file.";
+        if (data.length > MAX_FILE) return "文件大于 " + (MAX_FILE / 1024) + " KB，不是有效的金手指文件。";
         String text = new String(data, StandardCharsets.UTF_8);
-        if (text.indexOf('\0') >= 0) return "It is not a text file.";
+        if (text.indexOf('\0') >= 0) return "该文件不是纯文本文件。";
         String b = buildOf(text, fileName);
-        if (b == null) return "It does not say which build of the game it is for: name it <build ID>.txt (as Atmosphère cheat files are named) or start it with a line \"build <build ID>\".";
-        if (builds.isEmpty()) return "This game's build ID is not known yet: Prepare the game first.";
-        if (!builds.contains(b)) return "It is for build " + b + "; this game is build " + String.join(", ", builds) + ". Cheats of another build write the wrong places, so it was not imported.";
+        if (b == null) return "未指定适用构建版本：请以 <构建 ID>.txt 命名（如 Atmosphère 金手指文件名），或在首行写明 \"build <构建 ID>\"。";
+        if (builds.isEmpty()) return "尚未获取此游戏的构建 ID：请先执行“准备”。";
+        if (!builds.contains(b)) return "此文件适用于构建版本 " + b + "，而当前游戏为构建版本 " + String.join(", ", builds) + "。版本不匹配的金手指会写入错误内存地址，因此未导入。";
         int n = 0;
         for (Entry e : parse(text)) if (e.toggles()) n++;
-        if (n == 0) return "It holds no cheat ([Name] followed by code lines).";
+        if (n == 0) return "文件中未包含任何金手指项（需要 [名称] 后跟金手指代码行）。";
         return null;
     }
 
@@ -376,27 +376,27 @@ final class Cheats {
         try (ZipInputStream z = new ZipInputStream(in)) {
             for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
                 String n = e.getName();
-                if (e.isDirectory()) { if (n.equals("cheats/")) continue; throw new IOException("Not a cheats export: it holds " + n); }
+                if (e.isDirectory()) { if (n.equals("cheats/")) continue; throw new IOException("不是金手指导出包：包含 " + n); }
                 byte[] b = readMax(z, MAX_FILE);
                 if (n.equals("toggles.json")) {
                     Object o;
-                    try { o = Json.parse(new String(b, StandardCharsets.UTF_8)); } catch (IllegalArgumentException x) { throw new IOException("toggles.json cannot be read: " + x.getMessage()); }
-                    if (!(o instanceof Map)) throw new IOException("toggles.json cannot be read");
+                    try { o = Json.parse(new String(b, StandardCharsets.UTF_8)); } catch (IllegalArgumentException x) { throw new IOException("无法读取 toggles.json：" + x.getMessage()); }
+                    if (!(o instanceof Map)) throw new IOException("无法读取 toggles.json");
                     Map<?, ?> m = (Map<?, ?>) o;
-                    if (!titleId.equals(Json.str(m, "title_id"))) throw new IOException("It is an export of another game (" + Json.str(m, "title_id") + "), not " + titleId + ".");
+                    if (!titleId.equals(Json.str(m, "title_id"))) throw new IOException("这是其他游戏（" + Json.str(m, "title_id") + "）的导出包，而非 " + titleId + "。");
                     c.master = Json.bool(m, "cheats");
                     c.on = new LinkedHashSet<>();
                     Object l = m.get("on");
                     if (l instanceof List) for (Object k : (List<?>) l) if (k instanceof String && !((String) k).isEmpty()) c.on.add((String) k);
                 } else if (n.startsWith("cheats/") && n.indexOf('/', 7) < 0 && n.length() > 7) {
-                    if (c.files.size() >= MAX_ZIP_FILES) throw new IOException("It holds more than " + MAX_ZIP_FILES + " cheat files.");
+                    if (c.files.size() >= MAX_ZIP_FILES) throw new IOException("包含的金手指文件数超过 " + MAX_ZIP_FILES + " 个上限。");
                     String why = checkImport(b, null, builds);
-                    if (why != null) throw new IOException(n.substring(7) + ": " + why);
+                    if (why != null) throw new IOException(n.substring(7) + "：" + why);
                     c.files.put(n.substring(7), b);
-                } else throw new IOException("Not a cheats export: it holds " + n);
+                } else throw new IOException("不是金手指导出包：包含 " + n);
             }
         }
-        if (c.files.isEmpty() && c.on == null) throw new IOException("Not a cheats export: no cheat file and no toggles.json.");
+        if (c.files.isEmpty() && c.on == null) throw new IOException("不是金手指导出包：缺少金手指文件和 toggles.json。");
         return c;
     }
 
@@ -405,7 +405,7 @@ final class Cheats {
         byte[] buf = new byte[8192];
         for (int n; (n = in.read(buf)) > 0; ) {
             o.write(buf, 0, n);
-            if (o.size() > max) throw new IOException("A file in it is larger than " + (max / 1024) + " KB.");
+            if (o.size() > max) throw new IOException("其中存在超过 " + (max / 1024) + " KB 的文件。");
         }
         return o.toByteArray();
     }

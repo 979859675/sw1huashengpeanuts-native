@@ -99,7 +99,7 @@ class WiringTest(unittest.TestCase):
         ask = method(src, '    private void modsNotReady(Game card, Game g, boolean stale) {')
         self.assertIn('ModsSection.due(', ask)   # the build starts when it is due, as the game's page starts it
         self.assertIn('ModsSection.waitText(', ask)
-        self.assertRegex(ask, r'Ui\.confirmDanger\(this, "Play without mods\?", dev\.peanuts\.build\.ModdedBuild\.withoutModsWarning')
+        self.assertRegex(ask, r'Ui\.confirmDanger\(this, "不加载模组启动？", dev\.peanuts\.build\.ModdedBuild\.withoutModsWarning')
         self.assertRegex(ask, r'withoutMods\.add\(g\.gameDir\); launch\(card\); withoutMods\.remove\(g\.gameDir\);')
 
     def test_frontend_and_shortcut_hand_over_to_home(self):
@@ -143,7 +143,7 @@ class WiringTest(unittest.TestCase):
     def test_mods_section_says_play_waits(self):
         src = SECTION.read_text()
         self.assertNotIn('Play starts the game without', src)
-        self.assertIn('Until then Play waits for it.', src)
+        self.assertIn('完成前点击“开始游玩”会提示等待。', src)
 
 
 if __name__ == '__main__':

@@ -13,8 +13,8 @@ final class GameLanguage {
 
     /** The console's language codes, in the order the picker lists them, and their names */
     static final String[] CODES = {"en-US", "en-GB", "ja", "fr", "fr-CA", "de", "it", "es", "es-419", "nl", "pt", "pt-BR", "ru", "ko", "zh-Hans", "zh-Hant", "pl", "th"};
-    static final String[] NAMES = {"English (US)", "English (UK)", "Japanese", "French", "French (Canada)", "German", "Italian", "Spanish (Spain)", "Spanish (Latin America)",
-            "Dutch", "Portuguese", "Portuguese (Brazil)", "Russian", "Korean", "Chinese (Simplified)", "Chinese (Traditional)", "Polish", "Thai"};
+    static final String[] NAMES = {"英语（美国）", "英语（英国）", "日语", "法语", "法语（加拿大）", "德语", "意大利语", "西班牙语（西班牙）", "西班牙语（拉丁美洲）",
+            "荷兰语", "葡萄牙语", "葡萄牙语（巴西）", "俄语", "韩语", "简体中文", "繁体中文", "波兰语", "泰语"};
 
     /** The console's code for a BCP-47 language tag (Locale.toLanguageTag: "fr-FR", "zh-Hant-TW"), null when the console has no such language */
     static String code(String tag) {
@@ -80,10 +80,10 @@ final class GameLanguage {
         return -1;
     }
 
-    /** The setting's value line: "Phone's language · French", "Phone's language · none, English (US)", or the chosen language */
+    /** The setting's value line: "手机系统语言 · 法语", "手机系统语言 · 非主机语言，使用英语（美国）", or the chosen language */
     static String label(String choice, String phoneTag) {
         if (choice != null) return name(choice);
         String c = code(phoneTag);
-        return "Phone's language · " + (c != null ? name(c) : "not a console language, so English (US)");
+        return "手机系统语言 · " + (c != null ? name(c) : "非主机语言，使用英语（美国）");
     }
 }

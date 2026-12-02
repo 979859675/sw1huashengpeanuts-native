@@ -155,9 +155,9 @@ final class Pack {
     /** The build's shaders in plain words, null when they are this app version's; libraryProblem says the same with the folders, for Details */
     static String libraryText(File dir, String titleId) {
         if (libraryProblem(dir, titleId) == null) return null;
-        if (playableLibrary(dir, titleId) != null || legacyLibrary(dir, titleId) != null) return "Its shaders are from an earlier app version. The game plays with them until they are updated.";
-        if (libraryOf(dir) != null) return "Its shaders were made from another version of the app's list for this game. Build makes them again.";
-        return "It has no shaders for this app version yet. Build makes them.";
+        if (playableLibrary(dir, titleId) != null || legacyLibrary(dir, titleId) != null) return "着色器来自旧版应用，完成更新前游戏可继续使用它们运行。";
+        if (libraryOf(dir) != null) return "着色器与当前应用的着色器列表版本不一致，需要重新构建以生成新版着色器。";
+        return "当前应用版本尚无适配的着色器，需要执行构建生成。";
     }
     // PEANUTS end
 

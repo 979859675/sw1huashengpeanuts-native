@@ -217,20 +217,20 @@ public final class BuildsPage {
         LinearLayout h = PUi.row(a);
         h.setGravity(Gravity.CENTER_VERTICAL);
         h.addView(PUi.back(a, v -> close(a)), new LinearLayout.LayoutParams(PUi.dp(a, 44), PUi.dp(a, 44)));
-        TextView t = PUi.text(a, "Builds", 22, R.color.bn_text, 800);
+        TextView t = PUi.text(a, "构建中心", 22, R.color.bn_text, 800);
         t.setAccessibilityHeading(true);
         LinearLayout.LayoutParams tl = PUi.weight();
         tl.setMarginStart(PUi.dp(a, 14));
         h.addView(t, tl);
         boolean busy = BuildPipeline.queueing() || ModBuildPipeline.running() != 0;
         if (busy) {
-            View off = Library.headerAction(a, R.drawable.ic_screens_off, "Screens off", "Screens off while a build runs", null, Haptics.on(Haptics.Word.CLICK, v -> ScreensOff.show(a)));
+            View off = Library.headerAction(a, R.drawable.ic_screens_off, "关闭屏幕", "在构建运行时关闭屏幕", null, Haptics.on(Haptics.Word.CLICK, v -> ScreensOff.show(a)));
             LinearLayout.LayoutParams ol = PUi.wrap();
             ol.setMarginEnd(PUi.dp(a, 12));
             h.addView(off, ol);
         }
-        View set = Library.headerAction(a, R.drawable.ic_settings, "Settings", "Settings: the build folder, Only while charging, Overnight", null,
-                Haptics.on(Haptics.Word.CLICK, v -> dev.nxnative.android.GamePagePort.showSettings(a, "Folders")));
+        View set = Library.headerAction(a, R.drawable.ic_settings, "设置", "设置：构建文件夹、仅充电时构建、夜间自动构建", null,
+                Haptics.on(Haptics.Word.CLICK, v -> dev.nxnative.android.GamePagePort.showSettings(a, "文件夹")));
         h.addView(set, PUi.wrap());
         PUi.add(c, h, 0);
     }
@@ -238,7 +238,7 @@ public final class BuildsPage {
     /** Now and History, as the app's tabs: the chosen one in the accent over a short bar */
     private static void tabs(Activity a, LinearLayout c) {
         LinearLayout row = PUi.row(a);
-        String[] keys = {NOW, HISTORY}, labels = {"Now", "History"};
+        String[] keys = {NOW, HISTORY}, labels = {"当前队列", "历史记录"};
         for (int k = 0; k < keys.length; k++) {
             String key = keys[k];
             boolean on = key.equals(tab);
@@ -259,7 +259,7 @@ public final class BuildsPage {
             t.setClickable(true);
             t.setFocusable(true);
             t.setSelected(on);
-            t.setContentDescription(labels[k] + (on ? ", tab, selected" : ", tab"));
+            t.setContentDescription(labels[k] + (on ? "，标签页，已选中" : "，标签页"));
             t.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> { if (!key.equals(tab)) { tab = key; expanded = null; render(); } }));
             row.addView(t, PUi.wrap());
             keyed.add(t);
@@ -300,9 +300,9 @@ public final class BuildsPage {
         if (!waiting.isEmpty()) upNext(a, c, n, q, waiting);
         if (n == null && waiting.isEmpty()) {
             LinearLayout e = card(a);
-            e.addView(PUi.text(a, "Nothing builds now", 16, R.color.bn_text, 700));
-            PUi.add(e, PUi.small(a, "A game's page builds it, and Build all builds every game that needs it, one after the other. History shows the builds that ended."), 4);
-            Button all = PUi.button(a, "Build all…", PUi.Kind.TONAL, Haptics.on(Haptics.Word.TICK, v -> Library.buildAll(a)));
+            e.addView(PUi.text(a, "当前没有正在构建的任务", 16, R.color.bn_text, 700));
+            PUi.add(e, PUi.small(a, "可在游戏详情页单独构建游戏，或使用“全部构建”按顺序构建所有待处理游戏。“历史记录”中显示已结束的构建。"), 4);
+            Button all = PUi.button(a, "全部构建…", PUi.Kind.TONAL, Haptics.on(Haptics.Word.TICK, v -> Library.buildAll(a)));
             PUi.add(e, all, 12, PUi.wrap());
             keyed.add(all);
             PUi.add(c, e, 14);
@@ -319,12 +319,12 @@ public final class BuildsPage {
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(PUi.dp(a, 14), 0, 0, 0);
-        TextView name = PUi.text(a, n.mods ? n.name + " with mods" : n.name, 17, R.color.bn_text, 800);
+        TextView name = PUi.text(a, n.mods ? n.name + "（含模组）" : n.name, 17, R.color.bn_text, 800);
         name.setMaxLines(2);
         col.addView(name);
         BuildQueue.Item it = n.mods ? null : q.get(n.id);
         String place = it == null ? "" : q.placeText(it);
-        String sub = n.mods ? "Made in Mods & Cheats, apart from the game's own build" : (place.isEmpty() ? "Building" : place) + (n.companion ? ", the companion installs after it" : "");
+        String sub = n.mods ? "在“模组与金手指”中构建，独立于游戏本体构建" : (place.isEmpty() ? "正在构建" : place) + (n.companion ? "，完成后将自动安装双屏伴侣" : "");
         col.addView(PUi.small(a, sub));
         top.addView(col, PUi.weight());
         card.addView(top);
@@ -348,15 +348,15 @@ public final class BuildsPage {
         } else PUi.add(card, PUi.small(a, n.detail), 8);
         LinearLayout buttons = PUi.row(a);
         buttons.setGravity(Gravity.CENTER_VERTICAL);
-        Button pause = n.mods ? null : PUi.button(a, "Pause", PUi.Kind.TONAL, Haptics.on(Haptics.Word.CLICK, v -> { BuildPipeline.pause(a); Toast.makeText(a, "The build pauses after its step. Resume goes on from there.", Toast.LENGTH_LONG).show(); }));
-        Button stop = PUi.button(a, "Stop", pause == null ? PUi.Kind.TONAL : PUi.Kind.SOFT, v -> stopAsk(a, n));
+        Button pause = n.mods ? null : PUi.button(a, "暂停", PUi.Kind.TONAL, Haptics.on(Haptics.Word.CLICK, v -> { BuildPipeline.pause(a); Toast.makeText(a, "构建将在当前步骤完成后暂停，点击“继续”可从此处恢复。", Toast.LENGTH_LONG).show(); }));
+        Button stop = PUi.button(a, "停止", pause == null ? PUi.Kind.TONAL : PUi.Kind.SOFT, v -> stopAsk(a, n));
         if (pause != null) { buttons.addView(pause, PUi.wrap()); keyed.add(pause); }
         LinearLayout.LayoutParams sl = PUi.wrap();
         if (pause != null) sl.setMarginStart(PUi.dp(a, 10));
         buttons.addView(stop, sl);
         keyed.add(stop);
         PUi.add(card, buttons, 14);
-        Button goOn = PUi.button(a, "Go on anyway", PUi.Kind.TONAL, v -> { Haptics.play(v, Haptics.Word.HEAVY); BuildPipeline.goOnAnyway(a); v.setVisibility(View.GONE); });
+        Button goOn = PUi.button(a, "仍要继续", PUi.Kind.TONAL, v -> { Haptics.play(v, Haptics.Word.HEAVY); BuildPipeline.goOnAnyway(a); v.setVisibility(View.GONE); });
         goOn.setVisibility(View.GONE);
         nowGoOn = goOn;
         PUi.add(card, goOn, 10, PUi.wrap());
@@ -428,13 +428,13 @@ public final class BuildsPage {
             else t.setText("");
         }
         boolean hot = BuildPipeline.goOnOffered(n.titleId);
-        String paused = hot ? "Waiting: the phone is hot. It goes on from where it stopped when it has cooled down. If it does not feel hot, tap Go on anyway." : null;
+        String paused = hot ? "等待中：设备温度较高。降温后将从当前进度继续。如果设备并不烫，可点击“仍要继续”。" : null;
         if (nowWait != null) { nowWait.setText(paused); nowWait.setVisibility(paused == null ? View.GONE : View.VISIBLE); }
         if (nowGoOn != null) nowGoOn.setVisibility(hot ? View.VISIBLE : View.GONE);
     }
 
     private static void stopAsk(Activity a, BuildSteps.Now n) {
-        PUi.confirmDanger(a, "Stop the build?", "The build of " + n.name + " stops. What it made so far is kept, and the next build goes on from there.", "Stop", () -> {
+        PUi.confirmDanger(a, "停止构建？", "将停止构建 " + n.name + "。已完成的部分会保留，下次构建将从此处继续。", "停止", () -> {
             Haptics.play(a.getWindow().getDecorView(), Haptics.Word.CLICK);
             if (n.mods) ModBuildPipeline.cancel(a); else BuildPipeline.cancel(a);
         });
@@ -443,12 +443,12 @@ public final class BuildsPage {
     /** The queue is paused: who goes on first, Resume and Stop all */
     private static void paused(Activity a, LinearLayout c, BuildQueue.Item first) {
         LinearLayout card = card(a);
-        card.addView(PUi.text(a, "The build queue is paused", 16, R.color.bn_text, 700));
-        PUi.add(card, PUi.small(a, "Resume goes on with " + first.name() + ", where it stopped."), 4);
+        card.addView(PUi.text(a, "构建队列已暂停", 16, R.color.bn_text, 700));
+        PUi.add(card, PUi.small(a, "点击“继续”将从 " + first.name() + " 中断的位置恢复构建。"), 4);
         LinearLayout b = PUi.row(a);
-        Button go = PUi.button(a, "Resume", PUi.Kind.TONAL, v -> { Haptics.play(v, Haptics.Word.HEAVY); BuildPipeline.release(a); });
+        Button go = PUi.button(a, "继续", PUi.Kind.TONAL, v -> { Haptics.play(v, Haptics.Word.HEAVY); BuildPipeline.release(a); });
         b.addView(go, PUi.wrap());
-        Button stop = PUi.button(a, "Stop all", PUi.Kind.SOFT, v -> stopAllAsk(a));
+        Button stop = PUi.button(a, "全部停止", PUi.Kind.SOFT, v -> stopAllAsk(a));
         LinearLayout.LayoutParams sl = PUi.wrap();
         sl.setMarginStart(PUi.dp(a, 10));
         b.addView(stop, sl);
@@ -457,27 +457,27 @@ public final class BuildsPage {
         keyed.add(stop);
         rowOf.put("now", go);
         PUi.add(c, card, 14);
-        explain(card, () -> show(a, start("paused", "pause", "The build queue is paused", "Nothing starts until Resume. " + first.name() + " goes on first, where it stopped.", null),
-                keys(new String[] {"A", "Resume"}, new String[] {"B", "Home"})));
+        explain(card, () -> show(a, start("paused", "pause", "构建队列已暂停", "在点击“继续”前不会开始新构建。恢复后将优先从 " + first.name() + " 中断的位置继续。", null),
+                keys(new String[] {"A", "继续"}, new String[] {"B", "主页"})));
     }
 
     /** The queue waits before its next game: why, in words, and that it goes on by itself (Go on anyway for heat) */
     private static void waits(Activity a, LinearLayout c, BuildQueue.Item next) {
         String w = BuildPipeline.waitReason();
         LinearLayout card = card(a);
-        card.addView(PUi.text(a, BuildQueue.WAIT_HEAT.equals(w) ? "Waiting: the phone is hot" : BuildQueue.WAIT_BATTERY.equals(w) ? "Waiting: the battery is low"
-                : BuildQueue.WAIT_GAME.equals(w) ? "Waiting: a game is running" : BuildQueue.WAIT_CHARGER.equals(w) ? "Waiting for the charger"
-                : BuildQueue.WAIT_NIGHT.equals(w) ? "Waiting for the night" : "Waiting", 16, R.color.bn_text, 700));
+        card.addView(PUi.text(a, BuildQueue.WAIT_HEAT.equals(w) ? "等待中：设备温度较高" : BuildQueue.WAIT_BATTERY.equals(w) ? "等待中：电量较低"
+                : BuildQueue.WAIT_GAME.equals(w) ? "等待中：游戏正在运行" : BuildQueue.WAIT_CHARGER.equals(w) ? "等待连接充电器"
+                : BuildQueue.WAIT_NIGHT.equals(w) ? "等待进入夜间时段" : "等待中", 16, R.color.bn_text, 700));
         PUi.add(card, PUi.small(a, BuildQueue.waitText(w)), 4);
-        PUi.add(card, PUi.small(a, next.name() + " builds next."), 4);
+        PUi.add(card, PUi.small(a, "下一个将构建：" + next.name() + "。"), 4);
         View first;
         if (BuildQueue.WAIT_HEAT.equals(w)) {
-            Button go = PUi.button(a, "Go on anyway", PUi.Kind.TONAL, v -> { Haptics.play(v, Haptics.Word.HEAVY); BuildPipeline.goOnAnyway(a); });
+            Button go = PUi.button(a, "仍要继续", PUi.Kind.TONAL, v -> { Haptics.play(v, Haptics.Word.HEAVY); BuildPipeline.goOnAnyway(a); });
             PUi.add(card, go, 12, PUi.wrap());
             keyed.add(go);
             first = go;
         } else if (BuildQueue.WAIT_CHARGER.equals(w) || BuildQueue.WAIT_NIGHT.equals(w)) {   // the player's own wait: where to turn it off
-            Button set = PUi.button(a, "Settings", PUi.Kind.TONAL, Haptics.on(Haptics.Word.CLICK, v -> dev.nxnative.android.GamePagePort.showSettings(a, "Builds")));
+            Button set = PUi.button(a, "设置", PUi.Kind.TONAL, Haptics.on(Haptics.Word.CLICK, v -> dev.nxnative.android.GamePagePort.showSettings(a, "构建")));
             PUi.add(card, set, 12, PUi.wrap());
             keyed.add(set);
             first = set;
@@ -488,7 +488,7 @@ public final class BuildsPage {
         }
         rowOf.put("now", first);
         PUi.add(c, card, 14);
-        explain(card, () -> show(a, start("wait", "hourglass", "Waiting", BuildQueue.waitText(w), null), keys(new String[] {"B", "Home"})));
+        explain(card, () -> show(a, start("wait", "hourglass", "等待中", BuildQueue.waitText(w), null), keys(new String[] {"B", "主页"})));
     }
 
     /** The games that wait, in their order: each with its place and time; A or a tap: Build next, Move up, Move down, Remove from queue, Game page */
@@ -496,12 +496,12 @@ public final class BuildsPage {
         LinearLayout card = card(a);
         LinearLayout head = PUi.row(a);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(PUi.text(a, "Up next", 16, R.color.bn_text, 700), PUi.weight());
+        head.addView(PUi.text(a, "即将构建", 16, R.color.bn_text, 700), PUi.weight());
         long wait = BuildQueue.startsIn(BuildPipeline.waitReason(), java.util.Calendar.getInstance());   // a queue that waits for the night starts then, not now
         long total = (n == null || n.left < 0 ? 0 : n.left) + Math.max(0, wait);
         List<Long> each = new ArrayList<>();
         for (BuildQueue.Item i : waiting) { long t = estimate(a, i).total; each.add(t); total += t; }
-        if (wait >= 0) head.addView(PUi.small(a, "All done at about " + android.text.format.DateFormat.getTimeFormat(a).format(new java.util.Date(System.currentTimeMillis() + total))), PUi.wrap());
+        if (wait >= 0) head.addView(PUi.small(a, "预计全部完成时间约 " + android.text.format.DateFormat.getTimeFormat(a).format(new java.util.Date(System.currentTimeMillis() + total))), PUi.wrap());
         card.addView(head);
         for (int k = 0; k < waiting.size(); k++) {
             BuildQueue.Item i = waiting.get(k);
@@ -519,12 +519,12 @@ public final class BuildsPage {
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             col.addView(name);
             String place = q.placeText(i);
-            col.addView(PUi.small(a, (place.isEmpty() ? "Waits" : place) + ", " + aboutShort(each.get(k))));
+            col.addView(PUi.small(a, (place.isEmpty() ? "等待中" : place) + "，" + aboutShort(each.get(k))));
             r.addView(col, PUi.weight());
             moreMark(a, r);
             r.setFocusable(true);
             r.setClickable(true);
-            r.setContentDescription(i.name() + ", " + (place.isEmpty() ? "waits" : place) + ". Build next, move or remove");
+            r.setContentDescription(i.name() + "，" + (place.isEmpty() ? "等待中" : place) + "。可优先构建、调整顺序或移出队列");
             r.setOnClickListener(Haptics.on(Haptics.Word.CLICK, v -> menu(a, q, i)));
             r.setOnLongClickListener(v -> { menu(a, q, i); return true; });
             yOf.put(r, () -> removeAsk(a, i));
@@ -533,14 +533,14 @@ public final class BuildsPage {
             PUi.add(card, r, k == 0 ? 8 : 2);
             String before = k == 0 ? (n != null ? n.name : null) : waiting.get(k - 1).name();
             long t = each.get(k);
-            explain(r, () -> show(a, start("queue:" + i.id, "hourglass", i.name(), (before == null ? "It builds first." : "It builds after " + before + ".") + " It takes "
-                    + BuildTime.about(t).toLowerCase(Locale.ROOT) + ". Build next puts it right after the game that builds now.", place.isEmpty() ? null : "Queued, " + place),
-                    keys(new String[] {"A", "Build next, move or remove"}, new String[] {"Y", "Remove from queue"}, new String[] {"B", "Home"}, new String[] {"L", ""}, new String[] {"R", "Tabs"})));
+            explain(r, () -> show(a, start("queue:" + i.id, "hourglass", i.name(), (before == null ? "将作为首个游戏开始构建。" : "将在 " + before + " 之后开始构建。") + "预计耗时"
+                    + BuildTime.about(t).replaceFirst("^(?:About|约)\\s*", "约 ") + "。“优先构建”可将其直接排到当前构建的游戏之后。", place.isEmpty() ? null : "已加入队列，" + place),
+                    keys(new String[] {"A", "优先构建、调整或移出"}, new String[] {"Y", "移出队列"}, new String[] {"B", "主页"}, new String[] {"L", ""}, new String[] {"R", "切换标签"})));
         }
         LinearLayout foot = PUi.row(a);
-        Button all = PUi.button(a, "Build all…", PUi.Kind.QUIET, Haptics.on(Haptics.Word.TICK, v -> Library.buildAll(a)));
+        Button all = PUi.button(a, "全部构建…", PUi.Kind.QUIET, Haptics.on(Haptics.Word.TICK, v -> Library.buildAll(a)));
         foot.addView(all, PUi.wrap());
-        Button stopAll = PUi.button(a, "Stop all", PUi.Kind.QUIET, v -> stopAllAsk(a));
+        Button stopAll = PUi.button(a, "全部停止", PUi.Kind.QUIET, v -> stopAllAsk(a));
         LinearLayout.LayoutParams sl = PUi.wrap();
         sl.setMarginStart(PUi.dp(a, 12));
         foot.addView(stopAll, sl);
@@ -553,7 +553,7 @@ public final class BuildsPage {
     /** "about 9 min", "about 1 hour 20 minutes" */
     private static String aboutShort(long ms) {
         long min = Math.max(1, Math.round(ms / 60_000.0));
-        return min < 60 ? "about " + min + " min" : BuildTime.about(ms).replace("About ", "about ");
+        return min < 60 ? "约 " + min + " 分钟" : BuildTime.about(ms).replaceFirst("^(?:About|约)\\s*", "约 ");
     }
 
     /** A waiting game's menu: Build next, Move up, Move down, Remove from queue, its game page (only what it can do now) */
@@ -563,27 +563,27 @@ public final class BuildsPage {
         for (int k = 0; k < w.size(); k++) if (w.get(k).id == i.id) at = k;
         List<String> labels = new ArrayList<>();
         List<Runnable> acts = new ArrayList<>();
-        if (at > 0) { labels.add("Build next"); acts.add(() -> BuildPipeline.first(a, i.id)); }
-        if (at > 1) { labels.add("Move up"); acts.add(() -> BuildPipeline.move(a, i.id, -1)); }   // second in line: Build next is the same move
-        if (at >= 0 && at < w.size() - 1) { labels.add("Move down"); acts.add(() -> BuildPipeline.move(a, i.id, 1)); }
-        labels.add("Remove from queue");
+        if (at > 0) { labels.add("优先构建"); acts.add(() -> BuildPipeline.first(a, i.id)); }
+        if (at > 1) { labels.add("上移"); acts.add(() -> BuildPipeline.move(a, i.id, -1)); }   // second in line: Build next is the same move
+        if (at >= 0 && at < w.size() - 1) { labels.add("下移"); acts.add(() -> BuildPipeline.move(a, i.id, 1)); }
+        labels.add("移出队列");
         acts.add(() -> removeAsk(a, i));
-        labels.add("Game page");
+        labels.add("游戏详情");
         acts.add(() -> GameSheet.open(a, i.titleId()));
         focusOn = i.titleId().toUpperCase(Locale.ROOT);
         AlertDialog d = new AlertDialog.Builder(a).setTitle(i.name()).setItems(labels.toArray(new String[0]), (x, k) -> {
             Haptics.play(a.getWindow().getDecorView(), Haptics.Word.TICK);
             acts.get(k).run();
-        }).setNegativeButton("Close", null).create();
+        }).setNegativeButton("关闭", null).create();
         Feel.dialog(d);
         d.show();
     }
 
     private static void removeAsk(Activity a, BuildQueue.Item i) {
-        PUi.confirmDanger(a, "Remove from the queue?", i.name() + " leaves the build queue and is not built. Its files do not change, and Build adds it again.", "Remove", () -> {
+        PUi.confirmDanger(a, "移出队列？", i.name() + " 将离开构建队列且暂不构建。其文件不会被修改，随时可再次点击“构建”加入。", "移出", () -> {
             boolean ok = BuildPipeline.remove(a, i.id);
             Haptics.play(a.getWindow().getDecorView(), ok ? Haptics.Word.CLICK : Haptics.Word.REJECT);
-            if (!ok) Toast.makeText(a, i.name() + " is being built now.", Toast.LENGTH_LONG).show();
+            if (!ok) Toast.makeText(a, i.name() + " 正在构建中。", Toast.LENGTH_LONG).show();
         });
     }
 
@@ -591,9 +591,9 @@ public final class BuildsPage {
         BuildQueue q = BuildPipeline.queue(a);
         BuildQueue.Item r = q.running();
         List<BuildQueue.Item> w = q.waiting();
-        String now = r != null ? "The build of " + r.name() + " stops, and " : "";
-        String rest = w.size() == 1 ? w.get(0).name() + " leaves the queue." : w.size() + " waiting games leave the queue.";
-        PUi.confirmDanger(a, "Stop the build queue?", now + rest + " What is built so far is kept, and Build adds a game again.", "Stop all", () -> {
+        String now = r != null ? "正在停止 " + r.name() + " 的构建，同时" : "";
+        String rest = w.size() == 1 ? w.get(0).name() + " 将移出队列。" : "将有 " + w.size() + " 个等待中的游戏移出队列。";
+        PUi.confirmDanger(a, "停止整个构建队列？", now + rest + "已完成构建的内容会保留，之后可随时重新加入构建。", "全部停止", () -> {
             Haptics.play(a.getWindow().getDecorView(), Haptics.Word.CLICK);
             BuildPipeline.cancelAll(a);
         });
@@ -612,8 +612,8 @@ public final class BuildsPage {
         List<BuildHistory.Record> list = h == null ? new ArrayList<>() : h.list();
         if (list.isEmpty()) {
             LinearLayout e = card(a);
-            e.addView(PUi.text(a, "No builds yet", 16, R.color.bn_text, 700));
-            PUi.add(e, PUi.small(a, "The builds that end on this device show here: how long each one took, and why one stopped and what helps."), 4);
+            e.addView(PUi.text(a, "暂无构建记录", 16, R.color.bn_text, 700));
+            PUi.add(e, PUi.small(a, "本设备上已结束的构建将显示于此，包括耗时、中止原因与处理建议。"), 4);
             e.setFocusable(true);
             keyed.add(e);
             PUi.add(c, e, 14);
@@ -631,7 +631,7 @@ public final class BuildsPage {
                 LinearLayout gh = PUi.row(a);
                 gh.setGravity(Gravity.BOTTOM);
                 gh.addView(PUi.section(a, d), PUi.weight());
-                gh.addView(PUi.small(a, all == 1 ? (ready == 1 ? "Ready" : "Stopped") : ready + " of " + all + " ready"), PUi.wrap());
+                gh.addView(PUi.small(a, all == 1 ? (ready == 1 ? "已就绪" : "已中止") : ready + " / " + all + " 个已就绪"), PUi.wrap());
                 PUi.add(c, gh, k == 0 ? 14 : 18);
                 group = PUi.add(c, PUi.listCard(a), 6);
             }
@@ -644,8 +644,8 @@ public final class BuildsPage {
         Calendar now = Calendar.getInstance(), then = Calendar.getInstance();
         then.setTimeInMillis(t);
         int days = (int) Math.round((startOfDay(now) - startOfDay(then)) / 86_400_000.0);
-        if (days <= 0) return "Today";
-        if (days == 1) return "Yesterday";
+        if (days <= 0) return "今天";
+        if (days == 1) return "昨天";
         if (days < 7) return then.getDisplayName(Calendar.DAY_OF_WEEK, Calendar.LONG, Locale.getDefault());
         return android.text.format.DateFormat.getMediumDateFormat(a).format(new java.util.Date(t));
     }
@@ -671,13 +671,13 @@ public final class BuildsPage {
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(PUi.dp(a, 12), 0, PUi.dp(a, 8), 0);
-        TextView name = PUi.text(a, r.mods ? r.name() + " with mods" : r.name(), 15, R.color.bn_text, 600);
+        TextView name = PUi.text(a, r.mods ? r.name() + "（含模组）" : r.name(), 15, R.color.bn_text, 600);
         name.setSingleLine(true);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         col.addView(name);
         long took = r.ended - r.started;
-        String line = r.ready() ? (took > 0 && r.started > 0 ? "Ready, in " + BuildTime.about(took).replace("About ", "about ") : "Ready")
-                : r.companionOnly() ? "Ready, without its companion" : BuildSteps.shortCause(r.code);
+        String line = r.ready() ? (took > 0 && r.started > 0 ? "已就绪，耗时" + BuildTime.about(took).replaceFirst("^(?:About|约)\\s*", "约 ") : "已就绪")
+                : r.companionOnly() ? "已就绪（未安装双屏伴侣）" : BuildSteps.shortCause(r.code);
         LinearLayout status = PUi.row(a);
         status.setGravity(Gravity.CENTER_VERTICAL);
         if (r.ready() || r.companionOnly()) {
@@ -692,7 +692,7 @@ public final class BuildsPage {
         row.addView(PUi.small(a, android.text.format.DateFormat.getTimeFormat(a).format(new java.util.Date(r.ended))), PUi.wrap());
         row.setFocusable(true);
         row.setClickable(true);
-        row.setContentDescription(r.name() + ", " + line);
+        row.setContentDescription(r.name() + "，" + line);
         LibraryScanner.Title t = GameSheet.titleOf(r.titleId);
         row.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> {
             if (r.ready()) { GameSheet.open(a, r.titleId); return; }
@@ -705,8 +705,8 @@ public final class BuildsPage {
         rowOf.put(key, row);
         if (focusOn != null && focusOn.equalsIgnoreCase(r.titleId) && !rowOf.containsKey(r.titleId.toUpperCase(Locale.ROOT))) rowOf.put(r.titleId.toUpperCase(Locale.ROOT), row);
         box.addView(row);
-        explain(row, () -> show(a, start("history:" + key, r.ready() ? "check" : "warning", r.name(), r.ready() ? line + "." : BuildSteps.cause(r.code, r.message),
-                null), keys(new String[] {"A", r.ready() ? "Game page" : open ? "Close" : "What helps"}, new String[] {"B", "Home"}, new String[] {"L", ""}, new String[] {"R", "Tabs"})));
+        explain(row, () -> show(a, start("history:" + key, r.ready() ? "check" : "warning", r.name(), r.ready() ? line + "。" : BuildSteps.cause(r.code, r.message),
+                null), keys(new String[] {"A", r.ready() ? "游戏详情" : open ? "收起" : "查看解决建议"}, new String[] {"B", "主页"}, new String[] {"L", ""}, new String[] {"R", "切换标签"})));
         if (open) {
             LinearLayout more = new LinearLayout(a);
             more.setOrientation(LinearLayout.VERTICAL);
@@ -739,34 +739,34 @@ public final class BuildsPage {
         if (t != null && lib != null && !r.mods) switch (code) {
             case BuildListener.CANCELLED:
             case BuildListener.STALLED:
-                main.add(PUi.button(a, "Resume", PUi.Kind.TONAL, v -> lib.resumeBuild(t)));
+                main.add(PUi.button(a, "继续", PUi.Kind.TONAL, v -> lib.resumeBuild(t)));
                 break;
             case BuildListener.OUT_OF_SPACE:
-                main.add(PUi.button(a, "Free up space", PUi.Kind.TONAL, v -> {
+                main.add(PUi.button(a, "释放空间", PUi.Kind.TONAL, v -> {
                     Haptics.play(v, Haptics.Word.CLICK);
                     try { a.startActivity(new Intent(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS)); }
-                    catch (RuntimeException e) { Toast.makeText(a, "Open Settings › Library › Storage to free some space.", Toast.LENGTH_LONG).show(); }
+                    catch (RuntimeException e) { Toast.makeText(a, "请打开“设置 › 游戏库 › 存储空间”以清理可用空间。", Toast.LENGTH_LONG).show(); }
                 }));
-                main.add(PUi.button(a, "Retry", PUi.Kind.TONAL, v -> lib.resumeBuild(t)));
+                main.add(PUi.button(a, "重试", PUi.Kind.TONAL, v -> lib.resumeBuild(t)));
                 break;
             case BuildListener.ADDON_MISSING:
                 if (nup && PeanutsPrefs.addonDirs(a).isEmpty() && !GameSheet.dlcFound(t))
-                    main.add(PUi.button(a, "Add a DLC folder", PUi.Kind.TONAL, Haptics.on(Haptics.Word.TICK, v -> LibraryFolders.pick(a, dev.peanuts.folders.FolderKinds.ADDONS, false))));
+                    main.add(PUi.button(a, "添加 DLC 文件夹", PUi.Kind.TONAL, Haptics.on(Haptics.Word.TICK, v -> LibraryFolders.pick(a, dev.peanuts.folders.FolderKinds.ADDONS, false))));
                 else if (nup && GameSheet.dlcFound(t))
-                    main.add(PUi.button(a, "Import again with DLC", PUi.Kind.TONAL, Haptics.on(Haptics.Word.TICK, v -> GameSheet.importAgain(a, lib, t, CompanionPort.forTitle(Library.catalogNow(), t.titleId), null))));
-                else if (!inArea) main.add(PUi.button(a, "Open the game page", PUi.Kind.TONAL, Haptics.on(Haptics.Word.CLICK, v -> GameSheet.open(a, t.titleId))));
-                main.add(PUi.button(a, "Try anyway", PUi.Kind.SOFT, v -> PUi.confirmDanger(a, "Try anyway?", "This builds " + t.name + " without the shaders that come with its DLC. "
-                        + "The base game runs, and what the DLC adds is drawn without them. Import again with DLC makes them later. "
-                        + "Your game files and saves do not change.", "Try anyway", () -> lib.tryAnyway(t))));
+                    main.add(PUi.button(a, "连同 DLC 重新导入", PUi.Kind.TONAL, Haptics.on(Haptics.Word.TICK, v -> GameSheet.importAgain(a, lib, t, CompanionPort.forTitle(Library.catalogNow(), t.titleId), null))));
+                else if (!inArea) main.add(PUi.button(a, "打开游戏详情页", PUi.Kind.TONAL, Haptics.on(Haptics.Word.CLICK, v -> GameSheet.open(a, t.titleId))));
+                main.add(PUi.button(a, "仍要尝试", PUi.Kind.SOFT, v -> PUi.confirmDanger(a, "仍要尝试？", "将在不含 DLC 着色器的情况下构建 " + t.name + "。"
+                        + "游戏本体可正常运行，但 DLC 新增内容渲染时可能缺少预编译着色器。后续仍可通过“连同 DLC 重新导入”补全。"
+                        + "不会修改你的游戏文件或存档。", "仍要尝试", () -> lib.tryAnyway(t))));
                 break;
             case BuildListener.FILE_MISSING:
             case BuildListener.FILE_DAMAGED:
             case BuildListener.WRONG_VERSION:
             case BuildListener.INVALID_DUMP:
-                if (!inArea) main.add(PUi.button(a, "Open the game page", PUi.Kind.TONAL, Haptics.on(Haptics.Word.CLICK, v -> GameSheet.open(a, t.titleId))));
+                if (!inArea) main.add(PUi.button(a, "打开游戏详情页", PUi.Kind.TONAL, Haptics.on(Haptics.Word.CLICK, v -> GameSheet.open(a, t.titleId))));
                 break;
             default:
-                main.add(PUi.button(a, "Retry", PUi.Kind.TONAL, Haptics.on(Haptics.Word.CLICK, v -> lib.resumeBuild(t))));
+                main.add(PUi.button(a, "重试", PUi.Kind.TONAL, Haptics.on(Haptics.Word.CLICK, v -> lib.resumeBuild(t))));
         }
         if (!main.isEmpty()) {
             LinearLayout row = PUi.row(a);
@@ -782,11 +782,11 @@ public final class BuildsPage {
         LinearLayout quiet = PUi.row(a);
         quiet.setGravity(Gravity.CENTER_VERTICAL);
         List<View> q = new ArrayList<>();
-        q.add(PUi.button(a, "Share build log", PUi.Kind.QUIET, Haptics.on(Haptics.Word.TICK, v -> BuildLogUi.shareLog(a, r.titleId, r.name(), null, null))));
+        q.add(PUi.button(a, "分享构建日志", PUi.Kind.QUIET, Haptics.on(Haptics.Word.TICK, v -> BuildLogUi.shareLog(a, r.titleId, r.name(), null, null))));
         boolean pageThere = false;   // a main button opens the game page already
-        for (View m : main) if (m instanceof TextView && "Open the game page".contentEquals(((TextView) m).getText())) pageThere = true;
-        if (!inArea && t != null && !pageThere) q.add(PUi.button(a, "Game page", PUi.Kind.QUIET, Haptics.on(Haptics.Word.CLICK, v -> GameSheet.open(a, r.titleId))));
-        if (!inArea) q.add(PUi.button(a, "Dismiss", PUi.Kind.QUIET, Haptics.on(Haptics.Word.TICK, v -> { expanded = null; BuildPipeline.dismiss(a, r); })));
+        for (View m : main) if (m instanceof TextView && "打开游戏详情页".contentEquals(((TextView) m).getText())) pageThere = true;
+        if (!inArea && t != null && !pageThere) q.add(PUi.button(a, "游戏详情", PUi.Kind.QUIET, Haptics.on(Haptics.Word.CLICK, v -> GameSheet.open(a, r.titleId))));
+        if (!inArea) q.add(PUi.button(a, "忽略", PUi.Kind.QUIET, Haptics.on(Haptics.Word.TICK, v -> { expanded = null; BuildPipeline.dismiss(a, r); })));
         for (int k = 0; k < q.size(); k++) {
             LinearLayout.LayoutParams lp = PUi.wrap();
             if (k > 0) lp.setMarginStart(PUi.dp(a, 12));
@@ -837,20 +837,20 @@ public final class BuildsPage {
         if (a == null) return;
         BuildSteps.Now n = BuildSteps.now(a);
         int waiting = BuildPipeline.queue(a).waiting().size();
-        String text = n != null ? n.name + " builds now" + (waiting == 0 ? "." : waiting == 1 ? ", and 1 game waits." : ", and " + waiting + " games wait.")
-                : waiting > 0 ? waiting + (waiting == 1 ? " game waits." : " games wait.") : "Nothing builds now. History shows the builds that ended.";
-        show(a, start("page", "build", "Builds", text, null), keys(new String[] {"B", "Home"}, new String[] {"L", ""}, new String[] {"R", "Tabs"}));
+        String text = n != null ? "正在构建 " + n.name + (waiting == 0 ? "。" : "，另有 " + waiting + " 个游戏等待中。")
+                : waiting > 0 ? waiting + " 个游戏等待构建。" : "当前没有正在构建的任务。“历史记录”中显示已结束的构建。";
+        show(a, start("page", "build", "构建中心", text, null), keys(new String[] {"B", "主页"}, new String[] {"L", ""}, new String[] {"R", "切换标签"}));
     }
 
     private static void explainRunning(Activity a) {
         BuildSteps.Now n = BuildSteps.now(a);
         if (n == null) { explainPage(); return; }
-        String step = n.stage >= 0 ? BuildSteps.NAMES[n.stage] : "Starting";
+        String step = n.stage >= 0 ? BuildSteps.NAMES[n.stage] : "准备开始";
         String left = BuildTime.leftWords(n.left);
-        BottomScreen.Explain e = start("running", "build", n.mods ? n.name + " with mods" : n.name, n.mods ? n.detail
-                : step + (n.stagePercent >= 0 ? ", " + n.stagePercent + " % of this step" : "") + ". " + (left.isEmpty() ? "" : left + ". ")
-                + "Before each game the queue waits while the phone is hot, the battery is low or a game runs. It goes on with the screens off.", n.percent + " %");
-        show(a, e, keys(new String[] {"A", "Game page"}, new String[] {"Y", "Stop"}, new String[] {"B", "Home"}, new String[] {"L", ""}, new String[] {"R", "Tabs"}));
+        BottomScreen.Explain e = start("running", "build", n.mods ? n.name + "（含模组）" : n.name, n.mods ? n.detail
+                : step + (n.stagePercent >= 0 ? "，当前步骤已完成 " + n.stagePercent + " %。" : "。") + (left.isEmpty() ? "" : left + "。")
+                + "每个游戏开始前，若设备过热、电量低或游戏正在运行，队列会自动等待；熄屏后仍将继续构建。", n.percent + " %");
+        show(a, e, keys(new String[] {"A", "游戏详情"}, new String[] {"Y", "停止"}, new String[] {"B", "主页"}, new String[] {"L", ""}, new String[] {"R", "切换标签"}));
     }
 
     private static BottomScreen.Explain start(Object key, String icon, String title, String text, CharSequence value) {
@@ -858,7 +858,7 @@ public final class BuildsPage {
         e.key = "builds:" + key;
         e.icon = icon;
         e.title = title;
-        e.place = NOW.equals(tab) ? "Builds, now" : "Builds, history";
+        e.place = NOW.equals(tab) ? "构建中心 › 当前队列" : "构建中心 › 历史记录";
         e.text = text == null ? "" : text;
         e.value = value;
         return e;

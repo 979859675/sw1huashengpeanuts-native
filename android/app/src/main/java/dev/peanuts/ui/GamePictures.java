@@ -85,23 +85,23 @@ public final class GamePictures {
     /** "ES-DE" or "Cocoon" when the frontend's picture is the one shown, else null */
     private static String frontendOf(String m) { return m != null && m.startsWith(FRONTEND) ? m.split("\t", 3)[1] : null; }
 
-    /** The group at the top of Game options (GamePage): Cover and Banner, each opening its choice */
+    /** 游戏选项 › 图片（GamePage）：封面与横幅设置入口 */
     static void rows(Activity a, LinearLayout body, String id, Runnable again) {
-        PUi.add(body, PUi.section(a, "Pictures"), body.getChildCount() == 0 ? 6 : 18);
+        PUi.add(body, PUi.section(a, "图片"), body.getChildCount() == 0 ? 6 : 18);
         LinearLayout card = PUi.add(body, PUi.listCard(a), 6);
         String cf = frontendOf(mark(from(a, id, "cover"))), bf = frontendOf(mark(from(a, id, "banner")));
-        PUi.Setting cover = new PUi.Setting(a, "", "Cover", Haptics.on(Haptics.Word.TICK, v -> coverChoice(a, id, again)))
-                .value(cf != null ? "From " + cf : ownCover(a, id) ? "Your picture" : "From the game").chevron(a);
+        PUi.Setting cover = new PUi.Setting(a, "", "封面", Haptics.on(Haptics.Word.TICK, v -> coverChoice(a, id, again)))
+                .value(cf != null ? "来自 " + cf : ownCover(a, id) ? "自定义图片" : "使用游戏自带封面").chevron(a);
         look(cover.view, "picture");
         card.addView(cover.view);
-        String where = ", behind both screens in Game art";
-        PUi.Setting banner = new PUi.Setting(a, "", "Banner", Haptics.on(Haptics.Word.TICK, v -> bannerChoice(a, id, again)))
-                .value(!banner(a, id).isFile() ? "None" : (bf != null ? "From " + bf : "Your picture") + where).chevron(a);
+        String where = "，在游戏图鉴视图中显示于双屏背景";
+        PUi.Setting banner = new PUi.Setting(a, "", "横幅", Haptics.on(Haptics.Word.TICK, v -> bannerChoice(a, id, again)))
+                .value(!banner(a, id).isFile() ? "无" : (bf != null ? "来自 " + bf : "自定义图片") + where).chevron(a);
         look(banner.view, "screen_landscape");
         card.addView(banner.view);
         PUi.add(body, PUi.small(a, PeanutsPrefs.mediaDirs(a).isEmpty()
-                ? "Pictures from this device. They stay in the app and only change how the game is shown. Settings › Library › Add folder › Frontend pictures takes them from ES-DE or Cocoon."
-                : "Your frontend's pictures come first. A picture you choose here stays until you fetch from the frontend again."), 6);
+                ? "从本设备选取图片。文件仅保存在应用内，只用于改变游戏在应用内的展示样式。可在“设置 › 游戏库 › 添加文件夹 › 前端图片文件夹”直接读取 ES-DE 或 Cocoon 刮削的图片。"
+                : "默认优先显示前端文件夹中的图片。在此自定义选取图片后将保持不变，直到点击“重新从前端获取”。"), 6);
     }
 
     /** A row in the game page's measures, with one of the app's icons (as CheatsPage's rows) */
@@ -121,13 +121,13 @@ public final class GamePictures {
         Icons.tile((android.widget.TextView) tile, icon);
     }
 
-    private static final String FETCH = "Fetch from the frontend again";
+    private static final String FETCH = "重新从前端获取";
 
     private static void coverChoice(Activity a, String id, Runnable again) {
-        List<String> items = new ArrayList<>(Collections.singletonList("Choose a picture…"));
+        List<String> items = new ArrayList<>(Collections.singletonList("选择图片…"));
         if (!PeanutsPrefs.mediaDirs(a).isEmpty()) items.add(FETCH);
-        if (ownCover(a, id)) items.add("From the game");
-        new AlertDialog.Builder(a).setTitle("Cover").setItems(items.toArray(new String[0]), (d, which) -> {
+        if (ownCover(a, id)) items.add("使用游戏自带封面");
+        new AlertDialog.Builder(a).setTitle("封面").setItems(items.toArray(new String[0]), (d, which) -> {
             String w = items.get(which);
             if (which == 0) pick(a, id, REQ_COVER);
             else if (w.equals(FETCH)) fetch(a, id, true, again);
@@ -136,10 +136,10 @@ public final class GamePictures {
     }
 
     private static void bannerChoice(Activity a, String id, Runnable again) {
-        List<String> items = new ArrayList<>(Collections.singletonList("Choose a picture…"));
+        List<String> items = new ArrayList<>(Collections.singletonList("选择图片…"));
         if (!PeanutsPrefs.mediaDirs(a).isEmpty()) items.add(FETCH);
-        if (banner(a, id).isFile()) items.add("Remove");
-        new AlertDialog.Builder(a).setTitle("Banner").setItems(items.toArray(new String[0]), (d, which) -> {
+        if (banner(a, id).isFile()) items.add("移除");
+        new AlertDialog.Builder(a).setTitle("横幅").setItems(items.toArray(new String[0]), (d, which) -> {
             String w = items.get(which);
             if (which == 0) pick(a, id, REQ_BANNER);
             else if (w.equals(FETCH)) fetch(a, id, false, again);
@@ -147,11 +147,11 @@ public final class GamePictures {
         }).show();
     }
 
-    /** "Fetch from the frontend again": the frontend's picture now, whatever was chosen before; when it has none yet, a note and nothing changes */
+    /** 重新从前端获取对应封面或横幅 */
     private static void fetch(Activity a, String id, boolean cover, Runnable again) {
         boolean[] found = {false};
         work(a, () -> {
-            if (!found[0]) Toast.makeText(a, "No " + (cover ? "cover" : "banner") + " for this game in your frontend yet.", Toast.LENGTH_LONG).show();
+            if (!found[0]) Toast.makeText(a, "前端图片文件夹中暂未找到该游戏的" + (cover ? "封面" : "横幅") + "。", Toast.LENGTH_LONG).show();
             if (again != null) again.run();
         }, () -> {
             LibraryScanner.Title game = null;
@@ -242,7 +242,7 @@ public final class GamePictures {
         pendingAgain = GamePage.again();
         PeanutsPrefs.pictureFor(a, id);   // Android may make the app anew while the picker shows
         try { a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), request); }
-        catch (android.content.ActivityNotFoundException e) { Toast.makeText(a, "No app on this device can pick a picture.", Toast.LENGTH_LONG).show(); }
+        catch (android.content.ActivityNotFoundException e) { Toast.makeText(a, "当前设备没有可用的图片选择器。", Toast.LENGTH_LONG).show(); }
     }
 
     /** MainActivity.onActivityResult through LibrarySettings.result: the picked picture becomes the game's cover or banner */
@@ -260,7 +260,7 @@ public final class GamePictures {
                 if (request == REQ_COVER) setCover(a, id, in); else setBanner(a, id, in);
                 mark(from(a, id, request == REQ_COVER ? "cover" : "banner"), "own");   // the player's own: the frontend's no longer replaces it
             }
-        }, "That file is not a picture this phone can read.");
+        }, "无法读取此图片文件。");
         return true;
     }
 

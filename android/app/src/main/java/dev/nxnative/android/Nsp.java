@@ -59,13 +59,13 @@ final class Nsp {
         Refused(String plain, String detail, Throwable cause) { super(detail, cause); this.plain = plain; }
     }
 
-    static final String ENCRYPTED = "This NSP is encrypted. The app reads only the plain NSPs that NSP Box writes (it has no keys and needs none). "
-            + "Make the NSP with NSP Box, or use a .nup or a dump folder.";
-    static final String NOT_NSP = "This file is not an NSP (it has no NSP header), although its name ends in .nsp. It may be another kind of file, or a download that did not finish.";
-    static final String CUT_OFF = "This NSP is incomplete or damaged (the file ends too early or its tables are wrong). Copy or download it again, and check the file's size.";
-    static final String DLC_ONLY = "This NSP holds only DLC, no game. Add the game's own NSP (or .nup); the DLC is found beside it when they are in the same folder.";
-    static final String NOT_PACKAGE = "This is not an NSP Box package: it has no content metadata. Only the plain NSPs that NSP Box writes are read.";
-    static final String PATCH = "This NSP is an update patch, not a complete game. NSP Box's game NSPs are complete (the update is already in them): use one of those.";
+    static final String ENCRYPTED = "此 NSP 文件已加密。本应用仅支持由 NSP Box 导出的未加密 NSP（无需也不内置密钥）。"
+            + "请使用 NSP Box 重新打包，或改用 .nup 文件或游戏转储文件夹。";
+    static final String NOT_NSP = "此文件虽然以 .nsp 结尾，但不是有效的 NSP 文件（缺少 NSP 文件头）。可能是其他格式文件或尚未下载完整。";
+    static final String CUT_OFF = "此 NSP 文件不完整或已损坏（文件提前结束或文件头表异常）。请重新复制或下载，并核对文件大小。";
+    static final String DLC_ONLY = "此 NSP 仅包含 DLC，不含游戏本体。请先添加游戏本体的 NSP（或 .nup），位于同一文件夹内的 DLC 会被自动识别。";
+    static final String NOT_PACKAGE = "此文件不是有效的 NSP Box 安装包（缺少内容元数据）。仅支持由 NSP Box 生成的未加密 NSP。";
+    static final String PATCH = "此 NSP 只是更新补丁，并非完整游戏。NSP Box 生成的游戏 NSP 已包含更新内容：请改用完整游戏 NSP。";
 
     private static byte[] rd(Nup.Source r, long off, long n, String what) throws IOException {
         need(off >= 0 && n >= 0 && off <= r.size && n <= r.size - off && n < Integer.MAX_VALUE - 16, what + ": a read outside the file");

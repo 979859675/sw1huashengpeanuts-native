@@ -30,7 +30,7 @@ public final class HomeViewsJvmTest {
         StringBuilder order = new StringBuilder();
         int v = GRID;
         for (int i = 0; i < 6; i++) { order.append(HomeViews.NAMES[v]).append(' '); v = HomeViews.next(v); }
-        check("View presses", order.toString().trim(), "Grid Row Compact Carousel Covers Grid");
+        check("View presses", order.toString().trim(), "网格 横列 紧凑 轮播 封面 网格");
         check("a broken value goes on from Grid", HomeViews.next(9), ROW);
         check("strips", HomeViews.shelf(ROW) + "," + HomeViews.shelf(CAROUSEL) + "," + HomeViews.shelf(GRID) + "," + HomeViews.shelf(COVERS), "true,true,false,false");
 
@@ -114,13 +114,13 @@ public final class HomeViewsJvmTest {
 
         // words
         long now = System.currentTimeMillis();
-        check("never", HomeViews.played(0, now), "Not played");
-        check("today", HomeViews.played(now - 60_000, now), "Played today");
-        check("yesterday", HomeViews.played(now - 86_400_000L, now), "Played yesterday");
-        check("days", HomeViews.played(now - 3 * 86_400_000L, now), "Played 3 days ago");
-        check("play time", String.join("|", HomeViews.playLine(13_380_000L, 420_000L)), "3 h 43 min| played|7 min| last time");
-        check("no last run", String.join("|", HomeViews.playLine(720_000L, 0)), "12 min| played||");
-        check("never played", HomeViews.playShort(0) + "," + String.join("", HomeViews.playLine(0, 0)).isEmpty(), "Not played,true");
+        check("never", HomeViews.played(0, now), "尚未游玩");
+        check("today", HomeViews.played(now - 60_000, now), "今天玩过");
+        check("yesterday", HomeViews.played(now - 86_400_000L, now), "昨天玩过");
+        check("days", HomeViews.played(now - 3 * 86_400_000L, now), "3 天前玩过");
+        check("play time", String.join("|", HomeViews.playLine(13_380_000L, 420_000L)), "3 小时 43 分钟| 累计游玩|7 分钟| 上次游玩");
+        check("no last run", String.join("|", HomeViews.playLine(720_000L, 0)), "12 分钟| 累计游玩||");
+        check("never played", HomeViews.playShort(0) + "," + String.join("", HomeViews.playLine(0, 0)).isEmpty(), "尚未游玩,true");
         check("tape letters grow", HomeViews.tapeText(159) + "," + HomeViews.tapeText(120) + "," + HomeViews.tapeText(82), "11.925,9.0,9.0");
         check("tape under 72 dp: peanuts only", HomeViews.tapeText(56), 0.0);
         check("tape at most 12", HomeViews.tapeText(300), 12.0);

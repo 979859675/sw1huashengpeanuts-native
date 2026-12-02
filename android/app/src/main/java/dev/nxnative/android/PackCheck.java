@@ -39,9 +39,9 @@ final class PackCheck {
      */
     static String blocking(Context c, Pack p, File game) {
         String m = p.unfinishedModule();
-        if (m != null) return "The pack's game code is unfinished (" + m + ".android.key is missing: an update of the pack was stopped part way). Prepare again finishes it (a few minutes; shaders are kept).";
+        if (m != null) return "构建包的游戏代码尚未完成（缺少 " + m + ".android.key：构建包更新曾中途停止）。再次执行“准备”即可完成（需数分钟；已生成的着色器会保留）。";
         Job j = rewriting(c, p.dir, game, p.titleId);
-        if (j != null) return "The pack's game code is being rewritten (" + j.name() + ": " + j.statusText(false) + "). Let preparing finish first.";
+        if (j != null) return "构建包的游戏代码正在重写中（" + j.name() + "：" + j.statusText(false) + "），请先等待准备完成。";
         return build(p, game);
     }
 

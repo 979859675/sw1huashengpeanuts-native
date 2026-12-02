@@ -132,7 +132,7 @@ public final class Companions {
             Throwable c = e.getCause();
             if (c instanceof IOException) throw (IOException) c;
             android.util.Log.w("peanuts", "companions: install: " + (e.getCause() != null ? e.getCause() : e));   // the raw words for the log; the player reads the sentence
-            throw new IOException("The dual-screen companion could not be installed because of a problem in the app.\n" + (c != null ? c : e), e);
+            throw new IOException("由于应用内部错误，无法安装双屏伴侣。\n" + (c != null ? c : e), e);
         }
     }
 
@@ -147,7 +147,7 @@ public final class Companions {
             Throwable c = e.getCause();
             if (c instanceof IOException) throw (IOException) c;
             android.util.Log.w("peanuts", "companions: remove: " + (e.getCause() != null ? e.getCause() : e));   // the raw words for the log; the player reads the sentence
-            throw new IOException("The dual-screen companion could not be removed because of a problem in the app.\n" + (c != null ? c : e), e);
+            throw new IOException("由于应用内部错误，无法移除双屏伴侣。\n" + (c != null ? c : e), e);
         }
     }
 

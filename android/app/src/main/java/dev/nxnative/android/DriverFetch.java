@@ -70,16 +70,16 @@ final class DriverFetch {
         c.setReadTimeout(30000);
         c.setInstanceFollowRedirects(true);   // release assets redirect to GitHub's object storage (https to https)
         int code = c.getResponseCode();
-        if (code == 403 || code == 429) { c.disconnect(); throw new Failure("GitHub rate limit, try again later"); }
-        if (code != 200) { c.disconnect(); throw new Failure("GitHub answered HTTP " + code); }
+        if (code == 403 || code == 429) { c.disconnect(); throw new Failure("GitHub 请求过于频繁，请稍后再试"); }
+        if (code != 200) { c.disconnect(); throw new Failure("GitHub 返回 HTTP " + code); }
         return c;
     }
 
     private static String why(Throwable e) {
-        if (e instanceof UnknownHostException || e instanceof ConnectException) return "No network (cannot reach GitHub)";
-        if (e instanceof SocketTimeoutException) return "No network (GitHub did not answer in time)";
+        if (e instanceof UnknownHostException || e instanceof ConnectException) return "网络不可用（无法连接 GitHub）";
+        if (e instanceof SocketTimeoutException) return "网络超时（GitHub 未能及时响应）";
         if (e instanceof Failure) return e.getMessage();
-        if (e instanceof JSONException) return "GitHub's answer could not be read: " + e.getMessage();
+        if (e instanceof JSONException) return "无法解析 GitHub 返回内容：" + e.getMessage();
         return e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();   // GpuDriver.install's reasons (no meta.json, …)
     }
 
@@ -108,13 +108,13 @@ final class DriverFetch {
 
     /** Downloads the asset into the cache, installs it and returns the driver (network: call off the UI thread) */
     static GpuDriver.Info fetch(Activity a, Asset as) throws IOException {
-        if (as.size > MAX_ZIP) throw new Failure("the zip is larger than 512 MB: not a driver package");
+        if (as.size > MAX_ZIP) throw new Failure("压缩包超过 512 MB：不是有效的驱动程序包");
         File tmp = File.createTempFile("driver-", ".zip", a.getCacheDir());
         try {
             HttpsURLConnection c = open(as.url, "application/octet-stream");
             try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(tmp)) {
                 byte[] b = new byte[1 << 16]; long n = 0; int k;
-                while ((k = in.read(b)) > 0) { if ((n += k) > MAX_ZIP) throw new Failure("the download is larger than 512 MB: not a driver package"); out.write(b, 0, k); }
+                while ((k = in.read(b)) > 0) { if ((n += k) > MAX_ZIP) throw new Failure("下载文件超过 512 MB：不是有效的驱动程序包"); out.write(b, 0, k); }
             } finally { c.disconnect(); }
             try (InputStream in = new FileInputStream(tmp)) { return GpuDriver.install(a, in, as.name.replaceAll("(?i)(\\.adpkg)?\\.zip$", "")); }
         } finally { tmp.delete(); }
@@ -132,13 +132,13 @@ final class DriverFetch {
     static void dialog(Activity a, int request) {
         String[] labels = new String[REPOS.length];
         for (int k = 0; k < REPOS.length; k++) labels[k] = REPOS[k][1] + "\n  github.com/" + REPOS[k][0];
-        new PadFocus.Builder(a).setTitle("Download a driver (GitHub releases)")
+        new PadFocus.Builder(a).setTitle("下载 GPU 驱动（GitHub Releases）")
                 .setItems(labels, (d, w) -> releases(a, REPOS[w][0], request))
-                .setNegativeButton("Cancel", null).show();
+                .setNegativeButton("取消", null).show();
     }
 
     private static void releases(Activity a, String repo, int request) {
-        AlertDialog wait = busy(a, "Reading the releases of " + repo + "…");
+        AlertDialog wait = busy(a, "正在获取 " + repo + " 的发布列表…");
         new Thread(() -> {
             List<Asset> l = null; String err = null;
             try { l = list(repo); } catch (Throwable e) { err = why(e); }   // nothing on this thread may end the app
@@ -146,19 +146,19 @@ final class DriverFetch {
             UI.post(() -> {
                 if (gone(a)) return;
                 wait.dismiss();
-                if (fail != null) { Toast.makeText(a, repo + ": " + fail, Toast.LENGTH_LONG).show(); return; }
-                if (got.isEmpty()) { Toast.makeText(a, repo + ": no .zip assets in its releases", Toast.LENGTH_LONG).show(); return; }
+                if (fail != null) { Toast.makeText(a, repo + "：" + fail, Toast.LENGTH_LONG).show(); return; }
+                if (got.isEmpty()) { Toast.makeText(a, repo + "：发布中没有 .zip 文件", Toast.LENGTH_LONG).show(); return; }
                 String[] labels = new String[got.size()];
                 for (int k = 0; k < got.size(); k++) labels[k] = got.get(k).label();
                 new PadFocus.Builder(a).setTitle(repo)
                         .setItems(labels, (d, w) -> download(a, got.get(w), request))
-                        .setNegativeButton("Back", (d, w) -> dialog(a, request)).show();
+                        .setNegativeButton("返回", (d, w) -> dialog(a, request)).show();
             });
         }, "driver-list").start();
     }
 
     private static void download(Activity a, Asset as, int request) {
-        AlertDialog wait = busy(a, "Downloading " + as.name + "…");
+        AlertDialog wait = busy(a, "正在下载 " + as.name + "…");
         new Thread(() -> {
             GpuDriver.Info i = null; String err = null;
             try { i = fetch(a, as); } catch (Throwable e) { err = why(e); }   // a damaged zip throws unchecked exceptions too (DriverZip turns them into reasons)
@@ -167,8 +167,8 @@ final class DriverFetch {
             UI.post(() -> {
                 if (gone(a)) return;
                 wait.dismiss();
-                if (fail != null) { Toast.makeText(a, "Not installed: " + fail, Toast.LENGTH_LONG).show(); return; }
-                Toast.makeText(a, "Installed and picked " + got.label(), Toast.LENGTH_LONG).show();
+                if (fail != null) { Toast.makeText(a, "安装失败：" + fail, Toast.LENGTH_LONG).show(); return; }
+                Toast.makeText(a, "已安装并选用 " + got.label(), Toast.LENGTH_LONG).show();
                 GpuDriver.dialog(a, request);
             });
         }, "driver-download").start();

@@ -34,16 +34,16 @@ final class StorageScan {
     private StorageScan() {}
 
     enum Kind {
-        OLD_SHADERS("Old shader library versions", true, "Libraries of earlier app versions in packs that already have this version's library."),
-        UNFINISHED("Unfinished copies and imports", true, "Left by a copy, pack import, driver install or restamp that was stopped part way."),
-        DOWNLOADS("Downloads", true, "Update and driver downloads left in the cache."),
-        FILEBACK("RAM saver files", true, "Memory files a game left behind when it was stopped."),
-        OLD_LOGS("Old logs", true, "Run logs, except the newest of each game."),
-        GAME_TEMP("Game temporary files", false, "Each game's temporary folder and pipeline cache. They come back as you play; the first minutes may stutter again."),
-        BUILD_CACHES("Build caches", false, "What each game's builds keep, so that a Build after an update, an added DLC or an Import again makes only what changed. Without it the game's next build takes as long as its first."),   // PEANUTS: no_backup/reuse (issue #120)
-        UNUSED_PACKS("Packs of games not in your list", false, "Adding such a game again would need Prepare again."),
-        UNUSED_COPIES("Game copies not in your list", false, "Copies made with Copy into the app that no game in the list uses."),
-        GAME_DATA("Game data", false, "The game's pack with its shaders, temporary files, logs and DLC links. Play then needs Prepare again; saves stay.");
+        OLD_SHADERS("旧版着色器库", true, "已有当前应用版本着色器的构建包中残留的旧版本着色器库。"),
+        UNFINISHED("未完成的复制与导入残留", true, "之前中断的复制、构建包导入、驱动安装或版本重签名留下的临时文件。"),
+        DOWNLOADS("已下载的安装包", true, "缓存在目录中的更新包与 GPU 驱动下载文件。"),
+        FILEBACK("内存交换缓存文件", true, "游戏停止后遗留的内存后备缓存文件。"),
+        OLD_LOGS("旧运行日志", true, "除每个游戏最新一次外的所有历史运行日志。"),
+        GAME_TEMP("游戏临时缓存", false, "各游戏的临时文件夹与管线缓存。清理后游玩时会自动重新生成，前几分钟可能再次轻微卡顿。"),
+        BUILD_CACHES("构建缓存", false, "各游戏构建保留的中间缓存，用于下次增量更新或添加 DLC 时只处理变更部分。清理后下次构建将重新完整执行。"),   // PEANUTS: no_backup/reuse (issue #120)
+        UNUSED_PACKS("已移除游戏的构建包", false, "若之后再次添加对应游戏，需要重新执行构建。"),
+        UNUSED_COPIES("未使用的游戏副本", false, "通过“复制到应用内”导入但列表中已没有该游戏的副本文件。"),
+        GAME_DATA("游戏数据", false, "该游戏的构建包、着色器、临时文件、日志与 DLC 链接。清理后启动需要重新构建；存档保留。");
 
         final String title, about;
         final boolean preselected;
@@ -157,14 +157,14 @@ final class StorageScan {
         Result res = new Result();
         for (Item it : items) {
             String why = refuse(r, it.file);
-            if (why != null) { res.problems.add("not removed (" + why + ")"); continue; }
+            if (why != null) { res.problems.add("未删除（" + why + "）"); continue; }
             ReuseLock held = it.kind == Kind.BUILD_CACHES ? reuseLock(r.noBackup, it.file.getName(), false) : null;   // PEANUTS: never under a build of the game (issue #120)
-            if (it.kind == Kind.BUILD_CACHES && held == null) { res.problems.add("not removed (a build of the game uses them now, or they cannot be locked): " + it.label); continue; }   // PEANUTS
+            if (it.kind == Kind.BUILD_CACHES && held == null) { res.problems.add("未删除（正在构建该游戏或无法加锁）：" + it.label); continue; }   // PEANUTS
             try {
                 deleteTree(it.file.toPath());
                 res.freed += it.bytes;
             } catch (IOException | SecurityException e) {
-                res.problems.add("not all of " + it.label + " could be removed: " + e.getMessage());
+                res.problems.add("未能完整删除 " + it.label + "：" + e.getMessage());
             } finally {   // PEANUTS
                 if (held != null) held.close();   // PEANUTS
             }   // PEANUTS

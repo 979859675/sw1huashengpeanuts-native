@@ -131,7 +131,7 @@ class Settings(unittest.TestCase):
     def test_row_and_place(self):
         # a kind of Library › Folders' folder list (issue #546): request 74, one folder at most, after the build folders
         kinds = read(FOLDERS / 'FolderKinds.java')
-        self.assertRegex(kinds, r'FRONTEND = new FolderKind\("frontend", "Frontend folder", "Frontend", "external",[^;]*?, 74, 1, false,')
+        self.assertRegex(kinds, r'FRONTEND = new FolderKind\("frontend", "前端导出文件夹", "前端导出", "external",[^;]*?, 74, 1, false,')
         self.assertIn('Arrays.asList(GAMES, ADDONS, BUILDS, MEDIA, FRONTEND)', kinds)
         for other in ('REQ_SAVE = 71', 'REQ_ZIP = 72, REQ_DIR = 73'):
             self.assertIn(other, read(UI / 'BuildLogUi.java') + read(UI / 'PackImportUi.java'))
@@ -141,10 +141,10 @@ class Settings(unittest.TestCase):
         self.assertLess(result.index('FolderKinds.ofRequest(request);'), result.index('if (request < REQ_KEYS || request > REQ_MOD_ZIP) return false;'))
         # All files access is asked for with the kind's own line (it writes into the folder)
         self.assertIn('LibrarySettings.askAccess(a, k.hooks.accessNeed(', read(UI / 'LibraryFolders.java'))
-        self.assertIn("to write the games' files into", kinds)
+        self.assertIn("写入入口文件", kinds)
         sections = read(UI / 'SettingsSections.java')
-        self.assertRegex(sections, r'r\("Build folder", "folder-build"\),\s+r\("Frontend pictures", "picture"\),\s+r\("Frontend folder", "external"\)')
-        self.assertIn('put(m, "Frontend folder", ', read(UI / 'SettingsHelp.java'))
+        self.assertRegex(sections, r'r\("构建文件夹", "folder-build"\),\s+r\("前端图片文件夹", "picture"\),\s+r\("前端导出文件夹", "external"\)')
+        self.assertIn('put(m, "前端导出文件夹", ', read(UI / 'SettingsHelp.java'))
         self.assertTrue((APP / 'peanuts/res/drawable/pi_external.xml').is_file() or any(APP.glob('*/res/drawable*/pi_external.xml')))
 
 

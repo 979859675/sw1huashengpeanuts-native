@@ -34,8 +34,8 @@ def jar():
 class Wiring(unittest.TestCase):
     def test_hooks(self):
         o = (NX / 'Overlay.java').read_text()
-        self.assertIn('{"graph", "Frame time graph and 1% low"},', o)
-        self.assertIn('{"driver", "GPU driver"},', o)
+        self.assertIn('{"graph", "帧生成时间曲线与 1% Low"},', o)
+        self.assertIn('{"driver", "GPU 驱动"},', o)
         self.assertIn('&& !dev.peanuts.overlay.Hud.extra(ctx)) return null;', o)
         self.assertIn('return dev.peanuts.overlay.Hud.table(ctx, s, rate, fresh, level, mainCap(), batTemp, batLevel, charging, rss, memTotal, memAvail, memLow);', o)
         for f, ctx in (('MainActivity.java', 'this'), ('SidePanel.java', 'act')):
@@ -122,7 +122,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('PILL_MINIMAL = {"fps"}', s)
         self.assertIn('PILL_NORMAL = {"fps", "graph", "soc"}', s)
         self.assertIn('PILL_FULL = {"fps", "throttle", "graph", "low", "soc", "battery", "memory"}', s)
-        self.assertIn('new String[] {"Pill", "Table", "Classic"}, new String[] {"pill", "table", "classic"}, () -> Hud.style(p)', s)
+        self.assertIn('new String[] {"胶囊", "表格", "经典"}, new String[] {"pill", "table", "classic"}, () -> Hud.style(p)', s)
         self.assertIn('new String[] {"tc", "tr", "tl", "bc", "br", "bl"}, () -> Hud.corner(p)', s)
         labels = set(re.findall(r'\{"(\w+)", "[^"]*"\}', s[s.index('LABELS = {'):s.index('};', s.index('LABELS = {'))]))
         for name in ('PILL_MINIMAL', 'PILL_NORMAL', 'PILL_FULL'):

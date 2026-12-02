@@ -284,11 +284,11 @@ final class ExitWatch {
                 String likely = LogDigest.likely(v, end.why);
                 FixFinder.Fix fix = FixOffer.find(a, v, rec);   // "Try: <row>" for this end (FixFinder), on the notice and on What it means
                 AlertDialog.Builder b = new PadFocus.Builder(a).setTitle(ExitNotice.TITLE).setMessage(ExitNotice.message(rec.get("name"), end.why, likely))
-                        .setPositiveButton("OK", null);
+                        .setPositiveButton("确定", null);
                 FixOffer.add(a, b, fix, rec);
-                if (log != null) b.setNeutralButton("Share log", (d, w) -> dev.peanuts.ui.BuildLogUi.shareLog(a, rec.get("title"), rec.get("name"), log, () -> a.shareLog(log, dg != null && dg.isFile() ? dg : null)));   // PEANUTS: asks between this run and the game's build when it has one (dev.peanuts.ui.BuildLogUi.shareLog)
+                if (log != null) b.setNeutralButton("分享日志", (d, w) -> dev.peanuts.ui.BuildLogUi.shareLog(a, rec.get("title"), rec.get("name"), log, () -> a.shareLog(log, dg != null && dg.isFile() ? dg : null)));   // PEANUTS: asks between this run and the game's build when it has one (dev.peanuts.ui.BuildLogUi.shareLog)
                 if (v != null && v.rule != null) {
-                    b.setNegativeButton("What it means", (d, w) -> {
+                    b.setNegativeButton("原因说明", (d, w) -> {
                         CharSequence msg = ExitNotice.meaningMessage(v.meaning, v.cause);
                         if (v.cause != null && !v.cause.isEmpty() && v.meaning != null && !v.meaning.isEmpty()) {
                             SpannableString ss = new SpannableString(msg);
@@ -299,9 +299,9 @@ final class ExitWatch {
                             }
                         }
                         AlertDialog.Builder mb = new PadFocus.Builder(a).setTitle(ExitNotice.MEANING_TITLE).setMessage(msg)
-                                .setPositiveButton("OK", null);
+                                .setPositiveButton("确定", null);
                         FixOffer.add(a, mb, fix, rec);
-                        if (url != null) mb.setNegativeButton("More details", (d2, w2) -> a.openLink(url));
+                        if (url != null) mb.setNegativeButton("查看详情", (d2, w2) -> a.openLink(url));
                         showing = mb.show();
                     });
                 }

@@ -95,19 +95,19 @@ public final class PlayTime {
             long ms = Long.parseLong(p[1]), end = Long.parseLong(p[2]);
             if (ms < 60_000 || Math.abs(System.currentTimeMillis() - end) > 120_000) return null;
             PlayLedger.Entry all = PlayLedger.parse(read(file(c))).get(p[0].toUpperCase(java.util.Locale.ROOT));
-            String name = p.length > 3 && !p[3].trim().isEmpty() ? p[3].trim() : "Played";
-            return name + ": " + PlayLedger.text(ms) + " this time" + (all != null && all.ms > ms ? ", " + PlayLedger.text(all.ms) + " in all" : "");
+            String name = p.length > 3 && !p[3].trim().isEmpty() ? p[3].trim() : "已游玩";
+            return name + "：本次游玩 " + PlayLedger.text(ms) + (all != null && all.ms > ms ? "，累计 " + PlayLedger.text(all.ms) : "");
         } catch (RuntimeException e) { return null; }
     }
 
-    /** Settings › Library's Played line ("86 h across 7 games"), or null when nothing was played */
+    /** Settings › Library's Played line ("86 小时，共 7 款游戏"), or null when nothing was played */
     public static String totalLine(Context c) {
         Map<String, PlayLedger.Entry> m = all(c);
         long ms = PlayLedger.total(m);
         if (ms <= 0) return null;
         int n = 0;
         for (PlayLedger.Entry e : m.values()) if (e.ms > 0) n++;
-        return PlayLedger.text(ms) + " across " + n + (n == 1 ? " game" : " games");
+        return PlayLedger.text(ms) + "，共 " + n + " 款游戏";
     }
 
     private static void flushAsync(Context c) {
@@ -143,12 +143,12 @@ public final class PlayTime {
     /** Every title's entry, keyed by its title ID in upper case (Home's covers); empty when nothing was played */
     public static Map<String, PlayLedger.Entry> all(Context c) { return PlayLedger.parse(read(file(c))); }
 
-    /** The game page's Played line ("3 h 5 min · last 20 Nov 2026"), or null when the game was never played with this app */
+    /** The game page's Played line ("3 小时 5 分钟 · 上次游玩 2026年11月20日"), or null when the game was never played with this app */
     public static CharSequence line(Context c, String titleId) {
         PlayLedger.Entry e = of(c, titleId);
         if (e == null) return null;
         return dev.peanuts.ui.PUi.joined(PlayLedger.text(e.ms),
-                e.last > 0 ? "last " + java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(new java.util.Date(e.last)) : null);
+                e.last > 0 ? "上次游玩 " + java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(new java.util.Date(e.last)) : null);
     }
 
     private static String key(Activity a, String id) {

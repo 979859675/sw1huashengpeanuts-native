@@ -50,16 +50,16 @@ class SharedInstaller(unittest.TestCase):
         self.assertIn('"application/zip"', cat)
         self.assertIn('"application/octet-stream"', cat)
         self.assertIn('setType("*/*")', cat)
-        self.assertIn('"Install from file"', cat)
+        self.assertIn('"从文件安装"', cat)
         self.assertIn('CompanionImport.copy(this, uri)', body(cat, 'protected void onActivityResult('))
         on = body(cat, 'protected void onActivityResult(')
         self.assertLess(on.index('new Thread('), on.index('CompanionImport.copy('), 'the copy runs off the main thread')
         f = body(cat, 'private void installFile(')
         self.assertLess(f.index('new Thread('), f.index('CompanionImport.install('))
-        self.assertIn('"Install an older version?"', f)
+        self.assertIn('"安装旧版本？"', f)
         self.assertIn('CompanionFile.Refused.OLDER.equals(e.code)', f)
         sec = read(PKG / 'settings/CompanionSection.java')
-        self.assertIn('"Install from file"', sec)
+        self.assertIn('"从文件安装"', sec)
         self.assertIn('dev.peanuts.CatalogActivity.EXTRA_TITLE, titleId', sec)
         cmd = read(PKG / 'ctl/CompanionCmd.java')
         self.assertIn('CompanionImport.install(c, f, f.getName(), id, confirm, null)', cmd)
@@ -79,8 +79,8 @@ class SharedInstaller(unittest.TestCase):
 
     def test_faq(self):
         faq = read(REPO / 'peanuts/docs/FAQ.md')
-        self.assertIn('How do I install a companion without the internet?', faq)
-        self.assertIn('Install from file', faq)
+        self.assertIn('如何离线安装双屏伴侣？', faq)
+        self.assertIn('从文件安装', faq)
 
 
 @unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')

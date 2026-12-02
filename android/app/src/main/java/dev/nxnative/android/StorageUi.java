@@ -29,11 +29,11 @@ final class StorageUi {
         List<ActivityManager.RunningAppProcessInfo> l = am == null ? null : am.getRunningAppProcesses();
         if (l != null) for (ActivityManager.RunningAppProcessInfo p : l) {
             if (p.processName == null) continue;
-            if (p.processName.endsWith(":game")) return "A game is running: stop it first (its in-game panel › Stop the game).";
-            if (p.processName.endsWith(":pack")) return "Prepare is running: wait for it, or pause it, and close the app's Prepare first.";
+            if (p.processName.endsWith(":game")) return "游戏正在运行：请先停止游戏（点击游戏内悬浮面板 › 停止游戏）。";
+            if (p.processName.endsWith(":pack")) return "正在执行准备构建：请先等待其完成或暂停，并关闭应用内的准备页面。";
         }
-        if (GameCopy.running()) return "A copy into the app is running: wait for it.";
-        for (Game g : games) if (SaveUi.busy(g.titleId) || PackUi.busy(g.titleId)) return "A save backup or a pack export of " + g.name + " is running: wait for it.";
+        if (GameCopy.running()) return "正在将游戏复制到应用内：请等待完成。";
+        for (Game g : games) if (SaveUi.busy(g.titleId) || PackUi.busy(g.titleId)) return "“" + g.name + "”正在备份存档或导出构建包：请等待完成。";
         return null;
     }
 
@@ -65,7 +65,7 @@ final class StorageUi {
         List<Game> games = Game.load(a);
         String why = busy(a, games);
         if (why != null) { a.error(why); return; }
-        AlertDialog wait = new PadFocus.Builder(a).setMessage("Looking at the app's storage…").setCancelable(false).show();
+        AlertDialog wait = new PadFocus.Builder(a).setMessage("正在扫描应用存储空间…").setCancelable(false).show();
         Context app = a.getApplicationContext();
         new Thread(() -> {
             StorageScan.Roots r = roots(app, games);
@@ -89,9 +89,9 @@ final class StorageUi {
         Runnable sum = () -> {
             long n = 0;
             for (int i = 0; i < boxes.size(); i++) if (boxes.get(i).isChecked()) n += order.get(i).bytes;
-            total.setText("Found " + StorageScan.bytes(StorageScan.total(items)) + " that can go; " + StorageScan.bytes(n) + " ticked. Saves are never listed or removed.");
+            total.setText("已找到可清理项共 " + StorageScan.bytes(StorageScan.total(items)) + "；已勾选 " + StorageScan.bytes(n) + "。存档绝不会被列出或删除。");
         };
-        if (items.isEmpty()) Ui.add(box, Ui.small(a, "Nothing to clean up."), 8);
+        if (items.isEmpty()) Ui.add(box, Ui.small(a, "暂无需要清理的项目。"), 8);
         for (Map.Entry<StorageScan.Kind, List<StorageScan.Item>> e : StorageScan.byKind(items).entrySet()) {
             StorageScan.Kind k = e.getKey();
             Ui.add(box, Ui.section(a, k.title + " · " + StorageScan.bytes(StorageScan.total(e.getValue()))), 16);
@@ -108,25 +108,25 @@ final class StorageUi {
         }
         sum.run();
         if (!games.isEmpty()) {
-            Ui.add(box, Ui.section(a, "A game's data"), 16);
-            Ui.add(box, Ui.small(a, "A game's pack and shaders are kept while it is in your list. Remove game data… shows what it takes first."), 2);
+            Ui.add(box, Ui.section(a, "单个游戏数据"), 16);
+            Ui.add(box, Ui.small(a, "游戏留在列表中时，其构建包与着色器会保留。“移除游戏数据…”会在确认前先列出具体包含的内容。"), 2);
         }
         AlertDialog[] d = {null};
-        for (Game g : games) Ui.add(box, Ui.button(a, "Remove " + g.name + " data…", Ui.Kind.TONAL, v -> { d[0].dismiss(); gameData(a, r, games, g); }), 6);
-        AlertDialog.Builder b = Ui.sheet(a, "Storage", box).setNegativeButton("Close", null);
-        if (!items.isEmpty()) b.setPositiveButton("Remove ticked", (x, w) -> {
+        for (Game g : games) Ui.add(box, Ui.button(a, "移除“" + g.name + "”数据…", Ui.Kind.TONAL, v -> { d[0].dismiss(); gameData(a, r, games, g); }), 6);
+        AlertDialog.Builder b = Ui.sheet(a, "存储空间", box).setNegativeButton("关闭", null);
+        if (!items.isEmpty()) b.setPositiveButton("清理已勾选项", (x, w) -> {
             List<StorageScan.Item> pick = new ArrayList<>();
             for (int i = 0; i < boxes.size(); i++) if (boxes.get(i).isChecked()) pick.add(order.get(i));
             if (pick.isEmpty()) return;
-            confirm(a, r, "Remove " + pick.size() + " item" + (pick.size() == 1 ? "" : "s") + "?", pick, null);
+            confirm(a, r, "确定删除这 " + pick.size() + " 项？", pick, null);
         });
         d[0] = b.show();
     }
 
     private static void gameData(MainActivity a, StorageScan.Roots r, List<Game> games, Game g) {
         List<StorageScan.Item> l = StorageScan.gameData(r, listed(List.of(g)).get(0), listed(games));
-        if (l.isEmpty()) { a.error(g.name + " has no data in the app's storage that can go (its pack is elsewhere, or there is none). Saves are never removed."); return; }
-        confirm(a, r, "Remove " + g.name + " data?", l, "The game stays in your list; Play then needs Prepare again (or Import pack…). Your saves stay.");
+        if (l.isEmpty()) { a.error("“" + g.name + "”在应用存储中没有可清理的数据（构建包位于其他目录或尚未构建）。存档绝不会被删除。"); return; }
+        confirm(a, r, "确定移除“" + g.name + "”的数据？", l, "游戏仍会保留在列表中；下次启动需重新执行“构建”（或“导入构建包…”）。您的存档会完整保留。");
     }
 
     /** Names exactly what goes, then removes it off the UI thread (each item checked by the guard again) */
@@ -134,22 +134,22 @@ final class StorageUi {
         List<StorageScan.Item> l = StorageScan.distinct(pick);
         StringBuilder m = new StringBuilder();
         for (StorageScan.Item it : l) m.append("· ").append(it.label).append(" (").append(StorageScan.bytes(it.bytes)).append(")\n");
-        m.append("\n").append(StorageScan.bytes(StorageScan.total(l))).append(" in all. This cannot be undone.");
+        m.append("\n总计 ").append(StorageScan.bytes(StorageScan.total(l))).append("，此操作不可撤销。");
         if (note != null) m.append(" ").append(note);
-        else m.append(" Saves are never removed.");
-        Ui.confirmDanger(a, title, m, "Remove", () -> {
+        else m.append(" 存档绝不会被删除。");
+        Ui.confirmDanger(a, title, m, "删除", () -> {
             String why = busy(a, Game.load(a));   // something may have started while the list showed
             if (why != null) { a.error(why); return; }
-            AlertDialog wait = new PadFocus.Builder(a).setMessage("Removing…").setCancelable(false).show();
+            AlertDialog wait = new PadFocus.Builder(a).setMessage("正在清理…").setCancelable(false).show();
             new Thread(() -> {
                 StorageScan.Result res = StorageScan.delete(r, l);
                 a.runOnUiThread(() -> {
                     wait.dismiss();
                     if (gone(a)) return;
                     a.refresh();
-                    String done = StorageScan.bytes(res.freed) + " freed.";
-                    if (res.problems.isEmpty()) new PadFocus.Builder(a).setMessage(done).setPositiveButton("OK", null).show();
-                    else Ui.explain(a, "Not everything was removed", done, String.join("\n", res.problems)).setPositiveButton("OK", null).show();
+                    String done = "已释放 " + StorageScan.bytes(res.freed) + " 空间。";
+                    if (res.problems.isEmpty()) new PadFocus.Builder(a).setMessage(done).setPositiveButton("确定", null).show();
+                    else Ui.explain(a, "部分项目未能删除", done, String.join("\n", res.problems)).setPositiveButton("确定", null).show();
                 });
             }, "nxstorage-remove").start();
         });

@@ -7,27 +7,21 @@ import android.content.pm.PackageInfo;
 import java.util.List;
 
 /**
- * Developer view (Settings › Developer): on, the app shows what testers read, as it always did: the toasts about environment lines not taken, a switch nothing
- * reads and an ignored adb command, and the in-game menu's tool words; off, those toasts go to the log only and the in-game menu says the same in plain words
- * (PlayerWords). Every toast a player needs (cheats, the frame rate cap they picked, fonts, the shader library to update) shows either way. One switch. It
- * starts on for an app that was installed before this version came (nothing changes for anyone who has it) and off for a new install, decided once at the
- * first start of this version and kept, so a later update does not turn a new install's switch on. Its own preferences file with its one key: every process
- * of the app may make that first decision (the game's, a frontend starting a game before the launcher ever showed), and the same answer written twice changes
- * nothing; a process never writes "peanuts", which the launcher keeps changing.
- *
- * <p>Each call gives back what the place showed before while Developer view is on.
+ * 开发者视图（设置 › 开发者）：开启时显示测试提示（无效环境变量提示、无效开关、被忽略的 adb 命令）以及游戏内菜单的技术说明；
+ * 关闭时这些提示仅写入日志，游戏内菜单改用通俗的玩家说明（PlayerWords）。所有玩家必需的提示（金手指、帧率上限、字体与着色器更新）
+ * 在任何状态下都会正常显示。老版本升级上来的应用默认开启，全新安装的应用默认关闭，首次判断后持久化保存。
  */
 public final class DevView {
     private DevView() {}
 
-    /** The setting's name, as SettingsSections, SettingsHelp and LibrarySettings spell it (the test holds them to it) */
-    public static final String NAME = "Developer view";
+    /** 设置项名称，与 SettingsSections、SettingsHelp 和 LibrarySettings 保持一致 */
+    public static final String NAME = "开发者视图";
 
     private static final String FILE = "peanuts_devview", KEY = "on";
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(FILE, Context.MODE_PRIVATE); }
 
-    /** Whether the testers' toasts and the in-game menu's tool words show; the first call of this version decides it (installedBefore) */
+    /** 是否显示测试提示与菜单中的开发者术语；仅在当前版本首次调用时自动判定默认值 */
     public static boolean on(Context c) {
         if (c == null) return true;
         SharedPreferences p = prefs(c);
@@ -39,30 +33,30 @@ public final class DevView {
 
     public static void on(Context c, boolean on) { prefs(c).edit().putBoolean(KEY, on).commit(); }
 
-    /** Developer view is off: the toasts go to the log only, the in-game menu uses plain words */
+    /** 开发者视图已关闭：测试类弹窗仅记录至日志，游戏内菜单使用通俗语言 */
     public static boolean plain(Context c) { return c != null && !on(c); }
 
-    /** Whether this app was there before this version: Android updated it at least once (an install of its own has the same first and last time) */
+    /** 判断是否由旧版本更新而来（Android 覆盖安装过） */
     static boolean installedBefore(Context c) {
         try {
             PackageInfo i = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
             return i.lastUpdateTime > i.firstInstallTime;
         } catch (Exception e) {
-            return true;   // not known: as it was
+            return true;
         }
     }
 
-    /** The start's toast from its notes (GameActivity, in order): the first; with Developer view off the first a player needs (PlayerWords.forTesters), null for none */
+    /** 游戏启动提示筛选：开发者视图开启时取第一条；关闭时仅返回玩家关心的提示 */
     public static String startToast(Context c, List<String> notes) {
         boolean plain = plain(c);
         for (String n : notes) if (!plain || !PlayerWords.forTesters(n)) return n;
         return null;
     }
 
-    /** A line of the in-game menu (SidePanel, Lsfg) in player words with Developer view off */
+    /** 游戏内菜单说明文案：开发者视图关闭时转换为通俗描述 */
     public static String panel(Context c, String s) { return plain(c) ? PlayerWords.panel(s) : s; }
 
-    /** Frame generation's "Now:" line: the host's status in player words with Developer view off, else (or for a status it does not know) the menu's own line */
+    /** 帧生成当前状态文案：开发者视图关闭时转换为通俗描述 */
     public static String frameGen(Context c, String status, String line) {
         if (!plain(c)) return line;
         String w = PlayerWords.frameGen(status);

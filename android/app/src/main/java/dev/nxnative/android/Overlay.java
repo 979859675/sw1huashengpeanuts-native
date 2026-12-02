@@ -33,44 +33,27 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The overlay's top-right text over the game (GameActivity polls it twice a second while the overlay is on; nothing is read while it is off): the frame rate and frame
- * time (nxhost_fps), the throttle dot, the GPU's time a frame (nxhost_fps), the CPU clock caps, the battery and the memory (MemText: the game process's VmRSS and
- * the phone's RAM in use, read every 2 s on a thread of its own). The text is drawn into a bitmap when it changes and handed to the host, whose present draws it into
- * the game's own images (Block, nxhost_overlay_set): Android views over the SurfaceView made the app's window draw a new buffer on the GPU at every change and the
- * compositor take a second changing layer, which cost a GPU-bound game frames (issue #34). The views show it only where the present does not. Each item has its own
- * switch (Prefs.overlayItem), all on by default, under the master switch (Prefs.overlay). The build tag top left is one of them too (GameActivity), on by default
- * like the rest, so screenshots and recordings name their build; the log's first line names it either way.
- *
- * <p>The throttle dot, worst of three readings:
- * <ul>
- * <li>red: thermal status MODERATE or worse (PowerManager.getCurrentThermalStatus() >= 2), or thermal headroom >= 1.0 (getThermalHeadroom(10): 1.0 is SEVERE, where the system
- *     throttles hard), or the main CPU cluster capped below 65 % of its top clock;</li>
- * <li>yellow: thermal status LIGHT (1), or headroom >= 0.85 (the PNM-N49 sits at 0.69-0.75 with full clocks), or the main cluster capped below 85 %;</li>
- * <li>green otherwise; grey when nothing could be read.</li>
- * </ul>
- * The main cluster is the cpufreq policy with the most cores (the one the game's threads run on), its cap scaling_max_freq / cpuinfo_max_freq. On the Honor PNM-N49
- * (cpu0-5 up to 3.63 GHz, cpu6-7 up to 4.61 GHz) the game runs 30 fps with the main cluster at 2.5 GHz or more and drops to 20 fps at the 2.0-2.23 GHz caps (55-61 %)
- * the phone sets once warm, while the thermal status still reads 1: that reads red. The 2.50 GHz cap (69 %) the phone keeps even when cool reads yellow.
+ * 游戏右上角性能监控浮窗。注意：ITEMS 须与 HudSettings.LABELS 保持一致。
  */
 final class Overlay {
-    /** The items: the Prefs key and the switch's label */
+    /** 浮窗显示条目：偏好键名与中文标签 */
     static final String[][] ITEMS = {
-            {"fps", "Frame rate and frame time"},
-            {"throttle", "Throttle dot (green / yellow / red)"},
-            {"gpu", "GPU time a frame"},
-            {"cpu", "CPU clock caps"},
-            {"battery", "Battery temperature and level"},
-            {"soc", "SoC temperature (hottest CPU / GPU zone)"},   // PEANUTS: SoC temperature (dev.peanuts.overlay.SocTemp)
-            {"graph", "Frame time graph and 1% low"},   // PEANUTS: frame time table (dev.peanuts.overlay.Hud)
-            {"driver", "GPU driver"},   // PEANUTS: frame time table (Hud)
-            {"tag", "Build tag"},
-            {"memory", "Memory: the game's and the phone's"},
+            {"fps", "帧率与帧生成时间"},
+            {"throttle", "温控降频指示灯（绿 / 黄 / 红）"},
+            {"gpu", "单帧 GPU 耗时"},
+            {"cpu", "CPU 频率上限"},
+            {"battery", "电池温度与电量"},
+            {"soc", "SoC 温度（最热 CPU / GPU 核心）"},
+            {"graph", "帧生成时间曲线与 1% Low"},
+            {"driver", "GPU 驱动"},
+            {"tag", "版本标签"},
+            {"memory", "内存占用（游戏与系统总计）"},
     };
 
-    /** The master switch and, below it, one switch per item (main screen dialog, in-game settings) */
+    /** 总开关及各分项开关 */
     static void rows(Context c, LinearLayout box, String masterNote) {
         CheckBox master = new CheckBox(c);
-        master.setText("Show the overlay over the game" + (masterNote != null ? masterNote : ""));
+        master.setText("在游戏中显示性能浮窗" + (masterNote != null ? masterNote : ""));
         master.setChecked(Prefs.overlay(c));
         box.addView(master);
         List<CheckBox> items = new ArrayList<>();
@@ -89,18 +72,16 @@ final class Overlay {
         master.setOnCheckedChangeListener((v, on) -> { Prefs.overlay(c, on); for (CheckBox b : items) b.setEnabled(on); });
     }
 
-    // ---- Readings ----
     private static final class Cluster { String dir; int cores; long maxKHz, capKHz; }
     private final Context ctx;
     private final PowerManager power;
-    private List<Cluster> clusters;   // read once: /sys/devices/system/cpu/cpufreq/policy*, main cluster first
+    private List<Cluster> clusters;
     private int ticks, thermal = -1, level = -1, noted = -2, batLevel = -1;
     private float headroom = Float.NaN, batTemp = Float.NaN;
     private boolean charging;
     private long notedAt;
     private final float[] rate = new float[6];
 
-    // The memory, read every 2 s on a thread of its own (ActivityManager.getMemoryInfo is a call into the system server; the UI thread only formats what it last read)
     private static ExecutorService memThread;
     private final ActivityManager am;
     private final ActivityManager.MemoryInfo memInfo = new ActivityManager.MemoryInfo();
@@ -110,7 +91,6 @@ final class Overlay {
 
     Overlay(Context c) { ctx = c; power = c.getSystemService(PowerManager.class); am = c.getSystemService(ActivityManager.class); }
 
-    /** On the memory thread: this process's resident set (the host and the game run in it) and the phone's memory */
     private void readMemory() {
         try { rss = MemText.vmRss(new String(Files.readAllBytes(new File("/proc/self/status").toPath()), StandardCharsets.US_ASCII)); }
         catch (IOException | RuntimeException e) { rss = -1; }
@@ -120,7 +100,7 @@ final class Overlay {
     }
 
     private void askMemory() {
-        if (ticks % 4 != 1 && memTotal > 0) return;   // every 2 s
+        if (ticks % 4 != 1 && memTotal > 0) return;
         synchronized (Overlay.class) {
             if (memThread == null) memThread = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "overlay-mem"); t.setDaemon(true); return t; });
         }
@@ -154,18 +134,17 @@ final class Overlay {
 
     private void readThermal() {
         thermal = power != null ? power.getCurrentThermalStatus() : -1;
-        if (power != null && ticks % 4 == 1) headroom = power.getThermalHeadroom(10);   // NaN when asked more than about once a second: every 2 s
+        if (power != null && ticks % 4 == 1) headroom = power.getThermalHeadroom(10);
     }
 
     private void readBattery() {
-        if (ticks % 4 != 1 && batLevel >= 0) return;   // every 2 s
-        Intent b = ctx.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));   // the sticky broadcast: no receiver is registered
+        if (ticks % 4 != 1 && batLevel >= 0) return;
+        Intent b = ctx.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (b == null) return;
         int l = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), s = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100), t = b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
         int st = b.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
         batLevel = l >= 0 && s > 0 ? l * 100 / s : -1;
         batTemp = t != Integer.MIN_VALUE ? t / 10f : Float.NaN;
-        // plugged in counts: the PNM-N49 reports "discharging" on a 5 V charger that only holds the level
         charging = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL || b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
     }
 
@@ -175,7 +154,6 @@ final class Overlay {
         return k.capKHz > 0 ? (float) k.capKHz / k.maxKHz : Float.NaN;
     }
 
-    /** 0 green, 1 yellow, 2 red, -1 nothing read (class comment) */
     private int level() {
         float cap = mainCap();
         if (thermal < 0 && Float.isNaN(headroom) && Float.isNaN(cap)) return -1;
@@ -187,7 +165,6 @@ final class Overlay {
 
     private static void line(SpannableStringBuilder s, String t) { s.append(s.length() > 0 ? "\n" : "").append(t); }
 
-    /** "CPU 2.7/3.6" and a line per further cluster ("3.1/4.6 GHz"): cap / top clock in GHz, main cluster first */
     private void caps(SpannableStringBuilder s) {
         int n = 0;
         for (Cluster k : clusters) {
@@ -200,20 +177,18 @@ final class Overlay {
 
     private static final int[] DOT = {0xFF4CAF50, 0xFFFFC107, 0xFFF44336};
 
-    /** The text for the top-right view, or null when no item there is on */
     CharSequence tick() {
         ticks++;
         boolean fps = Prefs.overlayItem(ctx, "fps"), dot = Prefs.overlayItem(ctx, "throttle"), gpu = Prefs.overlayItem(ctx, "gpu"),
                 cpu = Prefs.overlayItem(ctx, "cpu"), bat = Prefs.overlayItem(ctx, "battery"), mem = Prefs.overlayItem(ctx, "memory");
-        boolean soc = Prefs.overlayItem(ctx, "soc");   // PEANUTS: SoC temperature (SocTemp)
-        if (!fps && !dot && !gpu && !cpu && !bat && !mem && !soc && !dev.peanuts.overlay.Hud.extra(ctx)) return null;   // PEANUTS: && !soc (SocTemp), graph / driver items (Hud)
+        boolean soc = Prefs.overlayItem(ctx, "soc");   // PEANUTS: SoC 温度 (SocTemp)
+        if (!fps && !dot && !gpu && !cpu && !bat && !mem && !soc && !dev.peanuts.overlay.Hud.extra(ctx)) return null;   // PEANUTS: && !soc (SocTemp), 帧率图/驱动项 (Hud)
         if (mem) askMemory();
         if (dot || cpu) readCpu();
         if (dot) { readThermal(); level = level(); note(); }
         if (bat) readBattery();
         boolean fresh = (fps || gpu) && Native.fps(rate);
 
-        // One short item a line, so that the block fits in the black bar right of the game's 16:9 picture on a wide phone and stays off the game's own HUD
         SpannableStringBuilder s = new SpannableStringBuilder();
         if (dot) {
             s.append("●");
@@ -231,10 +206,10 @@ final class Overlay {
         if (fps && rate[3] < 0) line(s, "no LSFG");
         if (gpu && fresh && rate[5] >= 0) line(s, String.format(Locale.ROOT, "GPU %.1f ms", rate[5]));
         if (cpu) caps(s);
-        if (soc) dev.peanuts.overlay.SocTemp.append(s);   // PEANUTS: SoC temperature line (SocTemp)
+        if (soc) dev.peanuts.overlay.SocTemp.append(s);
         if (bat && batLevel >= 0)
             line(s, (Float.isNaN(batTemp) ? "" : String.format(Locale.ROOT, "%.0f°C ", batTemp)) + batLevel + (charging ? "% ⚡\uFE0E" : "%"));
-        if (mem && memTotal > 0) {   // two short lines, as the others: the game process's resident set, then the phone's RAM in use / total, "low" in red when Android says so
+        if (mem && memTotal > 0) {
             line(s, MemText.app(rss));
             line(s, MemText.system(memTotal, memAvail));
             if (memLow) {
@@ -242,10 +217,9 @@ final class Overlay {
                 s.setSpan(new ForegroundColorSpan(DOT[2]), s.length() - 3, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
         }
-        return dev.peanuts.overlay.Hud.table(ctx, s, rate, fresh, level, mainCap(), batTemp, batLevel, charging, rss, memTotal, memAvail, memLow);   // every line at the overlay's one size (GameActivity.OVERLAY_SP): at 8 sp a smaller second size would no longer read   // PEANUTS: the table style (Hud)
+        return dev.peanuts.overlay.Hud.table(ctx, s, rate, fresh, level, mainCap(), batTemp, batLevel, charging, rss, memTotal, memAvail, memLow);   // PEANUTS: 帧率图/扩展面板 (Hud)
     }
 
-    /** The text with its colours (the dot's, "low"), so that a change of colour alone counts as a change of the text */
     static String key(CharSequence t) {
         if (!(t instanceof Spanned)) return t.toString();
         StringBuilder k = new StringBuilder(t);
@@ -254,11 +228,6 @@ final class Overlay {
         return k.toString();
     }
 
-    /**
-     * One block of the overlay (slot 0 the build tag top left, 1 the items top right) for the host's present, which draws it into each game image in its corner
-     * (nxhost_overlay_set): drawn with a TextView styled as the on-screen one but never attached, into a bitmap kept for the next time, and handed over only when the text
-     * changed. Nothing is drawn while the present does not take it (Native.overlayState() -1: DM_VK_OVERLAY=0, a failure, a host without it); the views show it then.
-     */
     static final class Block {
         private final int slot;
         private final TextView view;
@@ -267,9 +236,8 @@ final class Overlay {
         private ByteBuffer px;
         private String key;
         private boolean sent;
-        private int inL, inT, inR;   // transparent margin round the text (OverlayInset): the host draws the bitmap flush in its corner, so this keeps the text clear of a rounded one
+        private int inL, inT, inR;
 
-        /** The margin (px) from the window's rounded corners and cutout (GameActivity.insetOverlay); the block is drawn again at the next host() when it changed */
         void inset(int left, int top, int right) {
             if (left == inL && top == inT && right == inR) return;
             inL = left; inT = top; inR = right;
@@ -278,12 +246,9 @@ final class Overlay {
 
         Block(int slot, TextView view) {
             this.slot = slot; this.view = view;
-            // A view that is never attached has no layout params, and TextView.setText reads them (checkForRelayout): without these the first block crashed the game
-            // process with a NullPointerException two seconds into play
             if (view.getLayoutParams() == null) view.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
-        /** Hands text (null: nothing in this corner) to the present. True = the present draws the overlay, so the on-screen views hide */
         boolean host(CharSequence text) {
             int st = Native.overlayState();
             if (st < 0) { sent = false; return false; }
@@ -303,12 +268,10 @@ final class Overlay {
             int w = view.getMeasuredWidth(), h = view.getMeasuredHeight();
             if (w <= 0 || h <= 0) return Native.overlaySet(slot, null, 0, 0, 0);
             view.layout(0, 0, w, h);
-            // PEANUTS begin: the stats block's margins and background from its place and style (dev.peanuts.overlay.Hud.margins): the pill floats off the edges, a centred block is centred
-            int[] pm = slot == 1 ? dev.peanuts.overlay.Hud.margins(view, h, this.inL, this.inT, this.inR) : null;   // PEANUTS: Hud.margins
+            int[] pm = slot == 1 ? dev.peanuts.overlay.Hud.margins(view, h, this.inL, this.inT, this.inR) : null;   // PEANUTS
             int inL = pm != null ? pm[0] : this.inL, inT = pm != null ? pm[1] : this.inT, inR = pm != null ? pm[2] : this.inR;
-            // PEANUTS end
-            int bw = w + inL + inR, bh = h + inT;   // the margin is empty pixels at the block's top and its side(s)
-            if (bm == null || bm.getWidth() < bw || bm.getHeight() < bh) {   // a little larger than asked, so a block a few pixels wider does not need a new one
+            int bw = w + inL + inR, bh = h + inT;
+            if (bm == null || bm.getWidth() < bw || bm.getHeight() < bh) {
                 bm = Bitmap.createBitmap(Math.max(bw + 32, bm != null ? bm.getWidth() : 0), Math.max(bh + 16, bm != null ? bm.getHeight() : 0), Bitmap.Config.ARGB_8888);
                 canvas = new Canvas(bm);
                 px = ByteBuffer.allocateDirect(bm.getByteCount());
@@ -316,17 +279,16 @@ final class Overlay {
             bm.eraseColor(Color.TRANSPARENT);
             canvas.save();
             canvas.translate(inL, inT);
-            int save = canvas.saveLayerAlpha(0, 0, w, h, Math.round(view.getAlpha() * 255));   // the view's own alpha, which its parent applies on screen
+            int save = canvas.saveLayerAlpha(0, 0, w, h, Math.round(view.getAlpha() * 255));
             view.draw(canvas);
             canvas.restoreToCount(save);
             canvas.restore();
             px.rewind();
-            bm.copyPixelsToBuffer(px);   // premultiplied RGBA bytes, as the present blends them
+            bm.copyPixelsToBuffer(px);
             return Native.overlaySet(slot, px, bw, bh, bm.getRowBytes());
         }
     }
 
-    /** The log gets the dot's colour and why when it changes (at most every 10 s), so a slow stretch in a log can be matched with throttling */
     private void note() {
         long now = SystemClock.elapsedRealtime();
         if (level == noted || now - notedAt < 10000) return;

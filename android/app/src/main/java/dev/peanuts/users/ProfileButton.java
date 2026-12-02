@@ -47,7 +47,7 @@ public final class ProfileButton {
         box.setForeground(PUi.ripple(a, PUi.round(0, PUi.dp(a, 14), 0, 0)));   // the tap shows over the picture
         box.setFocusable(true);
         box.setClickable(true);
-        box.setContentDescription(now.name + ", playing now. Profile and switching users");
+        box.setContentDescription(now.name + "，当前使用中。查看个人资料与切换用户");
         box.setOnClickListener(Feel.button(v -> menu(a, column, openSettings)));
         column.addView(box);
         TextView caption = PUi.text(a, now.name, 10, R.color.bn_accent, 700);
@@ -81,14 +81,14 @@ public final class ProfileButton {
         pop.setBackgroundDrawable(new ColorDrawable(0));
         pop.setOutsideTouchable(true);
 
-        View profile = row(a, null, users, 0, "Profile", "Picture, name and saves", v -> {
+        View profile = row(a, null, users, 0, "个人资料", "头像、名称与存档", v -> {
             pop.dismiss();
             openSettings.run();
             a.getWindow().getDecorView().post(() -> dev.peanuts.ui.SettingsPage.go(a, "users"));   // once Settings is laid out: its Users section, this user's card focused
         });
         UserFace.rowIcon(a, profile, "user");
         card.addView(profile);
-        View change = PUi.button(a, "Switch profile", PUi.Kind.TONAL, Feel.button(v -> { pop.dismiss(); switchDialog(a, anchor, openSettings); }));
+        View change = PUi.button(a, "切换用户", PUi.Kind.TONAL, Feel.button(v -> { pop.dismiss(); switchDialog(a, anchor, openSettings); }));
         LinearLayout.LayoutParams lp = PUi.fill();
         lp.setMargins(PUi.dp(a, 8), PUi.dp(a, 6), PUi.dp(a, 8), PUi.dp(a, 8));
         card.addView(change, lp);
@@ -109,10 +109,10 @@ public final class ProfileButton {
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         int p = PUi.dp(a, 20);
         card.setPadding(p, p, p, p);
-        TextView title = PUi.text(a, "Switch profile", 22, R.color.bn_text, 800);
+        TextView title = PUi.text(a, "切换用户", 22, R.color.bn_text, 800);
         title.setAccessibilityHeading(true);
         card.addView(title, PUi.wrap());
-        PUi.add(card, PUi.small(a, "Games you start here play as the user you pick."), 4, PUi.wrap());
+        PUi.add(card, PUi.small(a, "在此启动的游戏将使用你选择的用户。"), 4, PUi.wrap());
         android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(a);
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout row = new LinearLayout(a);
@@ -132,7 +132,7 @@ public final class ProfileButton {
             c.setBackground(PUi.ripple(a, PUi.round(PUi.col(a, R.color.bn_card), PUi.dp(a, 16), PUi.col(a, on ? R.color.bn_banana : R.color.bn_card_stroke), PUi.dp(a, on ? 2 : 1))));
             c.setFocusable(true);
             c.setClickable(true);
-            c.setContentDescription(u.name + (on ? ", playing now" : ""));
+            c.setContentDescription(u.name + (on ? "，当前使用中" : ""));
             c.addView(UserFace.box(a, u.name, UserPictures.of(a.getFilesDir(), u.uid, i), 112, 14, false));
             TextView n = PUi.text(a, u.name, 16, R.color.bn_text, 700);
             n.setSingleLine(true);
@@ -140,7 +140,7 @@ public final class ProfileButton {
             n.setMaxWidth(PUi.dp(a, 112));
             n.setPadding(0, PUi.dp(a, 6), 0, 0);
             c.addView(n, PUi.wrap());
-            c.addView(PUi.small(a, on ? "Playing now" : UsersPage.savesText(UsersPage.saves(a, u.uid))), PUi.wrap());
+            c.addView(PUi.small(a, on ? "当前使用中" : UsersPage.savesText(UsersPage.saves(a, u.uid))), PUi.wrap());
             c.setOnClickListener(Feel.button(v -> {
                 d.dismiss();
                 if (!on) switchTo(a, u, anchor, openSettings);
@@ -178,7 +178,7 @@ public final class ProfileButton {
         mid.setOrientation(LinearLayout.VERTICAL);
         mid.setGravity(Gravity.CENTER_HORIZONTAL);
         mid.addView(new dev.peanuts.ui.CrackingPeanut(a), new LinearLayout.LayoutParams(PUi.dp(a, 180), PUi.dp(a, 180)));
-        TextView t = PUi.text(a, "Switching to " + u.name, 20, R.color.bn_text, 700);
+        TextView t = PUi.text(a, "正在切换至 " + u.name, 20, R.color.bn_text, 700);
         t.setPadding(0, PUi.dp(a, 12), 0, 0);
         mid.addView(t, PUi.wrap());
         cover.addView(mid, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));

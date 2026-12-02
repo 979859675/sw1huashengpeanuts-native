@@ -40,24 +40,24 @@ public final class ModKitGet {
             String failed = null;
             boolean may = ModKits.fetches() && Kits.allowed(app);
             if (may) {
-                say.accept("Getting the mod kit…");
+                say.accept("正在获取模组套件…");
                 ModKits.refresh(app, log);
                 ModKits.Kit k = ModKits.newest(app, mod.titleId, mod.port, false);
                 if (k != null && !ModKits.here(app, k)) {
-                    try { ModKits.download(app, k); } catch (IOException e) { failed = e.getMessage() == null ? "no internet" : e.getMessage(); log.line("mod kit " + k + ": " + failed); }
+                    try { ModKits.download(app, k); } catch (IOException e) { failed = e.getMessage() == null ? "无网络连接" : e.getMessage(); log.line("mod kit " + k + ": " + failed); }
                 }
             }
             ModKits.Kit newest = ModKits.newest(app, mod.titleId, mod.port, false);
-            if (newest == null) throw new NoKit("The mod kit of " + mod.name + " needs a newer Peanuts Native. Nothing was changed.");
+            if (newest == null) throw new NoKit(mod.name + " 所需的模组套件需要更新版本的 Peanuts Native，未做任何修改。");
             ModPort here = ModKits.here(app, mod.titleId, mod.port, log);
             boolean ask = here == null || !may && ModKits.fetches() && !offered && !picked;
-            if (!ask) { say.accept("Mod kit " + here.version + "."); return here; }
+            if (!ask) { say.accept("模组套件 " + here.version + "。"); return here; }
             switch (ask(a, mod, newest, here, may, failed)) {
                 case ALLOW: Kits.allow(app, true); KitsAhead.schedule(app); break;
                 case HERE: offered = true; break;
                 case FILE: file(a); picked = true; break;
                 case AGAIN: break;
-                default: throw new NoKit(mod.name + " was made for another version of the game, and its mod kit converts it. Without the kit nothing was changed.");
+                default: throw new NoKit(mod.name + " 原先适配游戏的其他版本，需通过其模组套件转换后方可运行。未提供套件，已取消修改。");
             }
         }
     }
@@ -70,17 +70,17 @@ public final class ModKitGet {
             LinearLayout box = new LinearLayout(a);
             box.setOrientation(LinearLayout.VERTICAL);
             String size = BuildLogBundle.size(k.size);
-            PUi.add(box, PUi.body(a, here != null ? mod.name + " installs with its mod kit. Version " + here.version + " is on this device. Allow downloads to install with the newest one."
-                    : !ModKits.fetches() ? mod.name + " was made for another version of the game. Its mod kit converts it, and this app does not download kits. Pick the kit's file."
-                    : !may ? mod.name + " was made for another version of the game. Its mod kit converts it for yours and is downloaded once, " + size + "."
-                    : "Version " + k.version + " of " + mod.name + "'s mod kit could not be downloaded" + (failed == null ? "." : " (" + failed + ").")), 0);
-            PUi.add(box, PUi.small(a, "Kits come from Peanuts Native's releases on GitHub, and Settings turns downloads off again. The mod itself is never downloaded."), 6);
-            AlertDialog.Builder d = PUi.sheet(a, here != null ? mod.name + "'s mod kit" : may ? "Mod kit not downloaded" : mod.name + " needs its mod kit", box);
-            if (ModKits.fetches()) d.setPositiveButton(may ? "Try again" : "Allow downloads", Feel.confirm((x, w) -> answer.offer(may ? Answer.AGAIN : Answer.ALLOW)));
-            if (here != null) d.setNegativeButton("Use " + here.version, (x, w) -> answer.offer(Answer.HERE));
+            PUi.add(box, PUi.body(a, here != null ? mod.name + " 安装时需要对应模组套件。设备本地已有版本 " + here.version + "；允许下载后可使用最新版本。"
+                    : !ModKits.fetches() ? mod.name + " 适配游戏的其他版本，需要模组套件进行转换，但当前应用已禁止下载。请手动选取本地套件文件。"
+                    : !may ? mod.name + " 原先适配游戏的其他版本，需要下载模组套件（约 " + size + "，只需下载一次）将其转换适配当前版本。"
+                    : "未能下载 " + mod.name + " 所需的模组套件版本 " + k.version + (failed == null ? "。" : "（" + failed + "）。")), 0);
+            PUi.add(box, PUi.small(a, "套件文件来自 GitHub 上的 Peanuts Native 发布页，可在设置中随时关闭下载。应用绝不会下载模组本体。"), 6);
+            AlertDialog.Builder d = PUi.sheet(a, here != null ? mod.name + " 的模组套件" : may ? "模组套件下载失败" : mod.name + " 需要模组套件", box);
+            if (ModKits.fetches()) d.setPositiveButton(may ? "重试" : "允许下载", Feel.confirm((x, w) -> answer.offer(may ? Answer.AGAIN : Answer.ALLOW)));
+            if (here != null) d.setNegativeButton("使用 " + here.version, (x, w) -> answer.offer(Answer.HERE));
             else {
-                d.setNeutralButton("Use a kit file…", (x, w) -> answer.offer(Answer.FILE));
-                d.setNegativeButton("Cancel", (x, w) -> answer.offer(Answer.CANCEL));
+                d.setNeutralButton("使用本地套件文件…", (x, w) -> answer.offer(Answer.FILE));
+                d.setNegativeButton("取消", (x, w) -> answer.offer(Answer.CANCEL));
             }
             d.setOnDismissListener(x -> answer.offer(here != null ? Answer.HERE : Answer.CANCEL));   // after a button's own answer, which is the first
             d.show();

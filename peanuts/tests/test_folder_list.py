@@ -68,7 +68,7 @@ class Keep(unittest.TestCase):
 
     def test_pickers_keep_their_request_codes(self):
         kinds = (FOLDERS / 'FolderKinds.java').read_text(encoding='utf-8')
-        codes = dict(re.findall(r'new FolderKind\("(\w+)",[^;]*?"Pick [^"]+", (\d+),', kinds, re.S))
+        codes = dict(re.findall(r'new FolderKind\("(\w+)",[^;]*?"请选择[^"]+", (\d+),', kinds, re.S))
         self.assertEqual(codes, {'games': '61', 'addons': '62', 'builds': '68', 'media': '75', 'frontend': '74'})
         lib = src('ui/LibrarySettings.java')
         self.assertIn('FolderKinds.ofRequest(request)', lib)
@@ -82,7 +82,7 @@ class Keep(unittest.TestCase):
         self.assertIn('SettingsPage.adopt(r, titleOf(r));', folders, 'a row added later has its icon and explanation')
         self.assertIn('SettingsPage.drop(r);', folders)
         self.assertIn('k.hooks.removeNote()', folders)
-        self.assertIn('Remove takes the folder off the list. The files in it stay where they are.', (FOLDERS / 'FolderKind.java').read_text(encoding='utf-8'))
+        self.assertIn('移除只会将该文件夹从列表中去掉，其中的文件会保留在原位。', (FOLDERS / 'FolderKind.java').read_text(encoding='utf-8'))
         self.assertNotRegex(folders, r'\.delete\(\)', 'removing a folder never deletes a file')
 
 

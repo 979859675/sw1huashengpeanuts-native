@@ -51,7 +51,13 @@ final class CustomTheme {
     static final int[] COLOURS = {0xFF2B3A55, 0xFF1F4E5F, 0xFF2F5D3A, 0xFF5C4A1E, 0xFF6B2E2E, 0xFF5A2D5E, 0xFF3B3355, 0xFF3A3A3A,
             0xFFC9D6E8, 0xFFE8D9C4, 0xFFD5E8D4, 0xFFF0D3DC};
     /** Their names, for TalkBack */
-    static final String[] COLOUR_NAMES = {"Slate", "Teal", "Pine", "Bronze", "Brick", "Plum", "Iris", "Graphite", "Mist", "Sand", "Sage", "Rose"};
+    static final String[] COLOUR_NAMES = {"石板蓝", "青绿", "松绿", "古铜", "砖红", "梅紫", "鸢尾紫", "石墨灰", "雾蓝", "沙色", "鼠尾草绿", "玫瑰粉"};
+    static final String[] ACCENT_NAMES = {"黄色", "橙色", "珊瑚红", "粉色", "紫色", "蓝色", "青色", "绿色", "青柠色", "银色"};
+
+    static String accentName(String key) {
+        int i = java.util.Arrays.asList(ACCENTS).indexOf(key);
+        return i >= 0 && i < ACCENT_NAMES.length ? ACCENT_NAMES[i] : style(key);
+    }
     /** The picture's long side in the app: the field over both of a Thor's screens fits, and a phone's screen */
     private static final int PICTURE_PX = 2048;
     /** A picture or an import larger than this is not read */
@@ -240,7 +246,7 @@ final class CustomTheme {
         p(c).edit().putBoolean("missing_told", true).apply();
         Log.w(TAG, "Custom's picture is gone: " + pictureFile(c));
         Context app = c.getApplicationContext();
-        UI.post(() -> Toast.makeText(app, "Custom's picture is no longer here. Choose it again in Settings › App › Look › Theme.", Toast.LENGTH_LONG).show());
+        UI.post(() -> Toast.makeText(app, "自定义主题的图片已不在原位置，请在“设置 › 应用 › 外观 › 主题”中重新选择。", Toast.LENGTH_LONG).show());
     }
 
     /** Every view that shows the background draws again (a setting changed that needs no new colours) */

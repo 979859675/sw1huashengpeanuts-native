@@ -30,21 +30,21 @@ public final class MaliDriver {
      * Never "Pick System": the phone's own driver lacks them as well.
      */
     public static String advice(String driver, Map<String, String> f) {
-        String where = "Settings › GPU driver › Add a driver";
+        String where = "设置 › GPU 驱动 › 添加驱动";
         if (driver == null)
-            return ".\n\nThe phone's own Mali driver has no placed memory maps, so nothing is drawn: the screen stays black while the game runs. "
-                    + "Install a PanVK driver that has them (" + where + ") and pick it there, or in this game's Game settings.";
+            return "。\n\n手机自带的 Mali 驱动不支持固定地址内存映射（placed memory maps），因此游戏虽在运行但画面将完全黑屏。"
+                    + "请安装支持该特性的 PanVK 驱动（前往" + where + "）并在那里或本游戏的“游戏设置”中选用它。";
         boolean loaded = f != null && f.containsKey("gpu.name") && !f.getOrDefault("driver.custom", "").isEmpty();
         if (!loaded && f != null && f.containsKey("gpu.name"))
-            return ".\n\nThe picked GPU driver (" + driver + ") did not load, so the phone's own Mali driver ran, and it has no placed memory maps: "
-                    + "the screen stays black while the game runs. Try another PanVK build (" + where + "), there or in this game's Game settings.";
-        return ".\n\nWith this GPU driver (" + driver + ") nothing is drawn: the screen stays black while the game runs. "
-                + "The phone's own Mali driver has no placed memory maps either. Pick a PanVK build that has them (" + where + "), "
-                + "there or in this game's Game settings.";
+            return "。\n\n所选 GPU 驱动（" + driver + "）未能加载，因此实际运行的是手机自带的 Mali 驱动，而它不支持固定地址内存映射，"
+                    + "导致游戏运行中画面黑屏。请改试其他 PanVK 构建版本（前往" + where + "），在那里或本游戏的“游戏设置”中切换。";
+        return "。\n\n使用此 GPU 驱动（" + driver + "）时无法绘制画面，游戏运行时会保持黑屏。"
+                + "手机自带的 Mali 驱动同样不支持固定地址内存映射。请改选支持该特性的 PanVK 构建版本（前往" + where + "），"
+                + "在那里或本游戏的“游戏设置”中进行设置。";
     }
 
     /** The GPU driver page's hint under Add a driver on a Mali or Immortalis phone */
     static String hint() {
-        return "Games need a PanVK build with placed memory maps, and not every build has them. Check the release notes for your GPU model.";
+        return "游戏需要支持固定地址内存映射的 PanVK 构建版本，但并非所有版本都具备该支持。请查阅对应你 GPU 型号的发布说明。";
     }
 }

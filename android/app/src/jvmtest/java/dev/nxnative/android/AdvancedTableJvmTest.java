@@ -45,7 +45,7 @@ public final class AdvancedTableJvmTest {
         check(AdvancedTable.visible(rows, null, false, "").stream().noneMatch(AdvancedTable.Row::developer), "no developer rows without the toggle");
         check(AdvancedTable.visible(rows, null, true, "").stream().anyMatch(AdvancedTable.Row::developer), "developer rows with it");
         check(AdvancedTable.visible(rows, null, false, "DM_VK_TEX_STATS").size() == 1, "an exact name finds a developer row");
-        check(AdvancedTable.visible(rows, null, false, "memory kills").isEmpty() || !AdvancedTable.visible(rows, null, false, "memory").isEmpty(), "search words");
+        check(AdvancedTable.visible(rows, null, false, "内存不足").isEmpty() || !AdvancedTable.visible(rows, null, false, "内存").isEmpty(), "search words");
         check(AdvancedTable.visible(rows, null, true, "dm_vk").size() == AdvancedTable.SEARCH_MAX, "a search is capped at " + AdvancedTable.SEARCH_MAX);
         check(AdvancedTable.visible(rows, null, false, "").stream().noneMatch(r -> r.tier.equals("internal")), "internal rows never show");
 

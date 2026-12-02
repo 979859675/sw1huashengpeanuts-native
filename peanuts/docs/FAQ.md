@@ -820,22 +820,22 @@ What you should see: **… is active. It loads at the game's next start.** A ver
 
 Each download is checked against its published checksum. A release without a checksum cannot be installed.
 
-### How do I install a companion without the internet?
+### 如何离线安装双屏伴侣？
 
-Install it from its `.dsmod.zip` file, the same file the catalog downloads (for example `010015100B514000-SuperMarioWonderDS-1.0.1.dsmod.zip` from the [eden-duo-companions](https://github.com/igawa6/eden-duo-companions) releases, copied to the device).
+可通过本地的 `.dsmod.zip` 文件安装（即目录所下载的同一类文件，例如将 [eden-duo-companions](https://github.com/igawa6/eden-duo-companions) Releases 中的 `010015100B514000-SuperMarioWonderDS-1.0.1.dsmod.zip` 复制到设备上）。
 
-1. Open Settings › Screens › **Dual-screen companions** and tap **Install from file**. In a game's own page it is the **Companion** section › **Install from file**: that one takes only that game's companion.
-2. Pick the `.dsmod.zip` file.
-3. The app says what happened: **Installed** with the companion's name, version and game, **Updated … from version …**, or why it was not installed.
+1. 打开设置 › 屏幕 › **双屏伴侣**，然后点击**从文件安装**。在单款游戏的页面中则是**双屏伴侣**区块 › **从文件安装**：后者仅接受该游戏对应的伴侣包。
+2. 选择 `.dsmod.zip` 文件。
+3. 应用会提示结果：**已为……安装**（包含伴侣名称、版本和游戏）、**已……更新至版本……**，或说明无法安装的原因。
 
-The file goes through the same installer as a catalog download: it must be a companion for one game, its zip must be whole and its module must match the checksum in its manifest, and it must not need a newer app. A file has no published checksum, so the companion shows as **unverified**. A file for a game that is not in your library yet is installed too: the app says so, and the companion is used once you add and build the game. A file older than the installed version asks first; the installed version stays on the device under **Versions**. Close the game before you install. **Update** and **Rebuild** later install the catalog's version when it is newer.
+本地文件会走与在线目录完全相同的安装校验流程：包内只能针对一款游戏、zip 文件必须完整、模块须与清单中的校验和一致，且不能要求更新版本的应用。由于本地文件没有在线发布校验和，安装后会显示为**未校验**。即使对应游戏尚未添加到游戏库也可以先安装：应用会明确提示，后续添加并构建该游戏后即可自动生效。若文件版本低于已安装版本，会先弹出确认；原版本仍保留在本机的**版本管理**中。安装前请先关闭运行中的游戏。后续使用**更新**或**重新构建**时，如果目录有更新版本会安装目录版。
 
-What the refusals mean:
+常见拒绝原因说明：
 
-- **This file is not a dual-screen companion:** it is not a `.dsmod.zip`, or not a whole one. Pick the companion's file.
-- **This companion file is damaged:** download it again.
-- **This companion is for another game:** you picked it from another game's page. Use that game's page, or Settings.
-- **This companion needs a newer version of the app:** update the app first.
+- **此文件不是双屏伴侣包：** 不是 `.dsmod.zip` 或压缩包不完整，请选择正确的伴侣包文件。
+- **此伴侣文件已损坏：** 请重新下载。
+- **此伴侣用于其他游戏：** 你在另一款游戏的页面里选择了它；请前往对应游戏的页面或设置中安装。
+- **此伴侣需要更新版本的 Peanuts：** 请先更新应用。
 
 ### How do I remove a companion, or turn the second screen off for one game?
 

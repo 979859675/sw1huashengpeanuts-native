@@ -357,7 +357,7 @@ final class HomeShelf extends ViewGroup {
     private void describe() {
         if (covers.isEmpty()) return;
         CharSequence d = listener.describe(sel);
-        setContentDescription(d + ", " + (sel + 1) + " of " + covers.size());
+        setContentDescription(d + "，第 " + (sel + 1) + " / " + covers.size() + " 项");
     }
 
     @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {

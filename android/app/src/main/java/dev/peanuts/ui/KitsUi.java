@@ -15,34 +15,28 @@ import dev.peanuts.build.KitsAhead;
 import dev.peanuts.build.ModKits;
 
 /**
- * Settings › App › Updates › Build kits (peanuts/docs/BUILD-KITS.md): which kits the phone keeps ready ahead (KitsAhead), whether that may use mobile data,
- * a check now, and Use a kit file… for a phone without internet. Only an APK that downloads kits (Kits.remote) has the row.
+ * 设置 › 应用 › 更新 › 构建套件 / 模组套件（KitsUi）。
  */
 final class KitsUi {
     private KitsUi() {}
 
     private static final String[] MODES = {"mine", "all", "build"};
-    private static final String[] LABELS = {"For my games", "For all games", "Only when I build"};
+    private static final String[] LABELS = {"仅限我的游戏", "全部游戏", "仅在构建时下载"};
 
     static View row(Activity a) {
-        PUi.Setting r = new PUi.Setting(a, "", "Build kits", null).chevron(a);
+        PUi.Setting r = new PUi.Setting(a, "", "构建套件", null).chevron(a);
         r.value(line(a));
         r.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> sheet(a, () -> r.value(line(a)))));
         return r.view;
     }
 
-    /** The row's value: the choice, and where it downloads */
     private static String line(Activity a) {
-        if (!Kits.allowed(a)) return "Off, nothing is downloaded";
+        if (!Kits.allowed(a)) return "已关闭，不会下载任何套件";
         String m = PeanutsPrefs.kitsAhead(a);
-        if (m.equals("build")) return "Each game's kit when you build it";
-        return LABELS[m.equals("all") ? 1 : 0] + (PeanutsPrefs.kitsMobile(a) ? ", on Wi-Fi or mobile data" : ", on Wi-Fi");
+        if (m.equals("build")) return "在构建游戏时下载所需套件";
+        return LABELS[m.equals("all") ? 1 : 0] + (PeanutsPrefs.kitsMobile(a) ? "（Wi-Fi 或移动网络）" : "（仅限 Wi-Fi）");
     }
 
-    /**
-     * The game sheet's row (GameSheet): which build kit the game builds with and, when its pack was built with an older one, that a newer one is there;
-     * a tap shows What's new. null in a bundled APK and for a game with no kit
-     */
     static View sheetRow(Activity a, String titleId, String name, java.io.File pack) {
         if (!Kits.remote()) return null;
         String now = Kits.version(a, titleId);
@@ -50,15 +44,14 @@ final class KitsUi {
         String built = Kits.keptVersion(pack);
         java.util.List<KitNotes.Version> h = Kits.history(a, titleId);
         String date = h.isEmpty() || !h.get(0).version.equals(now) ? null : day(h.get(0).date);
-        String value = !built.isEmpty() && KitNotes.compare(built, now) < 0 ? "Built with " + built + ". Version " + now + " is ready, rebuild to use it."
-                : Kits.isUnchecked(a, titleId) ? "Not checked, your own file" : now + (date == null ? "" : ", " + date) + (h.isEmpty() ? "" : ". What's new");
-        PUi.Setting r = new PUi.Setting(a, "", "Build kit", null).value(value);
+        String value = !built.isEmpty() && KitNotes.compare(built, now) < 0 ? "构建时使用版本 " + built + "，最新版本 " + now + " 已就绪，重新构建即可使用。"
+                : Kits.isUnchecked(a, titleId) ? "未校验（你的本地套件文件）" : now + (date == null ? "" : "，" + date) + (h.isEmpty() ? "" : "。查看更新内容");
+        PUi.Setting r = new PUi.Setting(a, "", "构建套件", null).value(value);
         if (!h.isEmpty()) { r.chevron(a); r.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> history(a, titleId, name, built))); }
         Icons.tile((TextView) r.view.getChildAt(0), "kit");
         return r.view;
     }
 
-    /** What's new in the build kit: the game's versions, newest first, the one its pack was built with marked in use. Three show, the older ones on a tap */
     static void history(Activity a, String titleId, String name, String inUse) {
         java.util.List<KitNotes.Version> h = Kits.history(a, titleId);
         String now = Kits.version(a, titleId);
@@ -70,32 +63,28 @@ final class KitsUi {
         int n = 0;
         for (KitNotes.Version v : h) {
             String d = day(v.date);
-            View e = version(a, v.version + (v.version.equals(inUse) ? ", in use" : v.version.equals(now) && !inUse.isEmpty() && KitNotes.compare(inUse, now) < 0 ? ", ready" : ""),
-                    (d == null ? "" : d + ", ") + "since " + v.app, v.notes, false);
+            View e = version(a, v.version + (v.version.equals(inUse) ? "（当前使用）" : v.version.equals(now) && !inUse.isEmpty() && KitNotes.compare(inUse, now) < 0 ? "（已就绪）" : ""),
+                    (d == null ? "" : d + "，") + "始于版本 " + v.app, v.notes, false);
             PUi.add(n++ < SHOWN ? wrap : older, e, 10);
         }
         if (n > SHOWN) {
-            android.widget.Button more = PUi.button(a, n == SHOWN + 1 ? "Show the older version" : "Show " + (n - SHOWN) + " older versions", PUi.Kind.QUIET, null);
+            android.widget.Button more = PUi.button(a, n == SHOWN + 1 ? "显示更早的 1 个版本" : "显示更早的 " + (n - SHOWN) + " 个版本", PUi.Kind.QUIET, null);
             more.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> {
                 more.setVisibility(View.GONE);
                 older.setVisibility(View.VISIBLE);
-                older.requestFocus();   // a controller goes on reading where the button was
+                older.requestFocus();
             }));
             PUi.add(wrap, more, 4, PUi.wrap());
             older.setVisibility(View.GONE);
             older.setFocusable(true);
             wrap.addView(older, PUi.fill());
         }
-        if (h.isEmpty()) PUi.add(wrap, PUi.body(a, "No history for this game's build kit yet."), 10);
-        PUi.sheet(a, "What's new in the build kit", wrap).setPositiveButton("Close", null).show();
+        if (h.isEmpty()) PUi.add(wrap, PUi.body(a, "该游戏的构建套件暂无历史记录。"), 10);
+        PUi.sheet(a, "构建套件更新内容", wrap).setPositiveButton("关闭", null).show();
     }
 
     private static final int SHOWN = 3;
 
-    /**
-     * A version as What's new shows it, of a build kit or a mod kit: its number and the line below it (null: without), where it comes from, then each kind's heading
-     * with its sentences, and who made it, once below the sentences of the same people
-     */
     static LinearLayout version(Activity a, String title, String below, java.util.List<KitNotes.Note> notes, boolean mod) {
         LinearLayout e = new LinearLayout(a);
         e.setOrientation(LinearLayout.VERTICAL);
@@ -118,32 +107,29 @@ final class KitsUi {
         return e;
     }
 
-    /** A kind's heading; "" for a kind this app does not know: its sentences stand without one */
     private static String heading(String kind, boolean mod) {
         switch (kind) {
-            case KitNotes.NEW: return "New";
-            case KitNotes.GAME: return "Game version";
-            case KitNotes.FIXED: return "Fixed";
-            case KitNotes.CHANGED: return "Changed";
-            case KitNotes.SHADERS: return "Shaders";
-            case KitNotes.NOT: return mod ? "Not in it" : "No longer in it";
+            case KitNotes.NEW: return "新增";
+            case KitNotes.GAME: return "游戏版本";
+            case KitNotes.FIXED: return "修复";
+            case KitNotes.CHANGED: return "变更";
+            case KitNotes.SHADERS: return "着色器";
+            case KitNotes.NOT: return mod ? "不包含" : "不再包含";
             default: return "";
         }
     }
 
-    /** "2026-11-30" as "30 November" (this year) or "30 November 2025" */
     static String day(String iso) {
         try {
             java.time.LocalDate d = java.time.LocalDate.parse(iso);
-            String f = d.getYear() == java.time.LocalDate.now().getYear() ? "d MMMM" : "d MMMM yyyy";
-            return d.format(java.time.format.DateTimeFormatter.ofPattern(f, java.util.Locale.ENGLISH));
+            String f = d.getYear() == java.time.LocalDate.now().getYear() ? "M 月 d 日" : "yyyy 年 M 月 d 日";
+            return d.format(java.time.format.DateTimeFormatter.ofPattern(f, java.util.Locale.SIMPLIFIED_CHINESE));
         } catch (RuntimeException e) { return null; }
     }
 
-    /** Settings › App › Updates › Mod kits, in an APK that brings its build kits: downloads of newer mod kits, a check now, and Use a kit file… */
     static View modRow(Activity a) {
-        PUi.Setting r = new PUi.Setting(a, "", "Mod kits", null).chevron(a);
-        Runnable line = () -> r.value(Kits.allowed(a) ? "Newer ones are downloaded on Wi-Fi" : "Off, nothing is downloaded");
+        PUi.Setting r = new PUi.Setting(a, "", "模组套件", null).chevron(a);
+        Runnable line = () -> r.value(Kits.allowed(a) ? "在 Wi-Fi 下自动下载新版" : "已关闭，不会下载任何套件");
         line.run();
         r.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> modSheet(a, line)));
         return r.view;
@@ -152,28 +138,27 @@ final class KitsUi {
     private static void modSheet(Activity a, Runnable changed) {
         LinearLayout wrap = new LinearLayout(a);
         wrap.setOrientation(LinearLayout.VERTICAL);
-        PUi.add(wrap, PUi.body(a, "A mod kit converts a whole mod, such as CTGP Deluxe, for your version of the game. The app brings mod kits. Newer versions are downloaded "
-                + "only when you allow it, and an installed mod changes only when you update it in the game's Mods & Cheats."), 0);
+        PUi.add(wrap, PUi.body(a, "模组套件可将诸如 CTGP Deluxe 等完整模组自动适配转换至你的游戏版本。应用自带模组套件，仅在你允许后才会下载更新，已安装的模组也只会在你到游戏的“模组与金手指”中手动更新时变动。"), 0);
         android.widget.Switch allow = new android.widget.Switch(a);
-        allow.setText(PUi.joined("Download mod kits", "From Peanuts Native's releases on GitHub. Off, nothing is downloaded"));
+        allow.setText(PUi.joined("下载模组套件", "来自 Peanuts Native 的 GitHub Releases。关闭时不会下载任何内容"));
         allow.setChecked(Kits.allowed(a));
         allow.setMinHeight(PUi.dp(a, 48));
         PUi.add(wrap, allow, 8);
         TextView state = PUi.body(a, "");
         state.setVisibility(View.GONE);
         PUi.add(wrap, state, 8);
-        PUi.Setting check = new PUi.Setting(a, "", "Check now", null).chevron(a);
+        PUi.Setting check = new PUi.Setting(a, "", "立即检查", null).chevron(a);
         Runnable show = () -> { boolean on = Kits.allowed(a); check.view.setEnabled(on); check.view.setAlpha(on ? 1f : 0.4f); };
         Runnable look = () -> {
-            state.setText("Checking.");
+            state.setText("正在检查。");
             state.setVisibility(View.VISIBLE);
             android.content.Context app = a.getApplicationContext();
             new Thread(() -> {
                 int before = ModKits.count(app);
                 boolean ok = ModKits.refresh(app, s -> android.util.Log.i("peanuts", s));
                 boolean more = ModKits.count(app) > before;
-                a.runOnUiThread(() -> state.setText(!ok ? "The list of mod kits could not be downloaded. The mod kits on this device stay as they are."
-                        : more ? "Checked. There is a newer mod kit. The game's Mods & Cheats shows it." : "Checked. There is no newer mod kit."));
+                a.runOnUiThread(() -> state.setText(!ok ? "无法获取模组套件列表。设备上原有的模组套件均保持不变。"
+                        : more ? "检查完成，发现新的模组套件。请前往对应游戏的“模组与金手指”查看。" : "检查完成，暂无新的模组套件。"));
             }, "mod-kits").start();
         };
         check.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> look.run()));
@@ -181,31 +166,30 @@ final class KitsUi {
         allow.setOnCheckedChangeListener((x, on) -> {
             Haptics.play(x, Haptics.Word.CLICK);
             boolean now = Kits.allow(a, on);
-            KitsAhead.schedule(a);   // off: cancels the checks
+            KitsAhead.schedule(a);
             if (now) look.run(); else state.setVisibility(View.GONE);
             show.run(); changed.run();
         });
         Icons.tile((TextView) check.view.getChildAt(0), "update");
         PUi.add(wrap, check.view, 8);
-        PUi.Setting file = new PUi.Setting(a, "", "Use a kit file…", Haptics.on(Haptics.Word.TICK, v -> KitImportUi.pick(a, null)))
-                .value("A mod kit downloaded on another device").chevron(a);
+        PUi.Setting file = new PUi.Setting(a, "", "使用本地套件文件…", Haptics.on(Haptics.Word.TICK, v -> KitImportUi.pick(a, null)))
+                .value("使用从其他设备下载的模组套件").chevron(a);
         Icons.tile((TextView) file.view.getChildAt(0), "folder");
         PUi.add(wrap, file.view, 4);
-        PUi.sheet(a, "Mod kits", wrap).setPositiveButton("Done", null).show();
+        PUi.sheet(a, "模组套件", wrap).setPositiveButton("完成", null).show();
     }
 
     private static void sheet(Activity a, Runnable changed) {
         LinearLayout wrap = new LinearLayout(a);
         wrap.setOrientation(LinearLayout.VERTICAL);
-        PUi.add(wrap, PUi.body(a, "A game's build kit holds its shader list and fixes. Kept on the phone, a build starts at once and works without internet. "
-                + "Mod kits, which convert a whole mod such as CTGP Deluxe, are checked with them."), 0);
+        PUi.add(wrap, PUi.body(a, "游戏的构建套件包含着色器列表和适配修复方案。提前储存在手机中后，构建可立即开始且无需联网。模组套件也会随之一同检查更新。"), 0);
         android.widget.Switch allow = new android.widget.Switch(a);
-        allow.setText(PUi.joined("Download build kits", "From Peanuts Native's releases on GitHub. Off, nothing is downloaded, and a game builds only with a kit already here or a kit file"));
+        allow.setText(PUi.joined("下载构建套件", "来自 Peanuts Native 的 GitHub Releases。关闭时不会联网下载，仅可使用本地已有或手动导入的套件文件"));
         allow.setChecked(Kits.allowed(a));
         allow.setMinHeight(PUi.dp(a, 48));
         PUi.add(wrap, allow, 8);
         long[] every = Kits.status(a, Kits.all(a));
-        String[] hints = {"The games in your library, kept up to date", "All " + every[1] + " games, " + BuildLogBundle.size(every[3]) + " once", "A game's kit downloads when you build it"};
+        String[] hints = {"仅为你游戏库中的游戏保持最新", "全部 " + every[1] + " 款游戏，总计约 " + BuildLogBundle.size(every[3]), "仅在你点击构建某个游戏时再下载"};
         android.widget.RadioGroup g = new android.widget.RadioGroup(a);
         String cur = PeanutsPrefs.kitsAhead(a);
         for (int i = 0; i < MODES.length; i++) {
@@ -219,23 +203,23 @@ final class KitsUi {
         }
         PUi.add(wrap, g, 8);
         android.widget.Switch mobile = new android.widget.Switch(a);
-        mobile.setText("Use mobile data");
+        mobile.setText("允许使用移动网络");
         mobile.setChecked(PeanutsPrefs.kitsMobile(a));
         mobile.setMinHeight(PUi.dp(a, 48));
         PUi.add(wrap, mobile, 8);
         TextView state = PUi.body(a, "");
         PUi.add(wrap, state, 8);
-        PUi.Setting check = new PUi.Setting(a, "", "Check now", Haptics.on(Haptics.Word.TICK, v -> {
+        PUi.Setting check = new PUi.Setting(a, "", "立即检查", Haptics.on(Haptics.Word.TICK, v -> {
             KitsAhead.now(a);
-            state.setText("Checking. Build kits download in the background" + (PeanutsPrefs.kitsMobile(a) ? "." : " on Wi-Fi."));
+            state.setText("正在检查。构建套件将在后台" + (PeanutsPrefs.kitsMobile(a) ? "" : "通过 Wi-Fi ") + "下载。");
             state.setVisibility(View.VISIBLE);
         })).chevron(a);
         Runnable show = () -> {
             boolean on = Kits.allowed(a);
             Collection<String> want = KitsAhead.wanted(a);
             long[] s = Kits.status(a, want);
-            state.setText(!on ? "Nothing is downloaded until you turn on Download build kits." : PeanutsPrefs.kitsAhead(a).equals("build") || s[1] == 0 ? ""
-                    : s[0] == 0 ? "None of these " + s[1] + " build kits is on this phone yet." : s[0] + " of " + s[1] + " build kits on this phone, " + BuildLogBundle.size(s[2]) + ".");
+            state.setText(!on ? "在开启“下载构建套件”前，不会下载任何内容。" : PeanutsPrefs.kitsAhead(a).equals("build") || s[1] == 0 ? ""
+                    : s[0] == 0 ? "目前这 " + s[1] + " 款游戏的构建套件尚未下载到本地。" : "本机已有 " + s[0] + " / " + s[1] + " 份构建套件（" + BuildLogBundle.size(s[2]) + "）。");
             state.setVisibility(state.length() == 0 ? View.GONE : View.VISIBLE);
             for (int i = 0; i < g.getChildCount(); i++) g.getChildAt(i).setEnabled(on);
             mobile.setEnabled(on && !PeanutsPrefs.kitsAhead(a).equals("build"));
@@ -245,7 +229,7 @@ final class KitsUi {
         show.run();
         allow.setOnCheckedChangeListener((x, on) -> {
             Haptics.play(x, Haptics.Word.CLICK);
-            if (Kits.allow(a, on)) { KitsAhead.schedule(a); KitsAhead.now(a); } else KitsAhead.schedule(a);   // off: schedule cancels the checks
+            if (Kits.allow(a, on)) { KitsAhead.schedule(a); KitsAhead.now(a); } else KitsAhead.schedule(a);
             show.run(); changed.run();
         });
         g.setOnCheckedChangeListener((x, id) -> {
@@ -266,17 +250,17 @@ final class KitsUi {
         });
         Icons.tile((TextView) check.view.getChildAt(0), "update");
         PUi.add(wrap, check.view, 8);
-        PUi.Setting file = new PUi.Setting(a, "", "Use a kit file…", Haptics.on(Haptics.Word.TICK, v -> KitImportUi.pick(a, show)))
-                .value("A kit downloaded on another device, for building without internet").chevron(a);
+        PUi.Setting file = new PUi.Setting(a, "", "使用本地套件文件…", Haptics.on(Haptics.Word.TICK, v -> KitImportUi.pick(a, show)))
+                .value("使用从其他设备下载的套件离线构建").chevron(a);
         Icons.tile((TextView) file.view.getChildAt(0), "folder");
         PUi.add(wrap, file.view, 4);
         if (Kits.uncheckedCount(a) > 0) {
-            PUi.Setting stop = new PUi.Setting(a, "", "Stop using kit files that are not checked", null).chevron(a)
-                    .value(Kits.uncheckedCount(a) == 1 ? "1 game builds with one" : Kits.uncheckedCount(a) + " games build with one");
+            PUi.Setting stop = new PUi.Setting(a, "", "停用未校验的本地套件文件", null).chevron(a)
+                    .value(Kits.uncheckedCount(a) + " 款游戏正使用未校验文件构建");
             Icons.tile((TextView) stop.view.getChildAt(0), "close");
             stop.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> { Kits.removeUnchecked(a); stop.view.setVisibility(View.GONE); show.run(); }));
             PUi.add(wrap, stop.view, 4);
         }
-        PUi.sheet(a, "Build kits", wrap).setPositiveButton("Done", null).show();
+        PUi.sheet(a, "构建套件", wrap).setPositiveButton("完成", null).show();
     }
 }

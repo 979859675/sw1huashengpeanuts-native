@@ -138,7 +138,7 @@ final class LocalPage {
     }
 
     /** The page's Back button (B): closes it as going back does */
-    PUi.Action backButton(LinearLayout into) { return button(into, "B", "Back", PUi.Kind.TONAL, Feel.button(v -> d.cancel())); }
+    PUi.Action backButton(LinearLayout into) { return button(into, "B", LocalText.BACK, PUi.Kind.TONAL, Feel.button(v -> d.cancel())); }
 
     /** A key's face on an action, in the colours the bottom screen gives a card's buttons; nothing without a controller */
     private void face(PUi.Action b, String key) {

@@ -105,25 +105,25 @@ public final class CtlPort {
      */
     public static String[] build(Activity a, String titleId, boolean anyway) {
         Library lib = Library.of(a);
-        if (lib == null) return new String[] {"no_home", "Home was not drawn yet."};
+        if (lib == null) return new String[] {"no_home", "主页尚未绘制完成。"};
         LibraryScanner.Title t = lib.title(titleId);
-        if (t == null) return new String[] {"unknown_title", titleId + " is not in the library (scan first)."};
+        if (t == null) return new String[] {"unknown_title", titleId + " 不在游戏库中（请先扫描）。"};
         if (t.status == LibraryScanner.Status.NO_PROFILE) return new String[] {"not_in_app", String.valueOf(Upstream.profileMissing(t.titleId, t.name))};
-        if (lib.building(titleId)) return new String[] {"busy", t.name + " is being built now. Wait for it to finish."};   // another game that builds: this one goes into the build queue (issue #348)
+        if (lib.building(titleId)) return new String[] {"busy", t.name + " 正在构建中，请等待其完成。"};   // another game that builds: this one goes into the build queue (issue #348)
         // a built game is not built again from here, except to go on with its own stopped build (the build card's Resume, Retry and Try anyway)
         Library.Build stopped = Library.buildNow();
         boolean goesOn = stopped != null && stopped.failed && stopped.titleId.equalsIgnoreCase(titleId);
-        if (t.status == LibraryScanner.Status.READY && !goesOn) return new String[] {"already_built", t.name + " is built already. This command makes the first build only (prepare remakes what does not fit, reimport makes the .nup again)."};
-        if (t.base == null) return new String[] {"no_base", "No base game found. Only an update or DLC is in the folder."};
-        if (!t.base.file.exists()) return new String[] {"file_missing", "The base file is no longer where the app found it: " + t.base.file.getName()};
+        if (t.status == LibraryScanner.Status.READY && !goesOn) return new String[] {"already_built", t.name + " 已经构建完成。此命令仅用于首次构建（prepare 会重新处理不匹配部分，reimport 会重新制作 .nup）。"};
+        if (t.base == null) return new String[] {"no_base", "未找到游戏本体，文件夹中只有更新档或 DLC。"};
+        if (!t.base.file.exists()) return new String[] {"file_missing", "应用此前找到的游戏本体文件已不存在：" + t.base.file.getName()};
         LibraryScanner.Source up = GameSheet.storedUpdate(a, t);
-        if (up != null && !up.file.exists()) return new String[] {"file_missing", "The update file is no longer where the app found it: " + up.file.getName()};
-        if (t.home == null) return new String[] {"no_game_dir", "Set the game folder first (Settings › Library)."};
-        if (!PeanutsPrefs.hasKeys(a)) return new String[] {"no_keys", "Add your keys first (Settings › Console), then build."};
-        if (!PeanutsPrefs.hasFonts(a)) return new String[] {"no_firmware", "Add your firmware first (Settings › Console), then build."};
+        if (up != null && !up.file.exists()) return new String[] {"file_missing", "应用此前找到的更新文件已不存在：" + up.file.getName()};
+        if (t.home == null) return new String[] {"no_game_dir", "请先设置游戏文件夹（设置 › 游戏库）。"};
+        if (!PeanutsPrefs.hasKeys(a)) return new String[] {"no_keys", "请先添加密钥（设置 › 主机），再进行构建。"};
+        if (!PeanutsPrefs.hasFonts(a)) return new String[] {"no_firmware", "请先添加固件（设置 › 主机），再进行构建。"};
         if (!anyway && GameSheet.wouldAsk(a, t))
-            return new String[] {"wrong_version", "This version is not one of this app's versions of " + t.name + ": the game page asks \"Build anyway?\" first. The job command's try_anyway with this title_id gives that answer."};
-        if (GameSheet.differs(a, t)) return new String[] {"refused", "The .nup of " + t.name + " does not hold what was chosen on its page: the reimport command makes it again."};
+            return new String[] {"wrong_version", "此版本不是本应用支持的「" + t.name + "」版本：游戏页面会先询问“仍要构建？”。带有此 title_id 的 job try_anyway 命令可直接确认。"};
+        if (GameSheet.differs(a, t)) return new String[] {"refused", t.name + " 的 .nup 文件内容与页面中所选版本不符：reimport 命令可重新制作 .nup。"};
         GameSheet.State s = GameSheet.resumeState(a, t, CompanionPort.forTitle(Library.catalogNow(), t.titleId));
         s.buildAnyway = anyway;
         String why = lib.startBuild(s);
@@ -139,14 +139,14 @@ public final class CtlPort {
      */
     public static String[] reimport(Activity a, String titleId, boolean confirm, boolean deleteFirst, Map<String, Object> data) {
         Library lib = Library.of(a);
-        if (lib == null) return new String[] {"no_home", "Home was not drawn yet."};
+        if (lib == null) return new String[] {"no_home", "主页尚未绘制完成。"};
         LibraryScanner.Title t = lib.title(titleId);
-        if (t == null) return new String[] {"unknown_title", titleId + " is not in the library (scan first)."};
+        if (t == null) return new String[] {"unknown_title", titleId + " 不在游戏库中（请先扫描）。"};
         if (t.status == LibraryScanner.Status.NO_PROFILE) return new String[] {"not_in_app", String.valueOf(Upstream.profileMissing(t.titleId, t.name))};
-        if (lib.building(titleId)) return new String[] {"busy", t.name + " is being built now. Wait for it to finish."};   // another game that builds: this one goes into the build queue (issue #348)
-        if (t.base == null || !t.base.isNup()) return new String[] {"not_a_nup", "Import again makes a game's .nup anew: " + t.name + " has none (" + (t.base == null ? "no base game found" : t.base.file.getName()) + ")."};
-        if (!PeanutsPrefs.hasKeys(a)) return new String[] {"no_keys", "Add your keys first (Settings › Console), then import."};
-        if (!PeanutsPrefs.hasFonts(a)) return new String[] {"no_firmware", "Add your firmware first (Settings › Console), then import."};
+        if (lib.building(titleId)) return new String[] {"busy", t.name + " 正在构建中，请等待其完成。"};   // another game that builds: this one goes into the build queue (issue #348)
+        if (t.base == null || !t.base.isNup()) return new String[] {"not_a_nup", "重新导入会重新制作游戏的 .nup 文件：但「" + t.name + "」尚未拥有 .nup（" + (t.base == null ? "未找到游戏本体" : t.base.file.getName()) + "）。"};
+        if (!PeanutsPrefs.hasKeys(a)) return new String[] {"no_keys", "请先添加密钥（设置 › 主机），再进行导入。"};
+        if (!PeanutsPrefs.hasFonts(a)) return new String[] {"no_firmware", "请先添加固件（设置 › 主机），再进行导入。"};
         dev.peanuts.build.Reimport.Plan p = GameSheet.plan(a, t);
         data.put("nup", p.nup.getPath());
         data.put("old_bytes", p.oldBytes);
@@ -160,11 +160,11 @@ public final class CtlPort {
         data.put("free_bytes", p.freeBytes == Long.MAX_VALUE ? null : (Object) p.freeBytes);
         if (p.missing != null) return new String[] {"dumps_missing", p.missing};
         if (p.lowSpace() && !(deleteFirst && p.fitsWithoutOld()))
-            return new String[] {"low_space", dev.peanuts.build.Reimport.lowSpace(p) + (p.fitsWithoutOld() ? " That second choice is -e delete_first true." : "")};
+            return new String[] {"low_space", dev.peanuts.build.Reimport.lowSpace(p) + (p.fitsWithoutOld() ? " 若要改用先删后建方案，请添加参数 -e delete_first true。" : "")};
         boolean first = deleteFirst && p.lowSpace();   // the old file goes first only when it has to: with room for both it is kept until the new one is complete
         data.put("delete_first", first);
-        if (!confirm) return new String[] {"needs_confirm", (first ? dev.peanuts.build.Reimport.deleteFirst(p, t.name) + " Found: " + dev.peanuts.build.Reimport.found(p) + "."
-                : dev.peanuts.build.Reimport.confirm(p, t.name)) + " Add -e confirm true."};
+        if (!confirm) return new String[] {"needs_confirm", (first ? dev.peanuts.build.Reimport.deleteFirst(p, t.name) + " 已找到：" + dev.peanuts.build.Reimport.found(p) + "。"
+                : dev.peanuts.build.Reimport.confirm(p, t.name)) + " 请添加 -e confirm true 以确认。"};
         String why = GameSheet.reimport(a, lib, t, CompanionPort.forTitle(Library.catalogNow(), t.titleId), p, first, false);
         return why == null ? null : new String[] {"refused", why};
     }
@@ -181,9 +181,9 @@ public final class CtlPort {
         String[] no = PackImportUi.refusal(a, lib, t, titleId);
         if (no != null) return no;
         File source = new File(path);
-        if (!source.isFile() && !source.isDirectory()) return new String[] {"no_file", path + " is neither a file nor a folder."};
+        if (!source.isFile() && !source.isDirectory()) return new String[] {"no_file", path + " 既不是文件也不是文件夹。"};
         dev.peanuts.pack.FirstImport.Game g = PackImportUi.game(a, t, GameSheet.storedUpdate(a, t));
-        if (new File(g.target, "pack.tsv").isFile()) return new String[] {"pack_there", g.target + " holds a pack already, and this command replaces none. Import the pack on the game page."};
+        if (new File(g.target, "pack.tsv").isFile()) return new String[] {"pack_there", g.target + " 中已存在数据包，本命令不会直接覆盖。请在游戏详情页中使用导入数据包功能。"};
         PackImportUi.start(a, g, source, answer::accept);
         return null;
     }

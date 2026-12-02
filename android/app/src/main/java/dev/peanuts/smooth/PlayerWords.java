@@ -6,31 +6,30 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Developer view off (DevView, Settings › Developer): the in-game menu's plain words, and which of the start's notes only testers need. Each function hands
- * back the menu's own line when it does not know it, so an upstream change of a line shows the old words, never a broken sentence. Plain Java, no Android
- * (SmoothJvmTest).
+ * 开发者视图关闭时（DevView，设置 › 开发者）：提供通俗的玩家菜单说明，并过滤仅面向测试人员的启动日志提示。
+ * 未匹配到特定规则时原样返回原文本，避免断句出错。纯 Java（SmoothJvmTest）。
  */
 public final class PlayerWords {
     private PlayerWords() {}
 
-    // ---- The start's notes ----
+    // ---- 启动日志过滤 ----
 
-    /** A note of the game's start only a tester needs: a switch nothing reads (Readiness.unknownLine), DM_TEST_CRASH outside the test app */
+    /** 仅测试人员需要关注的启动说明：当前版本不存在的开关、仅测试版支持的 DM_TEST_CRASH */
     public static boolean forTesters(String note) {
         return note != null && (note.contains(" is not a switch of this build: nothing reads it") || note.contains("DM_TEST_CRASH not taken"));
     }
 
-    // ---- The in-game menu's words (Developer view off) ----
+    // ---- 游戏内菜单通俗文案 ----
 
     private static final Map<String, String> PANEL = new HashMap<>();
     static {
-        PANEL.put("Applies at the next start (this run takes no live changes: DM_CTL is off).", "Applies at the next start.");   // SidePanel
-        PANEL.put("This build has no frame rate cap.", "This version of the app has no frame rate cap.");                         // SidePanel.refresh
-        PANEL.put("Not in this build (built with -PnxLsfg=false).", "Not in this version of the app.");                           // Lsfg.rows
-        PANEL.put("Mode: performance (the only shader set Eden's LSFG uses)", "Mode: performance.");                              // Lsfg.rows
+        PANEL.put("下次启动时生效（本次运行不接受实时修改：DM_CTL 已关闭）。", "下次启动时生效。");   // SidePanel
+        PANEL.put("当前构建不包含帧率上限功能。", "当前应用版本不支持帧率上限功能。");                 // SidePanel.refresh
+        PANEL.put("当前构建未启用（构建时设置了 -PnxLsfg=false）。", "当前应用版本不支持该功能。");   // Lsfg.rows
+        PANEL.put("模式：性能模式（Eden LSFG 唯一使用的着色器集）", "模式：性能模式。");              // Lsfg.rows
     }
 
-    /** A line of the in-game menu in player words; the line itself when there is none for it */
+    /** 将游戏内菜单的技术说明转换为玩家易懂的描述；无对应条目时原样返回 */
     public static String panel(String s) {
         String p = s == null ? null : PANEL.get(s);
         return p != null ? p : s;
@@ -39,24 +38,24 @@ public final class PlayerWords {
     private static final Pattern HZ = Pattern.compile("^on, the display runs at (\\d+) Hz");
 
     /**
-     * Frame generation's "Now:" line from the host's status (Native.frameGenStatus: "<state> <reason>", vka_framegen.c), in player words. null when the reason
-     * is not one of the host's known ones (the caller keeps its own line)
+     * 将原生层返回的帧生成状态（Native.frameGenStatus: "<state> <reason>", vka_framegen.c）转为玩家说明。
+     * 未知原因返回 null（保留原状态文本）。
      */
     public static String frameGen(String status) {
         if (status == null) return null;
         int sp = status.indexOf(' ');
         String code = sp > 0 ? status.substring(0, sp) : status, why = sp > 0 ? status.substring(sp + 1).trim() : "";
-        if (why.equals("generating")) return "Now: adding frames.";
-        if (why.equals("on, waiting for a steady frame rate")) return "Now: waiting for a steady frame rate.";
+        if (why.equals("generating")) return "当前：正在生成插帧。";
+        if (why.equals("on, waiting for a steady frame rate")) return "当前：等待帧率稳定。";
         Matcher hz = HZ.matcher(why);
-        if (hz.find()) return "Now: paused. At " + hz.group(1) + " Hz the screen has no room for extra frames.";
-        if (why.equals("off")) return "Now: off.";
-        if (why.startsWith("no Lossless.dll")) return "Now: needs your Lossless.dll. Pick it in Settings › Graphics › Frame generation.";
-        if (why.startsWith("the GPU lacks")) return "Now: this phone's GPU cannot run it.";
-        if (why.startsWith("the frame generation chain could not be made")) return "Now: could not start. Share log has the details.";
-        if (code.equals("-2") || why.startsWith("not in this build") || why.startsWith("not in this host")) return "Now: not in this version of the app.";
-        if (code.equals("-1") && why.contains("Lossless.dll")) return "Now: your Lossless.dll could not be read. Pick it again in Settings.";
-        if (code.equals("0") && why.isEmpty()) return "Now: not running yet.";
+        if (hz.find()) return "当前：已暂停。屏幕刷新率为 " + hz.group(1) + " Hz，无多余余量可用于插帧。";
+        if (why.equals("off")) return "当前：已关闭。";
+        if (why.startsWith("no Lossless.dll")) return "当前：需要 Lossless.dll。请在“设置 › 图形 › 帧生成”中选择该文件。";
+        if (why.startsWith("the GPU lacks")) return "当前：此设备的 GPU 不支持该功能。";
+        if (why.startsWith("the frame generation chain could not be made")) return "当前：无法启动。可通过“分享日志”查看详情。";
+        if (code.equals("-2") || why.startsWith("not in this build") || why.startsWith("not in this host")) return "当前：当前应用版本不支持此功能。";
+        if (code.equals("-1") && why.contains("Lossless.dll")) return "当前：无法读取你的 Lossless.dll，请在设置中重新选择。";
+        if (code.equals("0") && why.isEmpty()) return "当前：尚未运行。";
         return null;
     }
 }

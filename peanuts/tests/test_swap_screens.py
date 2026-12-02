@@ -44,8 +44,8 @@ class SwapScreens(unittest.TestCase):
         self.assertIn('d.getDisplayId() == activeGameDisplay', bottom)
         self.assertNotIn('applyHeader', bottom)
         main = (JAVA / 'dev/nxnative/android/MainActivity.java').read_text(encoding='utf-8')
-        self.assertIn('headerAction(this, R.drawable.ic_settings, "Settings"', main)
-        self.assertIn('"Settings (X)", dev.peanuts.ui.BottomScreen.settingsGlyph(this, 14)', main)
+        self.assertIn('headerAction(this, R.drawable.ic_settings, "设置"', main)
+        self.assertIn('"设置 (X)", dev.peanuts.ui.BottomScreen.settingsGlyph(this, 14)', main)
         panel = (JAVA / 'dev/peanuts/ui/BottomPanel.java').read_text(encoding='utf-8')
         self.assertIn('pad ? BottomScreen.settingsGlyph(c, 22)', panel)
         dispatch = main.split('public boolean dispatchKeyEvent(KeyEvent e)', 1)[1].split('return super.dispatchKeyEvent(e);', 1)[0]

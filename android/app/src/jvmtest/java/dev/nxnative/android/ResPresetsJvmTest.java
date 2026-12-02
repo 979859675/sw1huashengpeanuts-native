@@ -31,13 +31,13 @@ public final class ResPresetsJvmTest {
         check(!q.overlay() && q.scale() == 0, "Quality: the game's own palette");
         check(b.overlay() && Math.abs(b.scale() - 720.0 / 1080) < 1e-9, "Balanced's scale: " + b.scale());
         check(pf.scale() == 0.75 && mp.scale() == 0.5, "the fixed scales");
-        check(q.detail().equals("window 1920x1080 · 3D the game's own dynamic resolution"), q.detail());
-        check(b.detail().equals("window 1920x1080 · 3D dynamic, at least about 1280x720"), b.detail());
-        check(pf.detail().equals("window 1280x720 · 3D about 960x540"), pf.detail());
-        check(mp.detail().equals("window 1280x720 · 3D 640x360"), "a measured output says no about: " + mp.detail());
-        check(ResPresets.label(ps, "performance").equals("Performance · window 1280x720 · 3D about 960x540"), ResPresets.label(ps, "performance"));
-        check(ResPresets.label(ps, ResPresets.ADVANCED).equals("Advanced"), "Advanced's label");
-        check(new ResPresets.Preset("o", "O", "original", "default", 0, 0, 0, false).detail().startsWith("window the game's own ·"), "the original window");
+        check(q.detail().equals("窗口 1920x1080 · 3D 游戏自带动态分辨率"), q.detail());
+        check(b.detail().equals("窗口 1920x1080 · 3D 动态分辨率，不低于 约 1280x720"), b.detail());
+        check(pf.detail().equals("窗口 1280x720 · 3D 约 960x540"), pf.detail());
+        check(mp.detail().equals("窗口 1280x720 · 3D 640x360"), "a measured output says no about: " + mp.detail());
+        check(ResPresets.label(ps, "performance").equals("Performance · 窗口 1280x720 · 3D 约 960x540"), ResPresets.label(ps, "performance"));
+        check(ResPresets.label(ps, ResPresets.ADVANCED).equals("高级"), "Advanced's label");
+        check(new ResPresets.Preset("o", "O", "original", "default", 0, 0, 0, false).detail().startsWith("窗口 游戏原生 ·"), "the original window");
 
         // Profile's columns 21 and 22 (build.gradle sceneOf, presetsOf) and the window rows
         Profile p = profile(SCALE, SCENES, PRESETS);
@@ -71,7 +71,7 @@ public final class ResPresetsJvmTest {
         check(ResPresets.mapStored(ps, from, "quality").equals("quality") && ResPresets.mapStored(ps, from, ResPresets.ADVANCED).equals(ResPresets.ADVANCED)
                 && ResPresets.mapStored(ps, from, "").isEmpty() && ResPresets.mapStored(ps, from, "gone").equals("gone") && ResPresets.mapStored(ps, from, "other").equals("other") && ResPresets.mapStored(ps, from, "balanced").equals("balanced")
                 && ResPresets.mapStored(ps, null, "older").equals("older"), "a preset, Advanced, nothing, a row to nowhere, no rows: as stored");
-        check(ResPresets.itemText(pf, false, true).equals("Performance (recommended)\nwindow 1280x720 · 3D about 960x540") && ResPresets.itemText(q, true, false).startsWith("Quality (the game's own)\n"), "the list text");
+        check(ResPresets.itemText(pf, false, true).equals("Performance（推荐）\n窗口 1280x720 · 3D 约 960x540") && ResPresets.itemText(q, true, false).startsWith("Quality（游戏原生）\n"), "the list text");
 
         // What a start takes
         check(ResPresets.window(ps, "performance", "1920x1080").equals("1280x720") && ResPresets.window(ps, ResPresets.ADVANCED, "2560x1440").equals("2560x1440"), "window");

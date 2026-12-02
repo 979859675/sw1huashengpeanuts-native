@@ -107,7 +107,7 @@ public final class GitHubText {
     }
 
     private static void fold(List<Block> out, String body, int depth) {
-        String title = "Details";
+        String title = "详情";
         Matcher t = SUMMARY.matcher(body);
         if (t.find()) {
             List<Block> words = blocks(t.group(1), false);

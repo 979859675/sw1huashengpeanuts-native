@@ -80,7 +80,7 @@ public final class Hud {
     /** The GPU driver's name for the DRV row (null: the system driver) */
     public static void driver(String label) {
         String s = FrameStats.shortDriver(label);
-        driver = s.isEmpty() ? "System" : s;
+        driver = s.isEmpty() ? "系统" : s;
     }
 
     /** One row: label, value and colours; {@code hist} is the histogram's placeholder (no value) */
@@ -145,7 +145,7 @@ public final class Hud {
             if (rss >= 0) rows.add(new Row("GAME", String.format(Locale.ROOT, "%.1fG", rss / GIB)));
             if (memTotal > 0) {
                 Row r = new Row("RAM", String.format(Locale.ROOT, "%.1f/%.1fG", (memTotal - memAvail) / GIB, memTotal / GIB));
-                if (memLow) r.value += " low";
+                if (memLow) r.value += " 偏低";
                 r.color = warn(FrameStats.ramLevel(memTotal - memAvail, memTotal, memLow));
                 rows.add(r);
             }
@@ -328,7 +328,7 @@ public final class Hud {
             int lv = FrameStats.ramLevel(memTotal - memAvail, memTotal, memLow);
             if (has.test("memory") || lv > 0) {
                 icon(d, IconSpan.RAM, lv);
-                put(d, String.format(Locale.ROOT, "%.1fG", (memTotal - memAvail) / GIB) + (memLow ? " low" : ""), secondary(lv), SECONDARY_SIZE, false);
+                put(d, String.format(Locale.ROOT, "%.1fG", (memTotal - memAvail) / GIB) + (memLow ? " 偏低" : ""), secondary(lv), SECONDARY_SIZE, false);
             }
         }
         if (s.length() > 0 && d.length() > 0) {   // both groups: the line between them

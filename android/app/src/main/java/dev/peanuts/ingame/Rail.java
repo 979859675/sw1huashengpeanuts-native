@@ -74,7 +74,7 @@ public final class Rail {
         column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(0, Look.dp(c, game != null ? 14 : 8), 0, Look.dp(c, 8));
         if (game != null) {
-            gameItem = item("game", "Game");
+            gameItem = item("game", "游戏");
             gameItem.setOnClickListener(v -> game());
             column.addView(gameItem, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, itemHeight()));
             View sep = new View(c);
@@ -120,7 +120,7 @@ public final class Rail {
         b.setFocusable(true);
         b.setClickable(true);
         b.setDefaultFocusHighlightEnabled(false);   // the panel's yellow frame alone shows the focus (no grey veil over the button)
-        b.setContentDescription("Back");
+        b.setContentDescription("返回");
         b.setOnClickListener(v -> back.run());
         head.addView(b, new LinearLayout.LayoutParams(Look.dp(c, 36), Look.dp(c, 32)));
         title = new TextView(c);
@@ -269,7 +269,7 @@ public final class Rail {
         gameFoot.setVisibility(View.VISIBLE);
         gameRows.scrollTo(0, 0);
         head.setVisibility(View.GONE);   // Game's own header (the cover, the name) is the top, as in the game menu: its first row goes back to the game
-        title.setText("Game");
+        title.setText("游戏");
         paintIcons();
         if (!focused()) focusable(false);
         moveBlock(gameItem, placed);
@@ -324,7 +324,7 @@ public final class Rail {
             int h = itemHeight();
             for (int i = 0; i < names.length; i++) {
                 int k = i;
-                View item = item(iconOf(names[i]), titleOf(names[i]) + " tab, " + (i + 1) + " of " + names.length);
+                View item = item(iconOf(names[i]), titleOf(names[i]) + "标签页，第 " + (i + 1) + " / " + names.length + " 项");
                 item.setOnClickListener(v -> { if (this.show != null && (k != selected || onGame)) pick(k); });
                 items.add(item);
                 if (i == names.length - 1) {   // the menu's own settings, at the bottom of the rail
@@ -433,20 +433,20 @@ public final class Rail {
         breath.start();
     }
 
-    /** The solid icon of a tab, by upstream's name (dev.nxnative.android.ModsPanel's names) */
+    /** 根据分区名匹配实心图标（dev.nxnative.android.ModsPanel 中定义的标签页名） */
     public static String iconOf(String tab) {
         switch (tab) {
-            case "Performance": return "bolt";
-            case "Display": return "display";
-            case "Cheats": return "cheats";
-            case "Mods": return "mods";
-            case "Controls": return "controller";
+            case "性能": return "bolt";
+            case "显示": return "display";
+            case "金手指": return "cheats";
+            case "模组": return "mods";
+            case "控制": return "controller";
             case "amiibo": return "amiibo";
-            case "Players": return "players";
+            case "玩家": return "players";
             default: return "settings";
         }
     }
 
-    /** A tab's title in the header ("General", the menu's own settings, reads Menu settings) */
-    public static String titleOf(String tab) { return "General".equals(tab) ? "Menu settings" : tab; }
+    /** 标签页顶部标题（“通用”对应菜单自身的设置） */
+    public static String titleOf(String tab) { return "通用".equals(tab) ? "菜单设置" : tab; }
 }

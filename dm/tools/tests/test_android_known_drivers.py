@@ -24,9 +24,9 @@ class Wiring(unittest.TestCase):
         self.assertIn('GpuDriver.problem(this, GpuDriver.selected(this, g.titleId))', start)
         self.assertIn('KnownDrivers.notice(bad)', start)
         self.assertIn('setTitle(KnownDrivers.NOTICE_TITLE)', start)
-        self.assertIn('"Change driver"', start)
-        self.assertIn('setNeutralButton("Play anyway", (d, w) -> startWithDriver(g))', start)
-        self.assertLess(start.index('Turnip recommended'), start.index('KnownDrivers.notice(bad)'), 'the system-driver notice first: a bad build is a custom driver')
+        self.assertIn('"更换驱动"', start)
+        self.assertIn('setNeutralButton("仍要游玩", (d, w) -> startWithDriver(g))', start)
+        self.assertLess(start.index('建议使用 Turnip 驱动'), start.index('KnownDrivers.notice(bad)'), 'the system-driver notice first: a bad build is a custom driver')
 
     def test_log_line(self):
         g = read(SRC / 'GameActivity.java')

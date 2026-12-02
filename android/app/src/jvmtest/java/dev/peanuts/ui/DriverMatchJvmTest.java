@@ -57,7 +57,7 @@ public final class DriverMatchJvmTest {
         eq("mali", DriverMatch.family("Immortalis-G925"));
         eq(null, DriverMatch.family(null));
         eq("Adreno 7xx", DriverMatch.words(set("7xx")));
-        eq("Adreno 6xx, 7xx and 8xx", DriverMatch.words(set("6xx", "7xx", "8xx")));
+        eq("Adreno 6xx、7xx 和 8xx", DriverMatch.words(set("6xx", "7xx", "8xx")));
         eq("", DriverMatch.words(set()));
         eq(true, DriverMatch.otherGpu(set("8xx"), "7xx"));
         eq(false, DriverMatch.otherGpu(set("7xx", "8xx"), "7xx"));
@@ -65,7 +65,7 @@ public final class DriverMatchJvmTest {
         eq(false, DriverMatch.otherGpu(set("8xx"), null));
         String panvk = "mali-panvk-27.0.0-devel-r10.zip";
         TreeSet<String> panvkFamilies = DriverMatch.forFile(panvk, List.of(panvk), "PanVK 1.6.0", "", "JimVulkan/mali-panvk");
-        eq("Mali and Immortalis", DriverMatch.words(panvkFamilies));
+        eq("Mali 与 Immortalis", DriverMatch.words(panvkFamilies));
         eq(true, DriverMatch.otherGpu(panvkFamilies, DriverMatch.family("Adreno 740")));
         eq(false, DriverMatch.otherGpu(panvkFamilies, DriverMatch.family("Mali-G715")));
         // PEANUTS begin: faux123's and other PanVK packages name no "mali-panvk-" (#262)
@@ -84,9 +84,9 @@ public final class DriverMatchJvmTest {
             eq(false, s.contains("Pick System"));
             eq(false, s.contains("·") || s.contains("—") || s.contains("–"));
         }
-        eq(true, MaliDriver.advice("PanVK X", mali).contains("did not load"));
-        eq(false, MaliDriver.advice("PanVK X", java.util.Map.of("gpu.name", "Mali-G77", "driver.custom", "PanVK_X")).contains("did not load"));
-        eq(false, MaliDriver.advice("PanVK X", null).contains("did not load"));   // no facts: nothing said about loading
+        eq(true, MaliDriver.advice("PanVK X", mali).contains("未能加载"));
+        eq(false, MaliDriver.advice("PanVK X", java.util.Map.of("gpu.name", "Mali-G77", "driver.custom", "PanVK_X")).contains("未能加载"));
+        eq(false, MaliDriver.advice("PanVK X", null).contains("未能加载"));   // no facts: nothing said about loading
         // PEANUTS end
 
         String universal = "Balemuni_Apex_v2_UNIVERSAL.zip";

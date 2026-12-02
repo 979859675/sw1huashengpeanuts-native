@@ -9,12 +9,12 @@ final class PlayTogetherCard {
 
     /** Who it is for, and whether the game was played together and found working (dev.peanuts.local.LdnGames.tested) */
     static String line(boolean tested) {
-        return "With others on this Wi-Fi or a phone's hotspot. " + (tested ? "Tested with 2 players." : "Not tested yet.");
+        return "与同一 Wi-Fi 或手机热点下的玩家同乐。" + (tested ? "已完成双人联机测试。" : "尚未完成联机测试。");
     }
 
-    /** The game's rooms nearby (CardRooms counts them): "1 room nearby: Lena's room" (name: that room's host), "3 rooms nearby", null for none */
+    /** The game's rooms nearby (CardRooms counts them): "附近有 1 个房间：Lena 的房间" (name: that room's host), "附近有 3 个房间", null for none */
     static String nearby(int n, String name) {
         if (n < 1) return null;
-        return n == 1 ? "1 room nearby: " + name + "'s room" : n + " rooms nearby";
+        return n == 1 ? "附近有 1 个房间：" + name + " 的房间" : "附近有 " + n + " 个房间";
     }
 }

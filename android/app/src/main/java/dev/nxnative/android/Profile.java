@@ -403,16 +403,16 @@ final class Profile {
 
     /**
      * A choice's label for this game: Prefs' name, plus the size the game really draws when its graphics_scale rows have no row of that size
-     * ("Phone 540p (960x540) · draws 1280x720 here"), so a choice that falls back to another does not look like it did nothing
+     * ("手机 540p (960x540) · 实际绘制 1280x720"), so a choice that falls back to another does not look like it did nothing
      */
     String windowLabel(String choice, String name) {
         String r = scalePick(choice);
         if (r == null || r.startsWith(choice + "=")) return name;
         String c = r.substring(0, r.indexOf('='));
-        return size(c) == null ? name : name + " \u00b7 draws " + c + " here";
+        return size(c) == null ? name : name + " \u00b7 实际绘制 " + c;
     }
 
-    static final String[] MODE_NAMES = {"Docked", "Handheld"};
+    static final String[] MODE_NAMES = {"底座模式", "掌机模式"};
 
     /**
      * The two-choice form of Game resolution: a game whose graphics_scale rows are one console row and one handheld row, both sizes (the game's docked and handheld
@@ -734,14 +734,13 @@ final class Profile {
         if (of(titleId) != null) return null;
         Profile other = otherPrograms(titleId).isEmpty() ? null : otherPrograms(titleId).get(0);
         if (other != null)   // a dump of the game alone, whose other program (a Switch 2 Edition) this APK runs: say what the dump lacks (Pack.playableIdOf)
-            return "These game files hold only the Switch game. This app version runs " + other.name + ", which they do not hold. Dump the game again with its "   // PEANUTS: build text in the player's words (0.1.8)
-                    + "Nintendo Switch 2 Edition upgrade, then add the new game files.";
+            return "这些游戏文件仅包含 Switch 原版游戏。当前应用版本运行的是 " + other.name + "，游戏文件中并未包含该版本。请重新提取包含 Nintendo Switch 2 Edition 升级内容的游戏文件，然后再重新添加。";   // PEANUTS: build text in the player's words (0.1.8)
         return notIncluded(titleId, name);
     }
 
     /** missing's sentence for a title this APK has no profile of, whatever else it has (a dump that holds the other program says only this: DumpLayout.find) */
     static String notIncluded(String titleId, String name) {
-        return "This app version does not include " + (name == null || name.isEmpty() || name.equals(titleId) ? "this game, " + titleId : name) + ". Install an app version that includes it.";   // PEANUTS: build text in the player's words (0.1.8)
+        return "当前应用版本未包含" + (name == null || name.isEmpty() || name.equals(titleId) ? "此游戏（" + titleId + "）" : name) + "。请安装包含该游戏的应用版本。";   // PEANUTS: build text in the player's words (0.1.8)
     }
 
     /** A title ID without its platform byte (01 Switch, 04 Switch 2): scripts/pack_dump.py TITLE_NUMBER */
@@ -772,34 +771,34 @@ final class Profile {
     }
 
     /** A version of a dump in words: 0 is the base game itself (no update installed; Mario Kart World 1.8.0's supported build), any other an update */
-    static String versionName(long version) { return version == 0 ? "the base game" : "update " + version; }
+    static String versionName(long version) { return version == 0 ? "基础版" : "更新版本 " + version; }
 
-    /** A version for a card's main text: "version 1.8.0" when game.tsv names it, else "" (versionName's "update 458752" is for Details only) */   // PEANUTS: build text in the player's words (0.1.8)
+    /** A version for a card's main text: "版本 1.8.0" when game.tsv names it, else "" (versionName's "更新版本 458752" is for Details only) */   // PEANUTS: build text in the player's words (0.1.8)
     static String shownVersion(String titleId, long version) {
         Profile p = of(titleId);
         String d = p == null ? null : p.display(version);
-        return d == null ? "" : "version " + d;
+        return d == null ? "" : "版本 " + d;
     }
 
     /** Which versions of this game the APK supports, as a sentence for a dump it refuses (DumpCheck): its builds, by display version when game.tsv names one */
     String supported() {
         List<String> all = new ArrayList<>();
         for (Long v : buildMap().keySet()) all.add(buildName(v));
-        return "This app supports " + name + " (" + titleId + ") " + String.join(" or ", all) + " only.";
+        return "此应用仅支持 " + name + " (" + titleId + ") 的" + String.join(" 或 ", all) + "。";
     }
 
-    /** The builds this APK supports, in the player's words only ("1.8.0", "update 458752 or the base game"), for a refusal's main text (supported() has the build IDs) */
+    /** The builds this APK supports, in the player's words only ("1.8.0", "更新版本 458752 或 基础版"), for a refusal's main text (supported() has the build IDs) */
     String supportedShort() {
         List<String> all = new ArrayList<>();
         for (Long v : buildMap().keySet()) { String d = display(v); all.add(d != null ? d : versionName(v)); }
-        return String.join(" or ", all);
+        return String.join(" 或 ", all);
     }
 
-    /** One of the profile's builds in words: "1.8.0 (the base game, version 0, main d00e4f399e411d06…)", "update 458752 (main e25c90c1c1366388…)" */
+    /** One of the profile's builds in words: "1.8.0（基础版，版本 0，main d00e4f399e411d06…）", "更新版本 458752 (main e25c90c1c1366388…)" */
     String buildName(long v) {
         String d = display(v), main = buildMap().getOrDefault(v, Map.of()).get("main");
         String ids = main == null ? "" : "main " + main.substring(0, Math.min(16, main.length())) + "…";
-        if (d != null) return d + " (" + (v == 0 ? "the base game, version 0" : "update " + v) + (ids.isEmpty() ? "" : ", " + ids) + ")";
+        if (d != null) return d + "（" + (v == 0 ? "基础版，版本 0" : "更新版本 " + v) + (ids.isEmpty() ? "" : "，" + ids) + "）";
         return versionName(v) + (ids.isEmpty() ? "" : " (" + ids + ")");
     }
 

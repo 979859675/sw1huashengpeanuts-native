@@ -45,7 +45,7 @@ class Notice(unittest.TestCase):
 
     def test_no_mesh_shading(self):
         r = self.java('nomesh', '30 mesh draws without VK_EXT_mesh_shader 900, shaders refused 49', 30)
-        self.assertTrue(r.startswith('true This GPU has no mesh shading, so some models are missing'), r)
+        self.assertTrue(r.startswith('true 当前 GPU 不支持网格着色器'), r)
         self.assertTrue(self.java('nomesh', '9 pipelines not made 50, mesh draws without VK_EXT_mesh_shader 5', 9).startswith('false'))
 
     def test_no_warning(self):
@@ -54,9 +54,8 @@ class Notice(unittest.TestCase):
 
     def test_text(self):
         t = self.java('text', 18, 'Mesa Turnip (26.1)')
-        self.assertEqual(t, "Part of the picture is not drawn on this GPU driver (18 % of draws skipped). Another driver may draw it: Settings › GPU driver, "
-                            "or this game's Game settings. Driver now: Mesa Turnip (26.1).")
-        self.assertTrue(self.java('text', 6, '-').endswith('Driver now: System.'))
+        self.assertEqual(t, "当前 GPU 驱动无法正常绘制部分画面（已跳过 18% 的绘制）。可在“设置 › GPU 驱动”或本游戏的“游戏设置”中尝试切换其他驱动。当前驱动：Mesa Turnip (26.1)。")
+        self.assertTrue(self.java('text', 6, '-').endswith('当前驱动：系统驱动。'))
 
 
 if __name__ == '__main__':

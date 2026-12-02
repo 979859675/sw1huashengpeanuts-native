@@ -18,7 +18,7 @@ public final class UserPictures {
 
     /** The backgrounds a picture can have, darker tones that sit on the app's brown */
     public static final int[] BACKGROUNDS = {0x2E4A6B, 0x2F4228, 0x5A2A37, 0x5A4016, 0x3B3550, 0x3A2D17, 0x1F4A4A, 0x4A2F20};
-    public static final String[] BACKGROUND_NAMES = {"Blue", "Green", "Rose", "Amber", "Violet", "Brown", "Teal", "Rust"};
+    public static final String[] BACKGROUND_NAMES = {"蓝色", "绿色", "玫红", "琥珀", "紫色", "棕色", "青色", "铁锈红"};
 
     public static final class Picture {
         public final String source; public final int background;

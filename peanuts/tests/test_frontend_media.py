@@ -47,7 +47,7 @@ class Wiring(unittest.TestCase):
 
     def test_folder_kind(self):
         kinds = read(JAVA / 'folders/FolderKinds.java')
-        self.assertRegex(kinds, r'new FolderKind\("media", "Frontend pictures", "Frontend pictures", "picture",')
+        self.assertRegex(kinds, r'new FolderKind\("media", "前端图片文件夹", "前端图片", "picture",')
         self.assertIn('Arrays.asList(GAMES, ADDONS, BUILDS, MEDIA, FRONTEND)', kinds)
         self.assertIn('PeanutsPrefs.mediaDirs(c)', kinds)
         lib = read(JAVA / 'ui/LibrarySettings.java')
@@ -65,16 +65,16 @@ class Wiring(unittest.TestCase):
 
     def test_game_options(self):
         src = read(JAVA / 'ui/GamePictures.java')
-        self.assertIn('"Fetch from the frontend again"', src)
-        self.assertIn('"From " + cf', src)
+        self.assertIn('"重新从前端获取"', src)
+        self.assertIn('"来自 " + cf', src)
         # the player's own picture, "From the game" and "Remove" each stop the frontend's from replacing it
         self.assertRegex(src, r'setBanner\(a, id, in\);\s*mark\(from\(a, id, request == REQ_COVER \? "cover" : "banner"\), "own"\);')
         self.assertIn('mark(from(c, id, "cover"), "game");', src)
         self.assertIn('mark(from(a, id, "banner"), "none");', src)
 
     def test_settings_row_and_help(self):
-        self.assertIn('r("Frontend pictures", "picture")', read(JAVA / 'ui/SettingsSections.java'))
-        self.assertIn('put(m, "Frontend pictures",', read(JAVA / 'ui/SettingsHelp.java'))
+        self.assertIn('r("前端图片文件夹", "picture")', read(JAVA / 'ui/SettingsSections.java'))
+        self.assertIn('put(m, "前端图片文件夹",', read(JAVA / 'ui/SettingsHelp.java'))
 
 
 if __name__ == '__main__':

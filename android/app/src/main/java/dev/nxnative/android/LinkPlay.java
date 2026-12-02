@@ -38,63 +38,63 @@ final class LinkPlay {
     }
 
     static String label(Context c, String id) {
-        if (!"visit".equals(mode(c, id))) return "Off";
-        if (!LinkPlayConfig.valid(get(c, "addr", id), internet(c, id), room(c, id))) return "Join PC host - needs setup";
-        return internet(c, id) ? "Join PC host - Internet / Tailscale" : "Join PC host - same Wi-Fi";
+        if (!"visit".equals(mode(c, id))) return "关闭";
+        if (!LinkPlayConfig.valid(get(c, "addr", id), internet(c, id), room(c, id))) return "加入电脑主机 - 需要设置";
+        return internet(c, id) ? "加入电脑主机 - 互联网 / Tailscale" : "加入电脑主机 - 同局域网 Wi-Fi";
     }
 
     static void dialog(MainActivity a, Game g, Runnable done) {
         String id = g.titleId;
-        new PadFocus.Builder(a).setTitle("Link Play")
-                .setSingleChoiceItems(new String[] {"Off", "Join PC host"}, "visit".equals(mode(a, id)) ? 1 : 0, (x, w) -> {
+        new PadFocus.Builder(a).setTitle("联机游玩")
+                .setSingleChoiceItems(new String[] {"关闭", "加入电脑主机"}, "visit".equals(mode(a, id)) ? 1 : 0, (x, w) -> {
                     x.dismiss();
                     if (w == 0) {
                         if (p(a).edit().putString(k("mode", id), "off").commit()) done.run();
-                        else Toast.makeText(a, "Could not save Link Play settings.", Toast.LENGTH_LONG).show();
+                        else Toast.makeText(a, "无法保存联机游玩设置。", Toast.LENGTH_LONG).show();
                     } else visit(a, g, done);
-                }).setNegativeButton("Cancel", null).show();
+                }).setNegativeButton("取消", null).show();
     }
 
     private static void visit(MainActivity a, Game g, Runnable done) {
         String id = g.titleId;
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.addView(Ui.small(a, "Join a world hosted in Recompia on a PC. Enter the host's IPv4 address and, for Internet / Tailscale, its room code."));
+        box.addView(Ui.small(a, "加入电脑端 Recompia 主持的世界。请输入主机的 IPv4 地址；若通过互联网 / Tailscale 联机，还需输入房间码。"));
         EditText addr = new EditText(a);
         addr.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         addr.setSingleLine(true);
-        addr.setHint("Host IPv4 address (optional :port)");
+        addr.setHint("主机 IPv4 地址（可选 :端口）");
         addr.setText(get(a, "addr", id));
         Ui.add(box, addr, 8);
 
         CheckBox inet = new CheckBox(a);
-        inet.setText("Internet / Tailscale");
+        inet.setText("互联网 / Tailscale");
         inet.setChecked(internet(a, id));
         Ui.add(box, inet, 8);
-        box.addView(Ui.small(a, "Use the same Internet setting as the PC host. A room code is required when this is on."));
+        box.addView(Ui.small(a, "请与电脑主机保持相同的互联网开关设置。开启此项时必须输入房间码。"));
         EditText code = new EditText(a);
         code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         code.setSingleLine(true);
         code.setTypeface(android.graphics.Typeface.MONOSPACE);
-        code.setHint("Host room code: XXXX-XXXX-XXXX-XXXX");
+        code.setHint("主机房间码：XXXX-XXXX-XXXX-XXXX");
         code.setText(room(a, id));
         code.setEnabled(inet.isChecked());
         inet.setOnCheckedChangeListener((v, on) -> { code.setEnabled(on); code.setError(null); addr.setError(null); });
         Ui.add(box, code, 8);
-        box.addView(Ui.small(a, "Saved for next time, including when Link Play is off. Applies at the game's next start. In the game: PC > Link Play > Local connection > Visit."));
-        AlertDialog d = Ui.sheet(a, "Join PC host", box).setPositiveButton("Save", null).setNegativeButton("Cancel", null).create();
+        box.addView(Ui.small(a, "设置会持久保留，关闭联机后依然保存，并在下次启动游戏时生效。在游戏内：PC > 联机游玩 > 本地连接 > 访问。"));
+        AlertDialog d = Ui.sheet(a, "加入电脑主机", box).setPositiveButton("保存", null).setNegativeButton("取消", null).create();
         d.setOnShowListener(ignored -> d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String address = addr.getText().toString(), rawCode = code.getText().toString();
             String error = LinkPlayConfig.addressError(address, inet.isChecked());
             if (error != null) { addr.setError(error); addr.requestFocus(); return; }
             String normalizedCode = LinkPlayConfig.room(rawCode);
             if (inet.isChecked() && normalizedCode == null) {
-                code.setError("Enter the host's 16-letter/digit room code."); code.requestFocus(); return;
+                code.setError("请输入主机提供的 16 位字母/数字房间码。"); code.requestFocus(); return;
             }
             boolean saved = p(a).edit().putString(k("addr", id), LinkPlayConfig.address(address))
                     .putString(k("room", id), normalizedCode != null ? normalizedCode : rawCode.trim())
                     .putBoolean(k("internet", id), inet.isChecked()).putString(k("mode", id), "visit").commit();
-            if (!saved) { Toast.makeText(a, "Could not save Link Play settings.", Toast.LENGTH_LONG).show(); return; }
+            if (!saved) { Toast.makeText(a, "无法保存联机游玩设置。", Toast.LENGTH_LONG).show(); return; }
             d.dismiss();
             done.run();
         }));

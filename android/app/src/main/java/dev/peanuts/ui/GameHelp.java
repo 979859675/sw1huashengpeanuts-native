@@ -5,9 +5,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * What each row of a game's page does, for the bottom screen's explanation of the row the focus is on (GamePage; the game's page in areas). Keyed by the
- * row's title as upstream builds it (GameAreas has the same titles). For this game only: a value set on the page wins over Settings for this game.
- * Plain Java, no Android: peanuts/tests/test_game_page.py runs GameHelpJvmTest on it.
+ * 游戏页面各项设置的功能说明，用于在副屏上向玩家解释当前聚焦的项目（纯 Java：GameHelpJvmTest）。
+ * 所有说明必须以“。”结尾、长度不超过 170 字符，且不含 ·、—、–、!。
  */
 public final class GameHelp {
     private GameHelp() {}
@@ -16,84 +15,81 @@ public final class GameHelp {
 
     static {
         Map<String, String> m = new HashMap<>();
-        // Graphics
-        m.put("GPU driver", "The Vulkan driver this game runs on. A driver picked here is for this game only; Default follows Settings.");
-        m.put("Resolution", "The size the game draws at. Higher is sharper and needs more of the GPU. From the next start.");
-        m.put("Window", "The size of the game's window, set apart from its 3D scene. For testers.");
-        m.put("3D scene", "The size of the game's 3D scene inside its window. Menus and text stay sharp. From the next start.");
-        m.put("Upscaling quality", "How much of the picture the game draws before it is scaled up. Higher is sharper and slower.");
-        m.put("Graphics quality", "The game's own quality for its effects and detail.");
-        m.put("Console mode", "Docked draws as on a TV, up to 1080p. Handheld draws as on the Switch's own screen, which is lighter, and turns on its touch screen.");
-        m.put("Resolution scale", "Draws the game's picture at a multiple of the size it asks for. Above 1x is sharper and heavier, below 1x is lighter. From the next start.");
-        m.put("Upscaler", "How the game's picture is scaled up to the screen. FSR and SGSR also sharpen it. It changes at once in a running game.");
-        m.put("Motion clarity", "How much of the frames before the upscaler keeps. Steady hides shimmer, Clear shows less ghosting.");
-        m.put("Sharpness", "How strongly the upscaler sharpens the picture. Higher is crisper and can show hard edges.");
-        m.put("Temporal sharpness", "How strongly the upscaler sharpens the picture. Higher is crisper and can show hard edges.");
-        m.put("FSR sharpness", "How strongly FSR sharpens the picture. Higher is crisper and can show hard edges.");
-        m.put("Display", "Fit keeps the game's shape with bars at its sides, Stretch fills the screen, and Fill lets a game that can draw for this screen's shape fill it.");
-        m.put("Aspect ratio", "A wider picture where the game can draw one. From the next start.");
-        m.put("Frame rate cap", "The highest frame rate this game runs at. A lower cap saves battery and keeps the device cooler. It changes at once in a running game.");
-        m.put("Hold 60 fps", "Keeps the game at 60 when a frame is late, instead of dropping to 30.");
-        m.put("Full game speed", "Keeps the game at its normal speed when the frame rate drops. Off, it slows down with the frame rate, as on the console.");
-        m.put("Dynamic resolution", "Lets the game draw smaller while a scene is heavy, so its frame rate holds.");
-        // Game options
-        m.put("Switch 2 Edition", "Which game Play starts: the Switch game or its Switch 2 Edition. Both use one save.");
-        m.put("Full vegetation", "All grass and foliage, or less of it for less work on the GPU.");
-        m.put("Hidden layers off", "Skips layers the picture covers anyway. Faster; turn it off if something is missing from the picture.");
-        m.put("Link Play", "Plays together with a PC that hosts the game.");
-        m.put("Game language", "The language the game starts in. Default follows the phone's language where the game has it.");
-        m.put("Time of day", "The clock the game sees, for its day and night. From the next start.");
-        // Controls
-        m.put("Rumble", "Lets this game rumble the controller, or the phone when no controller is connected.");
-        m.put("Button mapping", "Which button of your controller presses which Switch button, for this game. Default follows Settings.");
-        m.put("Motion sensitivity", "How far the phone's gyro turns the aim. From the next start.");
-        m.put("amiibo", "Lets this game find your amiibo on Peanuts' own stand. Off, it finds none, as before. Default follows Settings › Users › amiibo. From the next start.");
-        // Companion
-        m.put("Dual-screen companion", "The second screen's page made for this game: install it, update it or remove it.");
-        m.put("Install from file", "Installs a companion for this game from a .dsmod.zip on this device.");
-        m.put("Second screen", "Whether the companion shows on the second screen while the game runs.");
-        // Saves
-        m.put("Back up saves", "Copies the save into a backup you can bring back. The game and its save stay as they are.");
-        m.put("Restore saves", "Brings back a backup. The save you have now is backed up first.");
-        m.put("Import save", "Takes a save from a .zip or a folder. The save you have now is backed up first.");
-        m.put("Copy to another user", "Gives this save to another user of this device. Their save is backed up first.");
-        m.put("Delete save data", "Backs the save up, then deletes it, so the game starts from the beginning.");
-        // Build: the area's rows of upstream's Prepare
-        m.put("Prepare again", "Makes the game's pack again from its dump, for what no longer fits.");
-        m.put("Preparing", "The preparation of this game that runs now: forget it, or delete its files.");
-        m.put("Export pack…", "Saves the game's pack as one .zip, in a folder you pick.");
-        m.put("Import pack…", "Takes a pack from a .zip or a folder. It is checked before it replaces anything.");
-        m.put("Folders", "Where the game's files, its pack and its saves are.");
-        m.put("Add to home screen", "A shortcut on the phone's home screen that starts this game.");
-        // Help
-        m.put("Played", "The time you played this game in this app, counted only while it runs.");
-        m.put("Share log…", "Sends the newest log of a run or a build of this game, for a bug report.");
-        m.put("Share log", "Sends the newest log of a run of this game, for a bug report.");
-        m.put("Share build log", "Sends the logs of this game's build in one .zip, for a bug report.");
-        // Advanced
-        m.put("GPU timing", "What the game's GPU timestamps measure. Per segment lets its dynamic resolution see the real GPU time.");
-        m.put("Instanced draws", "Draws repeated meshes as one: less work for the GPU. For testing.");
-        m.put("Classic render passes", "Render passes as before dynamic rendering: less work on the CPU with Qualcomm's driver. For testing.");
-        m.put("Background pipelines", "Makes the game's pipelines in the background: a short pop-in instead of a stutter.");
-        m.put("RAM saver", "Keeps texture data in a file instead of compressed memory. Needs gigabytes free.");
-        m.put("Use fast cores", "Keeps the game's busiest threads off the small cores. Faster, and a little warmer.");
-        m.put("Pause on return", "When you come back to the game from another app, it waits paused until a tap.");
-        m.put("Advanced switches", "Every switch the app's host has for this game, by area, with a search. Each starts at Auto.");
-        m.put("Extra environment", "Lines for the game's environment, for testers.");
+        // 图形
+        m.put("GPU 驱动", "本游戏运行时使用的 Vulkan 驱动。此处选择的驱动仅对本游戏生效，默认沿用全局设置。");
+        m.put("分辨率", "游戏渲染输出的画面分辨率。分辨率越高画面越清晰，但 GPU 负载更大，将于下次启动生效。");
+        m.put("窗口", "将游戏窗口尺寸与 3D 场景渲染分开设置，主要供测试使用。");
+        m.put("3D 场景", "游戏窗口内 3D 场景的渲染比例，菜单与文字仍保持清晰，将于下次启动生效。");
+        m.put("缩放画质", "放大处理前游戏实际绘制的画面占比。比例越高画面越精细但速度越慢。");
+        m.put("画面质量", "控制游戏内部自带的画质与特效等级。");
+        m.put("主机模式", "底座模式按最高 1080p 电视画面绘制；掌机模式最高 720p 且更省性能，并启用游戏触屏交互。");
+        m.put("分辨率缩放", "按设定倍数放大或缩小游戏画面渲染目标。高于 1x 更锐利但负载重，低于 1x 更流畅，下次启动生效。");
+        m.put("超分缩放", "将游戏画面拉伸放大至屏幕的方式。FSR 与 SGSR 附带锐化，游戏中可随时实时调整。");
+        m.put("动态清晰度", "决定放大器保留多少历史帧信息。较稳定可减少闪烁，较清晰可减弱拖影。");
+        m.put("锐度", "调整超分缩放的锐化强度。数值越大画面越锐利，过高可能出现边缘白边或锯齿。");
+        m.put("时域锐度", "调整时域超分算法的锐化强度。数值越大画面越锐利，过高可能出现边缘锯齿。");
+        m.put("FSR 锐度", "调整 FSR 算法的锐化强度。数值越大画面越锐利，过高可能出现边缘锯齿。");
+        m.put("CRT 滤镜", "叠加复古显像管滤镜（扫描线、栅格遮罩、曲屏与暗角），支持在游戏内实时开关。");
+        m.put("显示方式", "适应保持原比例，拉伸会铺满屏幕，填满则让支持的游戏按本机屏幕比例直接绘制。");
+        m.put("画面比例", "在游戏支持时切换更宽的显示比例，将在下次启动游戏时生效。");
+        m.put("帧率上限", "限制本游戏的最高帧率。适当降低帧率可明显省电并减少发热，运行中可实时切换。");
+        m.put("锁定 60 帧", "偶发掉帧时尽量维持 60 fps 模式而不骤降至 30 fps。");
+        m.put("全速运行", "帧率降低时保持游戏正常时间流速；关闭则会随帧率同步降速，模拟实机特性。");
+        m.put("动态分辨率", "允许画面在复杂场景下降低内部分辨率以优先保证帧率稳定。");
+        // 游戏选项
+        m.put("Switch 2 版", "选择启动原版 Switch 游戏还是 Nintendo Switch 2 版，两者共用同一份存档。");
+        m.put("完整植被", "完整渲染所有草丛与植被，或精简植被以减轻 GPU 压力。");
+        m.put("关闭隐藏图层", "跳过会被后续画面遮挡的着色图层以提升速度；若画面出现缺损请关闭此项。");
+        m.put("联机游玩", "用于连接运行同款游戏的 PC 主机进行联机游玩。");
+        m.put("游戏语言", "设置该游戏的启动语言。选择默认时会优先匹配手机当前语言。");
+        m.put("主机时间", "指定游戏启动时获取的主机日期与时间，方便控制昼夜变化，将于下次启动生效。");
+        // 控制
+        m.put("震动", "允许游戏触发手柄震动；未接手柄时由手机自身线性马达模拟震动。");
+        m.put("按键映射", "为此游戏单独配置手柄按键到 Switch 按键的映射，默认沿用全局设置。");
+        m.put("体感灵敏度", "调整手机陀螺仪控制瞄准时的转动幅度，将于下次启动游戏时生效。");
+        m.put("amiibo", "开启后游戏可在虚拟感应台读取你添加的 amiibo，下次启动生效。默认跟随“设置 › 用户”。");
+        // 副屏伴侣
+        m.put("双屏伴侣", "管理本游戏专用的副屏交互页面：支持下载安装、更新或卸载。");
+        m.put("从文件安装", "从设备本地的 .dsmod.zip 文件为该游戏安装副屏伴侣。");
+        m.put("副屏显示", "决定游玩此游戏时副屏是否加载显示其专属伴侣页面。");
+        // 存档
+        m.put("备份存档", "将当前存档完整备份至存储目录以防丢失，原有运行存档不受影响。");
+        m.put("还原存档", "从历史备份中恢复存档；覆盖前会自动先备份一次当前存档。");
+        m.put("导入存档", "从 .zip 压缩包或目录导入存档；导入前会自动备份当前已有存档。");
+        m.put("复制到其他用户", "将本用户的存档复制给设备上的另一位玩家档案，操作前会先备份对方原存档。");
+        m.put("删除存档", "先自动创建一次备份，随后删除本游戏当前存档以从头开始游玩。");
+        // 构建与文件
+        m.put("重新准备", "利用游戏转储文件重新生成构建包中不匹配的组件。");
+        m.put("正在准备", "管理当前正在进行的构建任务，可遗忘任务或清理临时构建文件。");
+        m.put("导出数据包…", "将此游戏的构建数据包打包为单个 .zip 文件并保存到指定位置。");
+        m.put("导入数据包…", "从 .zip 压缩包或文件夹导入数据包，校验通过后才会替换现有文件。");
+        m.put("文件目录", "查看并管理本游戏的游戏文件、构建包和存档所在目录。");
+        m.put("添加到主屏幕", "在手机桌面添加一个可直接启动该游戏的快捷方式图标。");
+        // 帮助
+        m.put("已游玩", "本应用统计的该游戏累计游玩时长，仅计算实际运行时间。");
+        m.put("分享日志…", "发送该游戏最新一次运行或构建过程的完整日志，便于提交反馈。");
+        m.put("分享日志", "发送该游戏最新一次运行的日志，便于反馈与排查问题。");
+        m.put("分享构建日志", "将该游戏的构建记录与系统诊断信息打包为一个 .zip 文件以便分享。");
+        // 高级
+        m.put("GPU 计时", "控制游戏 GPU 时间戳采样模式，分段计时可让动态分辨率更准确地反映实际负载。");
+        m.put("实例化绘制", "将重复网格合并为单次实例化绘制以减轻 GPU 负担，主要供测试使用。");
+        m.put("经典渲染通道", "回退为传统渲染通道模式以减少部分高通驱动下的 CPU 开销，供测试使用。");
+        m.put("后台管线编译", "在后台线程异步编译缺失的图形管线，减轻画面卡顿但初次绘制可能有轻微延迟出现。");
+        m.put("内存节省模式", "将纹理数据转为文件映射而非压缩内存驻留，可节省运行内存但需要数 GB 可用磁盘空间。");
+        m.put("使用大核", "将高负载线程绑定至大核，有助于提升流畅度，但发热和耗电会略有增加。");
+        m.put("切回时暂停", "从其他应用切换回游戏时先保持暂停画面，轻触屏幕后恢复运行。");
+        m.put("高级开关", "按模块浏览并搜索可用于此游戏的全部底层开关，各开关默认为自动。");
+        m.put("额外环境变量", "手动添加覆盖该游戏运行环境的环境变量行，供测试人员使用。");
         ALL = Collections.unmodifiableMap(m);
     }
 
-    /** Rows that do something (a backup, a build, a share), whose value line says what they do rather than how they are set: the second screen shows no "Now" for them */
     private static final java.util.Set<String> ACTIONS = new java.util.HashSet<>(java.util.Arrays.asList(
-            "Back up saves", "Restore saves", "Import save", "Copy to another user", "Delete save data", "Prepare again", "Preparing",
-            "Export pack…", "Import pack…", "Install from file", "Folders", "Add to home screen", "Share log…", "Share log", "Share build log"));
+            "备份存档", "还原存档", "导入存档", "复制到其他用户", "删除存档", "重新准备", "正在准备",
+            "导出数据包…", "导入数据包…", "从文件安装", "文件目录", "添加到主屏幕", "分享日志…", "分享日志", "分享构建日志"));
 
-    /** Whether the row does something rather than hold a setting */
     public static boolean action(String title) { return title != null && ACTIONS.contains(title.trim()); }
 
-    /** What the row does, null for a row this table does not know */
     public static String of(String title) { return title == null ? null : ALL.get(title.trim()); }
 
-    /** Every title with help, for the test */
     static java.util.Set<String> titles() { return ALL.keySet(); }
 }

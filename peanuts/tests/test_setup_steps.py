@@ -59,7 +59,7 @@ class Wiring(unittest.TestCase):
         go = between(page, 'private static void go(Activity a, Step s) {', '\n    }\n')
         self.assertIn('fill(a, (LinearLayout) root.getParent());', go, 'another step swaps the step part only: Home is not built again')
         self.assertIn('SetupPeanut.endLeft() + 80', page, 'the last wait on the end'"'"'s clock, whatever Home builds again')
-        self.assertIn('"Setting up Peanuts Native"', page, 'the last wait, as switching users')
+        self.assertIn('"正在初始化 Peanuts Native"', page, 'the last wait, as switching users')
         nut = src(UI / 'SetupPeanut.java')
         self.assertIn('private final PeanutArt art = new PeanutArt();', nut, "About's peanut")
         self.assertIn('Motion.on() && ValueAnimator.areAnimatorsEnabled()', nut, 'still under reduced motion')

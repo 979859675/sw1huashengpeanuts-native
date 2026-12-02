@@ -54,7 +54,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('LAUNCH = 3, EXPLAIN = 4', panel)
         self.assertIn('page(explainPage())', panel)
         self.assertIn('e.flip.run();', panel)
-        self.assertIn('"App default: " + e.deflt', panel)
+        self.assertIn('"应用默认：" + e.deflt', panel)
         # a page of the app's own on this display (Paket 3's Users card): its view, built with this display's context, an equal key replaces it in place
         self.assertIn('public java.util.function.Function<android.content.Context, View> view;', screen)
         self.assertIn('v = e.view.apply(getContext());', panel)

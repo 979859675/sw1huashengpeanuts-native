@@ -8,5 +8,5 @@
 #   scope        game (set for that game only) | global (set for every game)
 #   sentence     what it does and what it costs, plain, ASCII, at most 100 characters; it must follow from the switch's text in docs/env_switches.tsv or a reference entry
 rule_id	advanced_id	value	scope	sentence
-lmk-kill	DM_VK_TEX_SOFT	1	game	Keeps large textures without their finest level: less memory, textures look a little softer.
-exit:out_of_memory	DM_VK_TEX_SOFT	1	game	Keeps large textures without their finest level: less memory, textures look a little softer.
+lmk-kill	DM_VK_TEX_SOFT	1	game	让大纹理略去最精细层级：降低内存占用，贴图会略微柔和。
+exit:out_of_memory	DM_VK_TEX_SOFT	1	game	让大纹理略去最精细层级：降低内存占用，贴图会略微柔和。

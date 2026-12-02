@@ -87,7 +87,7 @@ public final class ModsSection {
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         SectionUi ui = new SectionUi(a);
-        box.addView(ui.section("Mods"), SectionUi.lp(0, 12));
+        box.addView(ui.section("模组"), SectionUi.lp(0, 12));
         ModsSection s = new ModsSection(a, ui, titleId, gameName, gameDir, packDir);
         s.ownInstall = install;
         box.addView(s.body, SectionUi.lp(0, 0));
@@ -319,7 +319,7 @@ public final class ModsSection {
     private void render() {
         body.removeAllViews();
         if (home == null) {
-            View row = icon(ui.setting("🧩", "Mods", "Build the game first", null), "mods");
+            View row = icon(ui.setting("", "模组", "请先构建游戏", null), "mods");
             row.setEnabled(false);
             row.setAlpha(0.5f);
             body.addView(row, SectionUi.lp(0, 0));
@@ -330,43 +330,43 @@ public final class ModsSection {
         // what an install or a delete left when the app ended in the middle of it: once per run, and never while one goes on (its folders are what a sweep looks for)
         if (deleteTitle == null && importTitle == null && SWEPT.add(home.getPath())) new Thread(() -> ModStore.sweepDeleted(ModRuntime.modsRoot(home), titleId), "peanuts-mod-sweep").start();
         if (importTitle == null && SWEPT.add("the app's cache")) ModImportUi.sweepStaging(a);
-        if (mods.isEmpty() && !importing) body.addView(icon(ui.setting("🧩", "No mods installed", "Files, cheats and code mods from this device", null), "mods"), SectionUi.lp(0, 0));
+        if (mods.isEmpty() && !importing) body.addView(icon(ui.setting("", "尚未安装模组", "可从本设备安装文件、金手指或代码模组", null), "mods"), SectionUi.lp(0, 0));
         boolean built = false;   // the code mods that are on have their build (the chip of a code mod says so)
         if (ModStore.needsBuild(mods)) { try { Variant v = variant(mods); built = v.stopTitle == null && v.problem == null; } catch (RuntimeException e) { built = false; } }
         for (ModStore.Mod m : mods) {
             boolean raw = dev.peanuts.ui.ModKitUi.convertible(a, titleId, m) != null;   // added as it is, made for another version of the game
-            body.addView(modRow(m, !importing, raw ? null : !m.hasCode() ? "Next start" : built && m.enabled ? "Built" : "Needs a build"), SectionUi.lp(0, 0));
-            View kit = dev.peanuts.ui.ModKitUi.row(a, (value, tap) -> icon(ui.setting("", "Mod kit", value, tap), "kit"), titleId, m, !importing, new dev.peanuts.ui.ModKitUi.Actions() {   // its mod kit, and What's new
+            body.addView(modRow(m, !importing, raw ? null : !m.hasCode() ? "下次启动生效" : built && m.enabled ? "已构建" : "需要构建"), SectionUi.lp(0, 0));
+            View kit = dev.peanuts.ui.ModKitUi.row(a, (value, tap) -> icon(ui.setting("", "模组套件", value, tap), "kit"), titleId, m, !importing, new dev.peanuts.ui.ModKitUi.Actions() {   // its mod kit, and What's new
                 @Override public void change(dev.peanuts.build.ModKits.Kit k) { changeKit(m, k); }
                 @Override public void convert(dev.peanuts.build.ModKits.Mod of) { askConvert(m, of, null); }
                 @Override public void again(dev.peanuts.build.ModKits.Mod of) { askAgain(of); }
             });
             if (kit != null) body.addView(kit, SectionUi.lp(0, 0));
         }
-        if (titleId.equals(importTitle)) body.addView(changeName == null ? ui.setting("📥", "Installing a mod", importText, null)
+        if (titleId.equals(importTitle)) body.addView(changeName == null ? ui.setting("📥", "正在安装模组", importText, null)
                 : icon(ui.setting("", changeName, importText, null), "kit"), SectionUi.lp(0, 0));
-        if (deleting) body.addView(ui.setting("🗑", "Deleting " + deleteName, deleteText + " Install, the switches and Build with mods wait for it.", null), SectionUi.lp(0, 0));
+        if (deleting) body.addView(ui.setting("🗑", "正在删除 " + deleteName, deleteText + " 安装、开关切换和“含模组构建”将在删除完成后可用。", null), SectionUi.lp(0, 0));
         if (mods.size() > 1) {
             LinearLayout order = SectionUi.buttons(a);
-            SectionUi.add(order, ui.button("Change order", SectionUi.QUIET, v -> orderSheet()), importTitle == null && deleteTitle == null);
+            SectionUi.add(order, ui.button("调整优先级", SectionUi.QUIET, v -> orderSheet()), importTitle == null && deleteTitle == null);
             body.addView(order, SectionUi.lp(0, 0));
         }
         if (ModStore.needsBuild(mods)) buildRows(mods);
         if (!ownInstall) return;
         LinearLayout buttons = SectionUi.buttons(a);
-        SectionUi.add(buttons, ui.button("Install mod…", SectionUi.PRIMARY, v -> install()), importTitle == null && deleteTitle == null);   // one import or delete at a time: its line is one field
+        SectionUi.add(buttons, ui.button("安装模组…", SectionUi.PRIMARY, v -> install()), importTitle == null && deleteTitle == null);   // one import or delete at a time: its line is one field
         body.addView(buttons, SectionUi.lp(0, 4));
     }
 
     /** One mod: its name, what it carries, when it applies (a chip: Next start, Needs a build, Built), its switch, and the bin after the switch. The switch and the bin are off while a mod is being installed (its folder is being written) */
     private View modRow(ModStore.Mod m, boolean enabled, String when) {
-        View row = ui.toggle(m.hasCode() ? "⚙️" : "🧩", m.name, when == null ? "Not made for this version of the game" : what(m), m.enabled, (b, on) -> setEnabled(m, on));
+        View row = ui.toggle(m.hasCode() ? "⚙️" : "🧩", m.name, when == null ? "此模组尚未适配当前游戏版本" : what(m), m.enabled, (b, on) -> setEnabled(m, on));
         if (!enabled) setEnabledDeep(row, false);
         if (row instanceof LinearLayout && ((LinearLayout) row).getChildAt(0) instanceof TextView) dev.peanuts.ui.Icons.tile((TextView) ((LinearLayout) row).getChildAt(0), m.hasCode() ? "build" : "mods");
         if (row instanceof LinearLayout && when != null) {   // the chip before the switch
             TextView chip = dev.peanuts.ui.PUi.chip(a, when);
             chip.setSingleLine(true);
-            if (when.equals("Needs a build")) { chip.setBackground(dev.peanuts.ui.PUi.round(dev.peanuts.ui.PUi.col(a, dev.nxnative.android.R.color.bn_banana), SectionUi.dp(999), 0, 0)); chip.setTextColor(dev.peanuts.ui.PUi.col(a, dev.nxnative.android.R.color.bn_on_banana)); }
+            if (when.equals("需要构建")) { chip.setBackground(dev.peanuts.ui.PUi.round(dev.peanuts.ui.PUi.col(a, dev.nxnative.android.R.color.bn_banana), SectionUi.dp(999), 0, 0)); chip.setTextColor(dev.peanuts.ui.PUi.col(a, dev.nxnative.android.R.color.bn_on_banana)); }
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             cp.rightMargin = SectionUi.dp(6);
             LinearLayout r = (LinearLayout) row;
@@ -377,7 +377,7 @@ public final class ModsSection {
             bin.setText("🗑");
             bin.setTextSize(17);
             bin.setGravity(Gravity.CENTER);
-            bin.setContentDescription("Delete " + m.name);
+            bin.setContentDescription("删除 " + m.name);
             bin.setFocusable(true);
             bin.setEnabled(enabled);
             bin.setAlpha(enabled ? 1f : 0.4f);
@@ -401,15 +401,15 @@ public final class ModsSection {
         if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) setEnabledDeep(((android.view.ViewGroup) v).getChildAt(i), on);
     }
 
-    /** What a mod carries, as ModStore knows it: "Files" and "Cheats" with PUi.joined's bar between, "Code: needs a build with mods" */
+    /** What a mod carries, as ModStore knows it: "文件" and "金手指" with PUi.joined's bar between, "代码：需要含模组构建" */
     private static CharSequence what(ModStore.Mod m) {
         List<String> parts = new ArrayList<>();
-        if (m.hasRomfs()) parts.add("Files");
-        for (int i : m.addOns()) parts.add("DLC " + i + " files");   // #633: they change that add-on's files, not the game's
-        if (m.hasSdcard()) parts.add("SD card files");   // read by the mod's code from the SD card (Cobalt's engage/mods)
-        if (m.hasCheats()) parts.add("Cheats");
-        if (m.hasCode()) parts.add("Code: needs a build with mods");
-        return parts.isEmpty() ? "Empty" : dev.peanuts.ui.PUi.joined(parts.toArray(new CharSequence[0]));
+        if (m.hasRomfs()) parts.add("文件");
+        for (int i : m.addOns()) parts.add("DLC " + i + " 文件");   // #633: they change that add-on's files, not the game's
+        if (m.hasSdcard()) parts.add("SD 卡文件");   // read by the mod's code from the SD card (Cobalt's engage/mods)
+        if (m.hasCheats()) parts.add("金手指");
+        if (m.hasCode()) parts.add("代码：需要含模组构建");
+        return parts.isEmpty() ? "空" : dev.peanuts.ui.PUi.joined(parts.toArray(new CharSequence[0]));
     }
 
     private void setEnabled(ModStore.Mod m, boolean on) {
@@ -419,8 +419,8 @@ public final class ModsSection {
             final String ferr = err;
             MAIN.post(() -> {
                 if (ferr != null) dev.peanuts.ui.Feel.refused(a);
-                if (ferr != null) Toast.makeText(a, "Could not turn " + m.name + (on ? " on: " : " off: ") + ferr, Toast.LENGTH_LONG).show();
-                else if (!m.hasCode()) Toast.makeText(a, m.name + (on ? " is on" : " is off") + " from the game's next start.", Toast.LENGTH_SHORT).show();   // a code mod: the Build with mods row says what comes next
+                if (ferr != null) Toast.makeText(a, "无法" + (on ? "启用 " : "停用 ") + m.name + "：" + ferr, Toast.LENGTH_LONG).show();
+                else if (!m.hasCode()) Toast.makeText(a, m.name + (on ? " 已启用" : " 已停用") + "，下次启动游戏时生效。", Toast.LENGTH_SHORT).show();   // a code mod: the Build with mods row says what comes next
                 if (ferr == null && m.hasCode()) { forget(titleId); autoBuild(); }   // another set of code mods: its build starts by itself when it has none (renders)
                 else renderCurrent();   // from disk: the switch shows what was saved
             });
@@ -433,11 +433,11 @@ public final class ModsSection {
         List<String> was = folders(mods);
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        PUi.add(box, PUi.body(a, "When two mods that are on have the same file, the one higher in the list wins."), 0);
+        PUi.add(box, PUi.body(a, "当多个已启用的模组修改同一文件时，列表中排在越靠前的模组越优先生效。"), 0);
         LinearLayout card = PUi.add(box, PUi.listCard(a), 10);
         orderRows(card, mods, -1, 0);
-        PUi.sheet(a, "Order of the mods", box).setNegativeButton("Cancel", null)
-                .setPositiveButton("Save", dev.peanuts.ui.Feel.confirm((d, w) -> { if (!folders(mods).equals(was)) setOrder(folders(mods)); })).show();
+        PUi.sheet(a, "模组优先级顺序", box).setNegativeButton("取消", null)
+                .setPositiveButton("保存", dev.peanuts.ui.Feel.confirm((d, w) -> { if (!folders(mods).equals(was)) setOrder(folders(mods)); })).show();
     }
 
     private static List<String> folders(List<ModStore.Mod> mods) {
@@ -452,13 +452,13 @@ public final class ModsSection {
         View focus = null;
         for (int i = 0; i < mods.size(); i++) {
             ModStore.Mod m = mods.get(i);
-            PUi.Setting s = new PUi.Setting(a, m.hasCode() ? "⚙️" : "🧩", m.name, null).value(m.enabled ? what(m) : "Off");
+            PUi.Setting s = new PUi.Setting(a, m.hasCode() ? "⚙️" : "🧩", m.name, null).value(m.enabled ? what(m) : "已关闭");
             dev.peanuts.ui.Icons.tile((TextView) s.view.getChildAt(0), m.hasCode() ? "build" : "mods");
             s.view.setClickable(false);
             s.view.setFocusable(false);
             for (int by = -1; by <= 1; by += 2) {
                 int from = i, to = i + by, step = by;
-                View b = PUi.iconButton(a, dev.nxnative.android.R.drawable.ic_chevron, (by < 0 ? "Move up " : "Move down ") + m.name, PUi.Kind.QUIET,
+                View b = PUi.iconButton(a, dev.nxnative.android.R.drawable.ic_chevron, (by < 0 ? "上移 " : "下移 ") + m.name, PUi.Kind.QUIET,
                         dev.peanuts.ui.Feel.button(v -> { Collections.swap(mods, from, to); orderRows(card, mods, to, step); }));
                 b.setRotation(90 * by);   // the chevron points right
                 boolean can = to >= 0 && to < mods.size();
@@ -480,8 +480,8 @@ public final class ModsSection {
             final String ferr = err;
             MAIN.post(() -> {
                 if (ferr != null) dev.peanuts.ui.Feel.refused(a);
-                if (ferr != null) Toast.makeText(a, "Could not save the order: " + ferr, Toast.LENGTH_LONG).show();
-                else if (!code) Toast.makeText(a, "The new order applies from the game's next start.", Toast.LENGTH_SHORT).show();   // code mods: the Build with mods row says what comes next
+                if (ferr != null) Toast.makeText(a, "无法保存排序：" + ferr, Toast.LENGTH_LONG).show();
+                else if (!code) Toast.makeText(a, "新排序将在下次启动游戏时生效。", Toast.LENGTH_SHORT).show();   // code mods: the Build with mods row says what comes next
                 if (code) { forget(titleId); autoBuild(); }   // the code mods in another order are another variant: its build starts by itself when it has none (renders)
                 else renderCurrent();   // from disk: the list shows what was saved
             });
@@ -489,9 +489,9 @@ public final class ModsSection {
     }
 
     private void confirmDelete(ModStore.Mod m) {
-        new AlertDialog.Builder(a).setTitle("Delete this mod?").setMessage(m.name + " and its files are deleted from this device" + (m.hasCode() ? ", and the builds with mods made with it" : "")
-                        + ". The game and its saves are not changed.")
-                .setPositiveButton("Delete", dev.peanuts.ui.Feel.confirm((d, w) -> startDelete(m))).setNegativeButton("Cancel", null).show();
+        new AlertDialog.Builder(a).setTitle("删除此模组？").setMessage("将从设备彻底删除 " + m.name + " 及其文件" + (m.hasCode() ? "，以及使用它生成的含模组构建包" : "")
+                        + "。游戏本体和存档不会被修改。")
+                .setPositiveButton("删除", dev.peanuts.ui.Feel.confirm((d, w) -> startDelete(m))).setNegativeButton("取消", null).show();
     }
 
     /**
@@ -504,8 +504,8 @@ public final class ModsSection {
         if (deleteTitle != null || importTitle != null) return;
         boolean code = m.hasCode();
         // the build reads the mod's files, and the delete below takes the builds made with it away
-        if (code && titleId.equals(buildTitle)) { message("Delete this mod", gameName + " is being built with its mods now. Delete " + m.name + " when the build has ended."); return; }
-        deleteTitle = titleId; deleteName = m.name; deleteText = "Counting its files…"; deletePct = -1;
+        if (code && titleId.equals(buildTitle)) { message("删除模组", gameName + " 正在进行含模组构建，请等待构建结束后再删除 " + m.name + "。"); return; }
+        deleteTitle = titleId; deleteName = m.name; deleteText = "正在统计文件数量…"; deletePct = -1;
         renderCurrent();
         File root = ModRuntime.modsRoot(home), gameHome = home;
         String id = titleId, folder = m.dir.getName(), name = m.name;
@@ -517,7 +517,7 @@ public final class ModsSection {
                 ModStore.remove(root, id, folder, (done, total) -> {
                     int pct = total > 0 ? (int) (done * 100 / total) : -1;
                     if (pct == deletePct) return;
-                    MAIN.post(() -> { deletePct = pct; deleteText = pct < 0 ? "Counting its files…" : pct + " %."; renderCurrent(); });
+                    MAIN.post(() -> { deletePct = pct; deleteText = pct < 0 ? "正在统计文件数量…" : pct + " %。"; renderCurrent(); });
                 });
             } catch (IOException e) { err = e.getMessage(); }
             if (code) sweepVariants(app, id, gameHome);   // the mod is out of the list by now, also when not all of its files went
@@ -527,7 +527,7 @@ public final class ModsSection {
                 if (ferr != null) SWEPT.remove(gameHome.getPath());   // so that the page's next opening looks for what is left, as the message below says
                 if (ferr != null) android.util.Log.w("peanuts", "mods: delete of " + name + ": " + ferr);
                 if (current != null && ferr != null) dev.peanuts.ui.Feel.refused(current.a);
-                if (current != null && ferr != null) current.message("Delete failed", name + ": " + ferr + "\n\nWhat is left of it is removed the next time this page is opened.");
+                if (current != null && ferr != null) current.message("删除失败", name + "：" + ferr + "\n\n残留文件将在下次打开此页面时自动清理。");
                 if (code) forget(id);
                 if (code) self.autoBuild(); else renderCurrent();   // the code mods that are left on: their build starts by itself when they have none (renders)
                 if (ferr == null && listChanged != null) listChanged.run();
@@ -584,7 +584,7 @@ public final class ModsSection {
         ModsSection s = pickFor;
         pickFor = null;
         if (s == null || s.home == null || importTitle != null) return null;
-        importTitle = s.titleId; importText = "Starting…";
+        importTitle = s.titleId; importText = "正在开始…";
         renderCurrent();
         return s;
     }
@@ -600,8 +600,8 @@ public final class ModsSection {
         importTitle = null; importText = null;
         if (ok) dev.peanuts.ui.Feel.accepted(a); else dev.peanuts.ui.Feel.refused(a);   // installed, or refused (a mod for another game)
         // after OK, the shaders the mod's files bring are translated (dev.peanuts.build.ModShadersUi; a start catches up on any it did not finish)
-        if (!a.isFinishing() && !a.isDestroyed()) new AlertDialog.Builder(a).setTitle("Install mod").setMessage(message)
-                .setPositiveButton("OK", ok ? (d, w) -> dev.peanuts.build.ModShadersUi.before(a, s.titleId, s.pack, s.home, false, null) : null).show();
+        if (!a.isFinishing() && !a.isDestroyed()) new AlertDialog.Builder(a).setTitle("安装模组").setMessage(message)
+                .setPositiveButton("确定", ok ? (d, w) -> dev.peanuts.build.ModShadersUi.before(a, s.titleId, s.pack, s.home, false, null) : null).show();
         if (ok) { forget(s.titleId); s.autoBuild(); } else renderCurrent();
         poll();   // a build that waited for this install
         if (ok && listChanged != null) listChanged.run();
@@ -629,9 +629,9 @@ public final class ModsSection {
     private void changeKit(ModStore.Mod m, dev.peanuts.build.ModKits.Kit k) {
         android.content.Context app = a.getApplicationContext();
         dev.peanuts.mods.ModPort.GameFiles files = gameFiles();
-        work(m, "Changing " + m.name, "To version " + k.version + ". Until that is done, the mod stays as it is.", false, say -> {
+        work(m, "正在切换 " + m.name, "目标版本：" + k.version + "。完成前将保持原状。", false, say -> {
             dev.peanuts.build.ModKits.apply(app, m.dir, k, files, () -> dev.peanuts.build.ReuseCheck.gameRunning(app), s -> android.util.Log.w("peanuts", s));
-            return m.name + " has mod kit " + k.version + " now, from the game's next start.";
+            return m.name + " 已切换至模组套件 " + k.version + "，将从下次启动游戏时生效。";
         });
     }
 
@@ -658,11 +658,11 @@ public final class ModsSection {
     }
 
     private void askConvert(ModStore.Mod m, dev.peanuts.build.ModKits.Mod of, Runnable withoutMods) {
-        AlertDialog.Builder d = new AlertDialog.Builder(a).setTitle("Convert " + of.name)
-                .setMessage(of.name + " was made for another version of " + gameName + ", so it cannot run as it is. Its mod kit converts it on this device in about a minute, and you do not add it again. "
-                        + "Its files stay on this device. Its own code goes, it cannot run here.")
-                .setPositiveButton("Convert", dev.peanuts.ui.Feel.confirm((x, w) -> convert(m, of))).setNegativeButton("Not now", null);
-        if (withoutMods != null) d.setNeutralButton("Play without mods", (x, w) -> withoutMods.run());
+        AlertDialog.Builder d = new AlertDialog.Builder(a).setTitle("转换 " + of.name)
+                .setMessage(of.name + " 原先适配《" + gameName + "》的其他版本，无法直接运行。使用对应的模组套件在本机转换约需 1 分钟，无需重新下载或添加。"
+                        + "你的所有文件均保留在设备本地，原模组中不适配当前版本的代码将自动调整或移除。")
+                .setPositiveButton("转换", dev.peanuts.ui.Feel.confirm((x, w) -> convert(m, of))).setNegativeButton("暂不", null);
+        if (withoutMods != null) d.setNeutralButton("不加载模组游玩", (x, w) -> withoutMods.run());
         d.show();
     }
 
@@ -670,22 +670,22 @@ public final class ModsSection {
     private void convert(ModStore.Mod m, dev.peanuts.build.ModKits.Mod of) {
         android.content.Context app = a.getApplicationContext();
         dev.peanuts.mods.ModPort.GameFiles files = gameFiles();
-        work(m, "Converting " + of.name, "Until that is done, the mod stays as it is.", true, say -> {
+        work(m, "正在转换 " + of.name, "完成前将保持模组原状。", true, say -> {
             dev.peanuts.mods.ModPort p = dev.peanuts.ui.ModKitGet.port(a, of, say);
-            say.accept("Converting with mod kit " + p.version + ". Until that is done, the mod stays as it is.");
+            say.accept("正在使用模组套件 " + p.version + " 进行转换，完成前将保持模组原状。");
             dev.peanuts.mods.PortInstall.convert(m.dir, titleId.toUpperCase(java.util.Locale.ROOT), p, files, () -> dev.peanuts.build.ReuseCheck.gameRunning(app));
             sweepVariants(app, titleId, home);   // builds with mods that were tried for it
-            return of.name + " is converted with mod kit " + p.version + (m.enabled ? ", and on from the game's next start." : ". Turn it on to play with it.");
+            return of.name + " 已使用模组套件 " + p.version + " 转换完成" + (m.enabled ? "，将从下次启动游戏时生效。" : "。开启开关后即可游玩。");
         });
     }
 
     /** A mod a port added before mod kits: its download is needed once more, and the new one takes its place (ModImportUi) */
     private void askAgain(dev.peanuts.build.ModKits.Mod of) {
-        new AlertDialog.Builder(a).setTitle("Add " + of.name + " again")
-                .setMessage("This " + of.name + " was added before mod kits, without what an update needs. Add its download once more. The new one takes its place, with the same switch and place in the order.")
-                .setPositiveButton("Add again", dev.peanuts.ui.Feel.confirm((x, w) -> {
+        new AlertDialog.Builder(a).setTitle("重新添加 " + of.name)
+                .setMessage(of.name + " 是在支持模组套件之前添加的，缺少更新所需的元数据。请重新选取一次模组安装包添加，新文件将保留原有的开关状态与顺序位置。")
+                .setPositiveButton("重新添加", dev.peanuts.ui.Feel.confirm((x, w) -> {
                     if (ownInstall) install(); else dev.peanuts.mods.CheatImportUi.add(a, titleId);
-                })).setNegativeButton("Not now", null).show();
+                })).setNegativeButton("暂不", null).show();
     }
 
     /** What changes a mod's version; say: how far it is. Its sentence when it ended well */
@@ -693,10 +693,10 @@ public final class ModsSection {
 
     /** With a row of its own (wait: and a wait over the page). The list's switches and bins wait as for an install; a running game stops it */
     private void work(ModStore.Mod m, String title, String text, boolean wait, Change change) {
-        if (importTitle != null || deleteTitle != null) { message("Wait a moment", "A mod is being installed, changed or deleted now. Try again when that has ended."); return; }
+        if (importTitle != null || deleteTitle != null) { message("请稍候", "当前正在安装、转换或删除其他模组，请等待完成后再试。"); return; }
         android.content.Context app = a.getApplicationContext();
-        if (dev.peanuts.build.ReuseCheck.gameRunning(app)) { dev.peanuts.ui.Feel.refused(a); message("Close the game first", "A game is running. The mod can change when it is closed."); return; }
-        if (m.hasCode() && titleId.equals(buildTitle)) { message("Wait for the build", gameName + " is being built with its mods now. The mod can change when that has ended."); return; }
+        if (dev.peanuts.build.ReuseCheck.gameRunning(app)) { dev.peanuts.ui.Feel.refused(a); message("请先关闭游戏", "游戏正在运行中，请关闭游戏后再修改模组。"); return; }
+        if (m.hasCode() && titleId.equals(buildTitle)) { message("请等待构建完成", gameName + " 正在进行含模组构建，请等待完成后再修改模组。"); return; }
         importTitle = titleId; changeName = title; importText = text;
         TextView line = PUi.body(a, text);
         AlertDialog[] shown = {null};
@@ -716,10 +716,10 @@ public final class ModsSection {
             catch (dev.peanuts.ui.ModKitGet.NoKit e) { err = e.getMessage(); }
             catch (IOException | RuntimeException | OutOfMemoryError e) {
                 android.util.Log.w("peanuts", "mods: " + title, e);
-                err = e instanceof IOException && e.getMessage() != null ? e.getMessage() : "The files of this version could not be made.";
-                if (!err.endsWith(".")) err += ".";
+                err = e instanceof IOException && e.getMessage() != null ? e.getMessage() : "未能生成此版本所需的文件。";
+                if (!err.endsWith(".") && !err.endsWith("。")) err += "。";
                 // decided already: the rest is done the next time the mods are read
-                err += dev.peanuts.mods.PortInstall.pending(m.dir) ? " The change goes on the next time this page opens." : " The mod stays as it was.";
+                err += dev.peanuts.mods.PortInstall.pending(m.dir) ? " 下次打开此页面时将继续完成剩余操作。" : " 模组保持原状。";
             }
             String ferr = err, fok = ok;
             MAIN.post(() -> {
@@ -727,8 +727,8 @@ public final class ModsSection {
                 try { if (shown[0] != null) shown[0].dismiss(); } catch (RuntimeException e) { /* its page is gone */ }
                 Activity on = current != null ? current.a : wait ? a : null;
                 if (on != null) { if (ferr == null) dev.peanuts.ui.Feel.done(on); else dev.peanuts.ui.Feel.refused(on); }
-                if (on != null && !on.isFinishing() && !on.isDestroyed()) new AlertDialog.Builder(on).setTitle(ferr == null ? m.name : "Not changed").setMessage(ferr == null ? fok : ferr)
-                        .setPositiveButton("OK", ferr == null ? (d, w) -> dev.peanuts.build.ModShadersUi.before(on, titleId, pack, home, false, null) : null).show();   // files it did not have installed before
+                if (on != null && !on.isFinishing() && !on.isDestroyed()) new AlertDialog.Builder(on).setTitle(ferr == null ? m.name : "未能完成变更").setMessage(ferr == null ? fok : ferr)
+                        .setPositiveButton("确定", ferr == null ? (d, w) -> dev.peanuts.build.ModShadersUi.before(on, titleId, pack, home, false, null) : null).show();   // files it did not have installed before
                 if (ferr == null && m.hasCode()) { forget(titleId); autoBuild(); } else renderCurrent();   // other code mods: their build may start now (renders)
                 if (ferr == null && listChanged != null) listChanged.run();
                 poll();   // a build that waited for this
@@ -750,21 +750,21 @@ public final class ModsSection {
     private Variant variant(List<ModStore.Mod> mods) {
         Variant v = new Variant();
         List<String> profileModules = ModdedBuild.normalModules(pack);
-        if (profileModules == null) { v.stopTitle = "Cannot build with mods"; v.stopText = "The game's build cannot be read: " + new File(pack, "pack.tsv") + " is missing or has no modules row. Leave this page and open it again; if it still says so, build the game again (its mods are then built by themselves)."; return v; }
+        if (profileModules == null) { v.stopTitle = "无法执行含模组构建"; v.stopText = "无法读取游戏构建包：" + new File(pack, "pack.tsv") + " 缺失或缺少 modules 行。请退出并重新打开此页面；若仍提示此问题，请重新构建游戏本体（模组也将随之自动构建）。"; return v; }
         List<ModStore.Mod> codeMods = ModStore.enabledCodeMods(mods);
         for (ModStore.Mod m : codeMods) if (dev.peanuts.ui.ModKitUi.convertible(a, titleId, m) != null) {
             v.stopTitle = "";   // nothing to build, and its Mod kit row says why
             return v;
         }
         v.plan = ModBuild.compose(profileModules, codeMods, dev.nxnative.android.BuildConfig.NX_GENERIC_HOST);
-        if (v.plan.refusal != null) { v.stopTitle = "Cannot build with these mods"; v.stopText = v.plan.refusal; return v; }
+        if (v.plan.refusal != null) { v.stopTitle = "无法使用所选模组构建"; v.stopText = v.plan.refusal; return v; }
         v.warning = ModdedBuild.exlaunchWarning(profileModules, v.plan);
         v.id = ModStore.variantId(titleId, codeMods);
         // No module and no patch file in them (an exefs/ with a main.npdm alone): the build's extra arguments would be empty, and a job without
         // them is a build of the game itself, into the variant's folder and remembered as the game's own job (PackService)
         if (v.id == null || v.plan.source.isEmpty() && v.plan.patchSets.isEmpty() && v.plan.nros.isEmpty()) {   // PEANUTS: nros, a mod's plugins
-            v.stopTitle = "Nothing to build";
-            v.stopText = "The code mods that are on have no module (main, subsdk…) and no patch (.ips, .ips32 or .pchtxt) in them. Turn them off, or install them again.";
+            v.stopTitle = "没有可构建的代码内容";
+            v.stopText = "当前启用的代码模组中不包含可执行模块（main、subsdk…）或补丁文件（.ips、.ips32、.pchtxt）。请关闭这些模组或重新安装。";
             return v;
         }
         v.pack = dev.nxnative.android.AppStorage.pack(a, v.id);
@@ -776,23 +776,23 @@ public final class ModsSection {
      *  The build starts by itself ({@link #autoBuild}); the button is for a failed one, one that waits for a build this class does not see, and a rebuild */
     private void buildRows(List<ModStore.Mod> mods) {
         Variant v = variant(mods);
-        if (v.warning != null) explain("⚠️", "A module's hooks will not run", v.warning);
+        if (v.warning != null) explain("⚠️", "部分模块运行时钩子将无法生效", v.warning);
         if (v.stopTitle != null) { if (!v.stopTitle.isEmpty()) explain("⚠️", v.stopTitle, v.stopText); return; }
         String variantId = v.id;
         boolean ready = v.problem == null, built = !ModdedBuild.NOT_BUILT.equals(v.problem), building = buildTitle != null, mine = titleId.equals(buildTitle) && variantId.equals(buildVariant);
         boolean waits = waiting != null && titleId.equals(waiting.titleId) && variantId.equals(waitingVariant);
         String failed = FAILED.get(variantId);
-        String value = mine ? "Building: " + buildText
-                : waits ? "Waiting: starts when the " + (importTitle != null ? "install" : deleteTitle != null ? "delete" : "build") + " that is running finishes."
-                : building ? "Another game is being built with mods. Wait for it to finish."
-                : failed != null ? "Failed: " + failed
-                : ready ? "Ready. Play starts the game with its code mods."
-                : built ? "The build with mods must be made again: " + v.problem + ". Until then Play waits for it."
-                : "Code mods need a build of their own: until it is made, Play waits for it. The normal build is kept as it is.";
-        body.addView(ui.setting("🔨", "Build with mods", value, failed == null || mine || waits ? null : x -> message("Build with mods failed", failed)), SectionUi.lp(0, 0));
+        String value = mine ? "正在构建：" + buildText
+                : waits ? "等待中：将在当前" + (importTitle != null ? "模组安装" : deleteTitle != null ? "模组删除" : "构建任务") + "完成后自动开始。"
+                : building ? "其他游戏正在进行含模组构建，请等待完成。"
+                : failed != null ? "失败：" + failed
+                : ready ? "已就绪。点击“开始游玩”将连同代码模组启动游戏。"
+                : built ? "需要重新构建含模组版本：" + v.problem + "。在此之前点击“开始游玩”会提示等待。"
+                : "代码模组需要生成专属运行包：完成前点击“开始游玩”会提示等待。游戏原有的普通构建包不会受到影响。";
+        body.addView(ui.setting("🔨", "含模组构建", value, failed == null || mine || waits ? null : x -> message("含模组构建失败", failed)), SectionUi.lp(0, 0));
         if (mine) return;
         LinearLayout buttons = SectionUi.buttons(a);
-        SectionUi.add(buttons, ui.button(built ? "Rebuild with mods" : "Build with mods", ready ? SectionUi.QUIET : SectionUi.PRIMARY, dev.peanuts.ui.Feel.heavy(x -> startBuild(variantId, v.pack, v.plan))), !building && deleteTitle == null);
+        SectionUi.add(buttons, ui.button(built ? "重新含模组构建" : "开始含模组构建", ready ? SectionUi.QUIET : SectionUi.PRIMARY, dev.peanuts.ui.Feel.heavy(x -> startBuild(variantId, v.pack, v.plan))), !building && deleteTitle == null);
         body.addView(buttons, SectionUi.lp(0, 0));
     }
 
@@ -801,7 +801,7 @@ public final class ModsSection {
         body.addView(ui.setting(emoji, title, text, v -> message(title, text)), SectionUi.lp(0, 0));
     }
 
-    private void message(String title, String text) { new AlertDialog.Builder(a).setTitle(title).setMessage(text).setPositiveButton("OK", null).show(); }
+    private void message(String title, String text) { new AlertDialog.Builder(a).setTitle(title).setMessage(text).setPositiveButton("确定", null).show(); }
 
     /** The build, from the button or by itself (autoBuild, which has no haptic of a tap): the same rows, the same end. Renders the section on screen */
     private void startBuild(String variantId, File variantPack, ModBuild.Plan plan) {
@@ -812,7 +812,7 @@ public final class ModsSection {
         r.packDir = variantPack;
         r.modArgs = ModdedBuild.rewriteArgvJoined(plan);
         FAILED.remove(variantId);
-        buildTitle = titleId; buildVariant = variantId; buildText = "starting…";
+        buildTitle = titleId; buildVariant = variantId; buildText = "正在开始…";
         buildSince = android.os.SystemClock.elapsedRealtime(); buildPct = 0;
         String name = gameName, id = titleId;
         File normal = pack;
@@ -823,9 +823,9 @@ public final class ModsSection {
                 buildTitle = null; buildVariant = null; buildText = null; buildPct = -1;
                 if (!ok) FAILED.put(variantId, message);   // also what keeps a failed or stopped build from starting again by itself (autoBuild)
                 String still = ok ? variantProblem(act, id, normal, variantPack) : null;   // ended well and cannot be played: said, and not built again and again
-                if (still != null) FAILED.put(variantId, "The build ended, but " + still + ".");
+                if (still != null) FAILED.put(variantId, "构建已结束，但" + still + "。");
                 if (ok) dev.peanuts.ui.Feel.done(act); else if (!BuildListener.CANCELLED.equals(code)) dev.peanuts.ui.Feel.refused(act);   // felt only while the app shows; a stop the user asked for is quiet
-                Toast.makeText(act.getApplicationContext(), ok ? name + " with mods is ready." : "Build with mods failed: " + message, Toast.LENGTH_LONG).show();
+                Toast.makeText(act.getApplicationContext(), ok ? name + " 含模组版本已就绪。" : "含模组构建失败：" + message, Toast.LENGTH_LONG).show();
                 renderCurrent();
                 poll();   // a build that waited for this one (another game's, or this game's other set of code mods)
             }

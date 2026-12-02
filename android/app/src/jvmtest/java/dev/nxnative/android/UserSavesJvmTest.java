@@ -162,7 +162,7 @@ public final class UserSavesJvmTest {
             SaveStore.restore(plain, base, bk, "20261123-110400");
             check(false, "a folder without a device save into a save with one is refused");
         } catch (IOException e) {
-            check(e.getMessage().contains("has no device save"), "refused for the device save: " + e.getMessage());
+            check(e.getMessage().contains("不包含设备存档"), "refused for the device save: " + e.getMessage());
         }
         check(read(new File(base, "game.dat")).equals("ben"), "the refused restore changed nothing");
         // a backup of Anna's save, into Ben's (this phone): the automatic backup before it is Ben's
@@ -184,7 +184,7 @@ public final class UserSavesJvmTest {
             SaveStore.restore(devOnly.dir, benHere, bk, "20261123-110800");
             check(false, "a device save alone into another user's save is refused");
         } catch (IOException e) {
-            check(e.getMessage().contains("only a device save"), "refused: only a device save: " + e.getMessage());
+            check(e.getMessage().contains("仅包含所有用户共用的设备存档"), "refused: only a device save: " + e.getMessage());
         }
         check(SaveStore.scan(benHere).diff(benBefore) == null && SaveStore.list(bk).size() == backups, "Ben's save as it was, and no backup made for nothing");
     }
@@ -233,7 +233,7 @@ public final class UserSavesJvmTest {
                 SaveStore.restore(anna, base, bk, "20261123-120100");
                 check(false, "a restore into the first user's save under its held lock is refused");
             } catch (IOException e) {
-                check(e.getMessage().contains("in use"), "refused: in use");
+                check(e.getMessage().contains("正在使用中"), "refused: in use");
             }
         }
         SaveStore.Restored r = SaveStore.restore(anna, base, bk, "20261123-120200");

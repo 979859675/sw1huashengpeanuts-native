@@ -69,15 +69,15 @@ public final class FixFinderJvmTest {
 
         AdvancedTable.Row r = AdvancedTable.find(table, "DM_VK_TEX_SOFT");
         FixFinder.Fix f0 = fx.get(0);
-        check(FixFinder.button(r).equals("Try: Soft textures"), "button: " + FixFinder.button(r));
-        check(FixFinder.offerText(r, f0).equals("A setting may help: Soft textures On. First."), "offer: " + FixFinder.offerText(r, f0));
-        check(FixFinder.doneText(r, f0, "Test Game").equals("Soft textures is On for Test Game. Applies at the next start."), "done: " + FixFinder.doneText(r, f0, "Test Game"));
-        check(FixFinder.doneText(r, f0, null).endsWith("for this game. Applies at the next start."), "done without a name");
-        check(FixFinder.doneText(AdvancedTable.find(table, "DM_VK_IMG_LIMIT_MB"), g, "x").equals("Texture cache limit is 1024 MiB for every game. Applies at the next start."), "done, global");
+        check(FixFinder.button(r).equals("尝试：柔化纹理"), "button: " + FixFinder.button(r));
+        check(FixFinder.offerText(r, f0).equals("尝试这个设置可能有用：柔化纹理 → 开。First."), "offer: " + FixFinder.offerText(r, f0));
+        check(FixFinder.doneText(r, f0, "Test Game").equals("柔化纹理 已设为“开”（Test Game），将在下次启动时生效。"), "done: " + FixFinder.doneText(r, f0, "Test Game"));
+        check(FixFinder.doneText(r, f0, null).endsWith("（当前游戏），将在下次启动时生效。"), "done without a name");
+        check(FixFinder.doneText(AdvancedTable.find(table, "DM_VK_IMG_LIMIT_MB"), g, "x").equals("纹理缓存上限 已设为“1024 MiB”（所有游戏），将在下次启动时生效。"), "done, global");
         for (FixFinder.Fix x : real) {
             AdvancedTable.Row xr = AdvancedTable.find(table, x.name);
             String all = FixFinder.button(xr) + FixFinder.offerText(xr, x) + FixFinder.doneText(xr, x, "Game");
-            check(all.chars().allMatch(c -> c < 128), x.name + ": ASCII texts");
+            check(!all.isEmpty() && all.indexOf('\uFFFD') < 0 && all.indexOf('\t') < 0 && all.indexOf('\n') < 0, x.name + ": valid texts");
         }
         System.out.println(bad == 0 ? "ok" : bad + " failed");
     }

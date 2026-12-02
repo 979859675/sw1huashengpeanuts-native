@@ -53,11 +53,11 @@ public final class CheatsJvmTest {
         check(B.equals(Cheats.buildOf("[X]\n", "e0f3ccfaf50065ae.txt")) && B.equals(Cheats.buildOf("\nbuild e0f3ccfaf50065ae4ea01eb5aeb13b1a\n[X]\n", "mine.txt")), "build by name, by build line");
         String one = "[Max Rupees]\n580F0000 04E842A8\n580F1000 000000D8\n780F0000 0000966C\n640F0000 00000000 000003E7\n";
         String why = Cheats.checkImport(u(one), OTHER + ".txt", BUILDS);
-        check(why != null && why.startsWith("It is for build " + OTHER), "another build's file refused: " + why);
-        check(Cheats.checkImport(u(one), "mine.txt", BUILDS).startsWith("It does not say which build"), "no build named: refused");
-        check(Cheats.checkImport(u("build " + B + "\n[Only a label]\n"), "x.txt", BUILDS).startsWith("It holds no cheat"), "no cheat: refused");
-        check(Cheats.checkImport(u(one), B + ".txt", Set.of()).contains("Prepare"), "no known build: refused");
-        try { Cheats.importFile(folder, u(one), OTHER + ".txt", BUILDS); check(false, "imported another build"); } catch (IOException e) { check(e.getMessage().startsWith("It is for build"), e.getMessage()); }
+        check(why != null && why.startsWith("此文件适用于构建版本 " + OTHER), "another build's file refused: " + why);
+        check(Cheats.checkImport(u(one), "mine.txt", BUILDS).startsWith("未指定适用构建版本"), "no build named: refused");
+        check(Cheats.checkImport(u("build " + B + "\n[Only a label]\n"), "x.txt", BUILDS).startsWith("文件中未包含任何金手指项"), "no cheat: refused");
+        check(Cheats.checkImport(u(one), B + ".txt", Set.of()).contains("准备"), "no known build: refused");
+        try { Cheats.importFile(folder, u(one), OTHER + ".txt", BUILDS); check(false, "imported another build"); } catch (IOException e) { check(e.getMessage().startsWith("此文件适用于构建版本"), e.getMessage()); }
         check(Cheats.importedFiles(folder).isEmpty() && !new File(folder, "imported").exists(), "a refused import stores nothing");
 
         // ---- importing, the merge's naming ----
@@ -70,7 +70,7 @@ public final class CheatsJvmTest {
         check(mk.subList(0, 12).equals(k), "the profile's cheats first, their keys unchanged");
         check(mk.subList(12, mk.size()).equals(List.of("Infinite Rupees (999) (imported)", "Max Rupees", "Max Rupees (imported)")), "imported names, clashes suffixed: " + mk);
         check(!merged.contains("Some site's header") && !merged.contains("build " + B) && !merged.contains("SectionStart:Mine"), "the build line, prose and the file's own sections left out");
-        for (Cheats.Entry e : Cheats.parse(merged)) if (e.key.equals("Max Rupees (imported)")) check(e.imported() && e.section.equals("Imported: my cheats_"), "section of the file: " + e.section);
+        for (Cheats.Entry e : Cheats.parse(merged)) if (e.key.equals("Max Rupees (imported)")) check(e.imported() && e.section.equals("已导入：my cheats_"), "section of the file: " + e.section);
         check(Cheats.merge(oot, List.of()).equals(oot), "no import: the profile's file as it is");
 
         // ---- a start's folder ----
@@ -97,14 +97,14 @@ public final class CheatsJvmTest {
         check(Cheats.merge(oot, Cheats.importedOf(other, B)).equals(merged), "the round trip merges the same");
         check(Cheats.takeZip(other, c, BUILDS) == 0 && Cheats.importedFiles(other).size() == 2, "the same zip again adds nothing");
         try { Cheats.readZip(new ByteArrayInputStream(zo.toByteArray()), "0100000000000000", BUILDS); check(false, "another game's zip"); }
-        catch (IOException e) { check(e.getMessage().contains("another game"), e.getMessage()); }
+        catch (IOException e) { check(e.getMessage().contains("其他游戏"), e.getMessage()); }
         try { Cheats.readZip(new ByteArrayInputStream(zo.toByteArray()), TID, Set.of(OTHER)); check(false, "another build's zip"); }
-        catch (IOException e) { check(e.getMessage().contains("It is for build " + B), e.getMessage()); }
+        catch (IOException e) { check(e.getMessage().contains("此文件适用于构建版本 " + B), e.getMessage()); }
         for (String bad : new String[] {"saves/0/slot0.bin", "cheats/../x.txt", "readme.txt"}) {
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             try (ZipOutputStream z = new ZipOutputStream(bo)) { z.putNextEntry(new ZipEntry(bad)); z.write(u("build " + B + "\n" + one)); z.closeEntry(); }
             try { Cheats.readZip(new ByteArrayInputStream(bo.toByteArray()), TID, BUILDS); check(false, "took " + bad); }
-            catch (IOException e) { check(e.getMessage().startsWith("Not a cheats export"), bad + ": " + e.getMessage()); }
+            catch (IOException e) { check(e.getMessage().startsWith("不是金手指导出包"), bad + ": " + e.getMessage()); }
         }
         check(Cheats.remove(folder, k2.getName()) && Cheats.importedFiles(folder).size() == 1, "an imported file removed");
         System.out.println("ok");

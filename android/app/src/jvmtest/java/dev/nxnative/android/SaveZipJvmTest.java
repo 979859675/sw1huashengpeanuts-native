@@ -112,7 +112,7 @@ public final class SaveZipJvmTest {
             SaveStore.restore(SaveZip.importRoot(stage2), other, new File(t, "rt/other-backups"), "20261108-121212");
             check(false, "a damaged backup is restored");
         } catch (IOException e) {
-            check(e.getMessage().contains("does not match its manifest") && read(new File(other, "user/slot0.bin")).equals("slot zero"), "a damaged backup is refused, the save unchanged: " + e.getMessage());
+            check(e.getMessage().contains("与清单（manifest）不符") && read(new File(other, "user/slot0.bin")).equals("slot zero"), "a damaged backup is refused, the save unchanged: " + e.getMessage());
         }
     }
 
@@ -121,7 +121,7 @@ public final class SaveZipJvmTest {
         for (String bad : new String[] {"../evil", "a/../../evil", "/abs", "a\\b", "C:/x", "a//b", "./a"}) {
             File st = new File(t, "slip" + k++);
             String why = refused(zip(new String[][] {{"ok.txt", "1"}, {bad, "x"}}), st);
-            check(why != null && why.contains("outside"), "zip slip refused: " + bad + " → " + why);
+            check(why != null && why.contains("越界"), "zip slip refused: " + bad + " → " + why);
             check(!new File(t, "evil").exists(), "nothing written outside");
         }
         check(refused(zip(new String[][] {}), new File(t, "empty")) != null, "an empty zip is refused");
@@ -151,12 +151,12 @@ public final class SaveZipJvmTest {
     }
 
     static void gone() {
-        check(GameFile.goneText("Game.nup").equals("The game file is gone: Game.nup. Pick it again, or remove the game."), "the gone sentence");
+        check(GameFile.goneText("Game.nup").equals("游戏文件已丢失：Game.nup。请重新选择文件，或移除该游戏。"), "the gone sentence");
         check(GameFile.gone(false, true) && !GameFile.gone(true, true) && !GameFile.gone(false, false), "gone: not there where the app may read; unknown without access");
         check(GameFile.relinkProblem("040074A01BF12000", "DKB", "040074A01BF12000", "New.nup") == null, "the same title: relinked");
         check(GameFile.relinkProblem("040074A01BF12000", "DKB", "040074a01bf12000", "New.nup") == null, "title IDs in either case");
-        check(GameFile.relinkProblem("040074A01BF12000", "DKB", "0400C3F00006E000", "Other.nup").contains("another game"), "another title: refused");
-        check(GameFile.relinkProblem("040074A01BF12000", "DKB", null, "x").contains("not a game"), "no title: refused");
+        check(GameFile.relinkProblem("040074A01BF12000", "DKB", "0400C3F00006E000", "Other.nup").contains("属于另一款游戏"), "another title: refused");
+        check(GameFile.relinkProblem("040074A01BF12000", "DKB", null, "x").contains("不是本应用可读取的游戏文件"), "no title: refused");
         List<G> l = List.of(new G("A", "/a/one.nup"), new G("A", "/a/two.nup"));
         check(GameFile.index(l, "/a/two.nup") == 1 && GameFile.index(l, "/a/three.nup") == -1, "the card to relink");
         // a remembered pack folder that is gone: the search's pack, else the app's packs/<id>; never the gone one
@@ -170,6 +170,6 @@ public final class SaveZipJvmTest {
         check(GameFile.saveGone("/sd/saves/A", false, true), "picked, not there: gone");
         check(!GameFile.saveGone("/sd/saves/A", true, true) && !GameFile.saveGone(null, false, true) && !GameFile.saveGone("/sd/saves/A", false, false),
                 "there, not picked, or not to be told without access: not gone");
-        check(GameFile.saveGoneText("A").equals("The save folder A is gone. Use the app's save, or pick the folder again."), "the save sentence");
+        check(GameFile.saveGoneText("A").equals("存档文件夹 A 已丢失。请改用应用内部存档，或重新选择该文件夹。"), "the save sentence");
     }
 }

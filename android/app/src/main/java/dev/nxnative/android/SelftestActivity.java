@@ -49,16 +49,16 @@ public final class SelftestActivity extends Activity implements SurfaceHolder.Ca
         root.addView(new TouchControls(this, Native.hasInput()), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
         File log = new File(LogProvider.dir(this), "selftest-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date()) + ".log");
-        if (Native.openLog(log.getPath()) != 0) { status.setText("FAIL: cannot open the log " + log); return; }
+        if (Native.openLog(log.getPath()) != 0) { status.setText("失败：无法打开日志文件 " + log); return; }
         Native.note("graphics selftest: nxnative " + BuildConfig.VERSION_NAME + " (" + BuildConfig.NX_COMMIT + "); device " + Build.MANUFACTURER + " " + Build.MODEL
                 + ", Android " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + "), " + Build.SUPPORTED_ABIS[0]);
-        status.setText(Native.hasSelftest() ? "Graphics self-test: waiting for the surface" : "FAIL: this host has no nxhost_vk_selftest");
+        status.setText(Native.hasSelftest() ? "图形自检：正在等待显示表面就绪" : "失败：当前宿主不包含 nxhost_vk_selftest");
     }
 
     @Override public void surfaceCreated(SurfaceHolder h) {
         if (running || !Native.hasSelftest()) { Native.setSurface(h.getSurface()); return; }
         running = true;
-        status.setText("Graphics self-test running (" + FRAMES + " frames, about " + FRAMES / 60 + " s)");
+        status.setText("图形自检运行中（共 " + FRAMES + " 帧，约 " + FRAMES / 60 + " 秒）");
         Thread t = new Thread(null, () -> {
             // PEANUTS: the selftest runs on the GPU driver the player picked, as a game does (GpuDriver.env at a game's start). This process is its own and
             // took nothing from the launcher, so it tested the system's driver: a phone whose own driver is Vulkan 1.1 failed here with a working custom
@@ -69,7 +69,7 @@ public final class SelftestActivity extends Activity implements SurfaceHolder.Ca
             int rc = Native.selftest(h.getSurface(), FRAMES);
             ui.post(() -> {
                 status.setTextColor(rc == 0 ? Color.GREEN : Color.RED);
-                status.setText((rc == 0 ? "PASS" : "FAIL") + " (return code " + rc + ")\nBack to return; Share log sends this run's log.");
+                status.setText((rc == 0 ? "通过" : "失败") + "（返回码 " + rc + "）\n按返回键退出；“分享日志”可发送本次运行日志。");
             });
         }, "nxselftest", 1 << 20);
         t.start();

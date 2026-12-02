@@ -30,19 +30,33 @@ final class AdvancedPage {
     /** Opens the page over the current one (titleId null: Settings' page for every game; else that game's, name for its title) */
     static void show(MainActivity a, String titleId, String name, Runnable done) { a.openAdvanced(titleId, name); }
 
+    private static String areaName(String area) {
+        switch (area) {
+            case "Graphics": return "图形";
+            case "Performance": return "性能";
+            case "Memory": return "内存";
+            case "Input": return "输入";
+            case "Audio": return "音频";
+            case "Packing": return "打包";
+            case "Game": return "游戏";
+            case "Diagnostics": return "诊断";
+            default: return area;
+        }
+    }
+
     /** The page's content (MainActivity.build): header with Back, search, the two switches, the list */
     static void build(MainActivity a, LinearLayout content, String titleId, String name, Runnable back) {
         List<AdvancedTable.Row> rows = AdvancedSettings.table(a);
         LinearLayout list = new LinearLayout(a);
         list.setOrientation(LinearLayout.VERTICAL);
         Runnable[] fill = new Runnable[1];
-        TextView reset = pill(a, "Reset all", v -> Ui.confirmDanger(a, "Reset all", titleId == null ? "Every row you set under Advanced goes back to Auto, for every game." : "Every row you set for " + name + " goes back to Auto.",
-                "Reset all", () -> { AdvancedSettings.resetAll(a, titleId); fill[0].run(); }));
-        content.addView(Ui.header(a, Ui.back(a, v -> back.run()), "Advanced", name, reset));
-        Ui.add(content, Ui.small(a, titleId == null ? "Every switch starts at Auto: nothing is written and the app decides. A change applies at the next start; a line in env.txt or Extra environment wins."
-                : "For " + name + " only; these win over Settings > Advanced. Auto writes nothing. A change applies at the next start."), 6);
+        TextView reset = pill(a, "全部重置", v -> Ui.confirmDanger(a, "全部重置", titleId == null ? "在“高级”中调整过的所有开关都将恢复为“自动”（对所有游戏生效）。" : "为《" + name + "》调整过的所有高级开关都将恢复为“自动”。",
+                "全部重置", () -> { AdvancedSettings.resetAll(a, titleId); fill[0].run(); }));
+        content.addView(Ui.header(a, Ui.back(a, v -> back.run()), "高级设置", name, reset));
+        Ui.add(content, Ui.small(a, titleId == null ? "所有开关初始均为“自动”：不写入任何覆盖值，由应用自动决定。改动将在下次启动时生效；env.txt 或额外环境变量中的设置优先级更高。"
+                : "仅对《" + name + "》生效，优先级高于“设置 > 高级”。“自动”表示不写入覆盖值，改动将在下次启动时生效。"), 6);
         EditText q = new EditText(a);
-        q.setHint("Search a name, a symptom or DM_...");
+        q.setHint("搜索开关名称、症状或 DM_...");
         q.setTextSize(15);
         q.setSingleLine(true);
         q.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -50,8 +64,8 @@ final class AdvancedPage {
         LinearLayout sw = new LinearLayout(a);
         sw.setOrientation(LinearLayout.HORIZONTAL);
         Switch exp = new Switch(a), dv = new Switch(a);
-        exp.setText("Experimental  ");
-        dv.setText("Developer  ");
+        exp.setText("实验性  ");
+        dv.setText("开发者  ");
         exp.setChecked(experimental);
         dv.setChecked(dev);
         sw.addView(exp, Ui.wrap());
@@ -63,7 +77,7 @@ final class AdvancedPage {
             String query = q.getText().toString().trim();
             if (!query.isEmpty()) {
                 List<AdvancedTable.Row> hits = AdvancedTable.visible(rows, titleId, dev, query);
-                if (hits.isEmpty()) list.addView(note(a, "Nothing matches" + (dev ? "." : ". Turn on Developer to search every switch.")));
+                if (hits.isEmpty()) list.addView(note(a, "没有匹配的开关" + (dev ? "。" : "。开启“开发者”可搜索全部开关。")));
                 for (AdvancedTable.Row r : hits) list.addView(row(a, r, titleId));
             } else if (dev) areas(a, list, rows, titleId, fill[0]);
             else common(a, list, rows, titleId);
@@ -99,8 +113,8 @@ final class AdvancedPage {
         for (String tier : new String[] {"friendly", "advanced"})
             for (AdvancedTable.Row r : AdvancedTable.visible(rows, titleId, false, ""))
                 if (r.editable() && r.tier.equals(tier) && (experimental || !r.experimental())) { list.addView(row(a, r, titleId)); n++; }
-        if (n == 0) list.addView(note(a, "Nothing to set here" + (experimental ? "." : ". Experimental shows the rest.")));
-        list.addView(note(a, "Search finds more switches."));
+        if (n == 0) list.addView(note(a, "此处暂无可调项" + (experimental ? "。" : "。开启“实验性”可显示其余开关。")));
+        list.addView(note(a, "上方搜索可查找更多开关。"));
     }
 
     /** Developer on: every shown row by area, an area built when opened */
@@ -110,7 +124,7 @@ final class AdvancedPage {
             for (AdvancedTable.Row r : AdvancedTable.visible(rows, titleId, true, "")) if (r.area.equals(area)) mine.add(r);
             if (mine.isEmpty()) continue;
             boolean isOpen = open.contains(area);
-            TextView h = Ui.section(a, (isOpen ? "▾ " : "▸ ") + area + " (" + mine.size() + ")");
+            TextView h = Ui.section(a, (isOpen ? "▾ " : "▸ ") + areaName(area) + " (" + mine.size() + ")");
             h.setOnClickListener(v -> { if (!open.remove(area)) open.add(area); refresh.run(); });
             list.addView(h);
             if (!isOpen) continue;
@@ -123,7 +137,7 @@ final class AdvancedPage {
     private static List<String[]> chipsOf(AdvancedTable.Row r) {
         if (r.owned() || r.developer()) return null;
         List<String[]> out = new ArrayList<>();
-        out.add(new String[] {"Auto", ""});
+        out.add(new String[] {"自动", ""});
         if (r.type.equals("number")) { for (String v : r.presets()) out.add(new String[] {r.unit().isEmpty() ? v : v + " " + r.unit(), v}); }
         else out.addAll(r.options());
         return out.size() > 1 && out.size() <= 6 ? out : null;
@@ -143,11 +157,11 @@ final class AdvancedPage {
         if (r.experimental()) {
             LinearLayout.LayoutParams bp = Ui.wrap();
             bp.setMarginStart(Ui.dp(a, 8));
-            t.addView(Ui.tag(a, "Experimental", true), bp);
+            t.addView(Ui.tag(a, "实验性", true), bp);
         }
         box.addView(t, Ui.fill());
-        if (!r.tryIf.isEmpty()) box.addView(Ui.small(a, "Try this if " + r.tryIf + "."), Ui.fill());
-        box.addView(Ui.small(a, "Auto: " + r.deflt + (glob != null ? ". Settings: " + r.optionLabel(glob) + "." : ".")), Ui.fill());
+        if (!r.tryIf.isEmpty()) box.addView(Ui.small(a, "若" + r.tryIf + "，可尝试此项。"), Ui.fill());
+        box.addView(Ui.small(a, "自动：" + r.deflt + (glob != null ? "。全局设置：" + r.optionLabel(glob) + "。" : "。")), Ui.fill());
         if (r.experimental() && !r.warn.isEmpty()) {
             TextView w = Ui.small(a, r.warn);
             w.setTextColor(Ui.col(a, R.color.bn_danger));
@@ -218,19 +232,19 @@ final class AdvancedPage {
     private static View tapRow(MainActivity a, AdvancedTable.Row r, String titleId) {
         String own = AdvancedSettings.own(a, r.name, titleId), glob = titleId == null ? null : AdvancedSettings.own(a, r.name, null);
         Ui.Setting s = new Ui.Setting(a, r.developer() ? "🛠" : "⚙", r.developer() ? r.name : r.title(), null);
-        String shown = own != null ? r.optionLabel(own) : glob != null ? r.optionLabel(glob) + " (from Settings)" : "Auto" + (r.deflt.isEmpty() ? "" : ": " + r.deflt);
+        String shown = own != null ? r.optionLabel(own) : glob != null ? r.optionLabel(glob) + "（来自全局设置）" : "自动" + (r.deflt.isEmpty() ? "" : "：" + r.deflt);
         if (r.owned()) {
-            s.value("Set in " + r.owner + ".");
-            s.view.setOnClickListener(v -> new PadFocus.Builder(a).setTitle(r.title()).setMessage("This one has its own control: " + r.owner + ".").setPositiveButton("OK", null).show());
+            s.value("已在「" + r.owner + "」中设置。");
+            s.view.setOnClickListener(v -> new PadFocus.Builder(a).setTitle(r.title()).setMessage("该开关已有专门的设置项：" + r.owner + "。").setPositiveButton("确定", null).show());
         } else {
             s.value(shown).chevron(a);
             s.view.setOnClickListener(v -> edit(a, r, titleId, s));
         }
-        s.note(r.developer() ? AdvancedSettings.meaning(a, r.name) : r.tryIf.isEmpty() || r.owned() ? null : "Try this if " + r.tryIf + ".");
+        s.note(r.developer() ? AdvancedSettings.meaning(a, r.name) : r.tryIf.isEmpty() || r.owned() ? null : "若" + r.tryIf + "，可尝试此项。");
         s.note.setMaxLines(8);
         s.value.setMaxLines(6);
-        if (r.experimental()) s.badge("Experimental");
-        if (own != null) s.tag(a, "Changed", false);
+        if (r.experimental()) s.badge("实验性");
+        if (own != null) s.tag(a, "已修改", false);
         return s.view;
     }
 
@@ -243,22 +257,22 @@ final class AdvancedPage {
         if (cur != null) t.setText(cur);
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        String hint = (r.type.equals("number") && range != null ? "A number from " + trim(range[0]) + " to " + trim(range[1]) + (r.unit().isEmpty() ? "" : " " + r.unit()) + ". " : "The value after " + r.name + "=. ")
-                + "Empty or Auto writes nothing." + (r.experimental() ? "\n" + r.warn : "");
+        String hint = (r.type.equals("number") && range != null ? "请输入 " + trim(range[0]) + " 至 " + trim(range[1]) + (r.unit().isEmpty() ? "" : " " + r.unit()) + " 之间的数值。" : "请输入 " + r.name + "= 后的值。")
+                + "留空或选择“自动”将清除覆盖。" + (r.experimental() ? "\n" + r.warn : "");
         Ui.add(box, Ui.small(a, hint), 4);
         Ui.add(box, t, 8);
         Runnable after = () -> {
             String own = AdvancedSettings.own(a, r.name, titleId);
-            s.value(own != null ? r.optionLabel(own) : "Auto" + (r.deflt.isEmpty() ? "" : ": " + r.deflt));
-            s.tag(a, own != null ? "Changed" : null, false);
+            s.value(own != null ? r.optionLabel(own) : "自动" + (r.deflt.isEmpty() ? "" : "：" + r.deflt));
+            s.tag(a, own != null ? "已修改" : null, false);
         };
-        Ui.sheet(a, r.developer() ? r.name : r.title(), box).setPositiveButton("Save", (x, w) -> {
+        Ui.sheet(a, r.developer() ? r.name : r.title(), box).setPositiveButton("保存", (x, w) -> {
             String v = t.getText().toString().trim();
             if (v.isEmpty()) AdvancedSettings.set(a, r.name, titleId, null);
             else if (r.accepts(v)) AdvancedSettings.set(a, r.name, titleId, v);
-            else android.widget.Toast.makeText(a, "Not a value this row takes", android.widget.Toast.LENGTH_SHORT).show();
+            else android.widget.Toast.makeText(a, "该输入值不符合此开关要求", android.widget.Toast.LENGTH_SHORT).show();
             after.run();
-        }).setNeutralButton("Auto", (x, w) -> { AdvancedSettings.set(a, r.name, titleId, null); after.run(); }).setNegativeButton("Cancel", null).show();
+        }).setNeutralButton("自动", (x, w) -> { AdvancedSettings.set(a, r.name, titleId, null); after.run(); }).setNegativeButton("取消", null).show();
     }
 
     private static String trim(double d) { return d == Math.rint(d) ? Long.toString((long) d) : Double.toString(d); }

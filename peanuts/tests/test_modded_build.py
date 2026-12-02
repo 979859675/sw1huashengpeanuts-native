@@ -193,12 +193,12 @@ public final class ModdedBuildTest {
 
     def test_exlaunch_warning_fires_for_an_added_subsdk9(self):
         out = self.run_cmd('exlaunch_added', 'Lumi', 'true', 'false')
-        self.assertIn('exlaunch-style hook module', out)
+        self.assertIn('exlaunch 风格钩子模块', out)
         self.assertIn('svcMapProcessMemory', out)
 
     def test_exlaunch_warning_fires_for_a_marker_even_when_replacing(self):
         out = self.run_cmd('exlaunch_added', 'Lumi', 'false', 'true')
-        self.assertIn('exlaunch-style hook module', out)
+        self.assertIn('exlaunch 风格钩子模块', out)
 
     def test_no_exlaunch_warning_for_a_plain_replacement_with_no_marker(self):
         out = self.run_cmd('exlaunch_added', 'Lumi', 'false', 'false')
@@ -207,12 +207,12 @@ public final class ModdedBuildTest {
     def test_exlaunch_warning_names_every_module_with_a_marker_and_never_main(self):
         # a hook module under another name (subsdk1, with exlaunch's namespace in its symbols), and a main that happens to hold the word
         out = self.run_cmd('exlaunch_added', 'Lumi', 'false', 'false', 'subsdk1=_ZN3exl4hook::exl::hook', 'main=exlaunch', 'subsdk2=plain code')
-        self.assertIn('subsdk1 (from Lumi) looks like an exlaunch-style hook module', out)
-        self.assertNotIn('subsdk9 (from', out)
-        self.assertNotIn('subsdk2 (from', out)
-        self.assertNotIn('main (from', out)
+        self.assertIn('subsdk1（来自 Lumi）疑似 exlaunch 风格钩子模块', out)
+        self.assertNotIn('subsdk9（来自', out)
+        self.assertNotIn('subsdk2（来自', out)
+        self.assertNotIn('main（来自', out)
         out = self.run_cmd('exlaunch_added', 'Lumi', 'true', 'false', 'subsdk1=uses exl::patch')
-        self.assertEqual(out.count('looks like an exlaunch-style hook module'), 2)   # the added subsdk9 and the marked subsdk1, one sentence each
+        self.assertEqual(out.count('exlaunch 风格钩子模块'), 2)   # the added subsdk9 and the marked subsdk1, one sentence each
         self.assertIn('\n\n', out)
 
     def test_no_exlaunch_warning_for_an_added_module_that_is_not_subsdk9_and_has_no_marker(self):

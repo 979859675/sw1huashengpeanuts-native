@@ -88,7 +88,7 @@ class Sources(unittest.TestCase):
         self.assertRegex(mp, r'if \(shows\) names\.add\(CHEATS\);\s+if \(mods\) names\.add\(MODS\);\s+'
                              r'(?:if \(dev\.peanuts\.amiibo\.AmiiboTab\.wanted\(a, titleId\)\) names\.add\(dev\.peanuts\.amiibo\.AmiiboTab\.NAME\);[^\n]*\s+)?'
                              r'(?:if \(dev\.peanuts\.Bridge\.localRoomSafe\(\)\.present\) names\.add\(PLAYERS\);[^\n]*\s+)?'
-                             r'names\.add\("Controls"\);',
+                             r'names\.add\("控制"\);',
                          'the quick menu: Cheats, then Mods, before Controls (the canvas page "In-game menus"); the amiibo tab (#582) and Peanuts Local\'s Players between Mods and Controls')
         bridge = (LAUNCHER / 'CheatsBridge.java').read_text(encoding='utf-8')
         for call in ('Native.cheatStatus()', 'Native.cheatsReload()', 'Native.cheatSet('):
@@ -100,8 +100,8 @@ class Sources(unittest.TestCase):
         sections = (APP / 'main/java/dev/peanuts/ui/SettingsSections.java').read_text(encoding='utf-8')
         app = sections[sections.index('new Section("app"'):sections.index('new Section("help"')]
         controls = sections[sections.index('new Section("controls"'):sections.index('new Section("screens"')]
-        self.assertIn('new Group("In-game panel", r("Mods tab", "mods"))', app, 'Settings › App › In-game panel has the Mods tab row')
-        self.assertNotIn('Mods tab', controls, "Settings › Controls is the controller's: buttons, touch and the controller")
+        self.assertIn('new Group("游戏内面板", r("模组标签页", "mods"))', app, 'Settings › App › In-game panel has the Mods tab row')
+        self.assertNotIn('模组标签页', controls, "Settings › Controls is the controller's: buttons, touch and the controller")
 
     def test_a_value_cheat_has_a_number(self):   # Part F
         mc = (LAUNCHER / 'ModCheats.java').read_text(encoding='utf-8')
@@ -110,8 +110,8 @@ class Sources(unittest.TestCase):
         self.assertRegex(tab, r'public View focusSearch\(int direction\)', "the field steps on SidePanel's left / right (its focusSearch)")
         self.assertIn('CheatValues.plain(b.cheat)', tab, 'only a Value cheat with a plain number has the field; a code cheat keeps its words')
         self.assertIn('CheatsBridge.reload()', tab, 'the host reads the merged file again after a new number')
-        self.assertIn('setNeutralButton("Reset"', tab, "the details give the file's own number back")
-        self.assertIn('"File: " + b.cheat.value()', tab, "a set number is marked with the file's own beside it")
+        self.assertIn('setNeutralButton("重置"', tab, "the details give the file's own number back")
+        self.assertIn('"原值：" + b.cheat.value()', tab, "a set number is marked with the file's own beside it")
 
     def test_the_start_merges_the_sources(self):
         mc = (LAUNCHER / 'ModCheats.java').read_text(encoding='utf-8')

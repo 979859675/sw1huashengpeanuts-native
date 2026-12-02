@@ -34,12 +34,12 @@ class GameLanguage(unittest.TestCase):
 
     def test_phone_language(self):
         self.assertEqual(self.run_on('- fr-FR', '- tr-TR', 'de fr-FR', '- zh-Hant-TW', '- pl-PL', '- th-TH'), [
-            ['DM_LANG=fr', "Phone's language · French"],
-            ['-', "Phone's language · not a console language, so English (US)"],
-            ['DM_LANG=de', 'German'],
-            ['DM_LANG=zh-Hant', "Phone's language · Chinese (Traditional)"],
-            ['DM_LANG=pl', "Phone's language · Polish"],
-            ['DM_LANG=th', "Phone's language · Thai"]])
+            ['DM_LANG=fr', "手机系统语言 · 法语"],
+            ['-', "手机系统语言 · 非主机语言，使用英语（美国）"],
+            ['DM_LANG=de', '德语'],
+            ['DM_LANG=zh-Hant', "手机系统语言 · 繁体中文"],
+            ['DM_LANG=pl', "手机系统语言 · 波兰语"],
+            ['DM_LANG=th', "手机系统语言 · 泰语"]])
 
     def test_nacp_languages(self):   # a language the game's NACP lacks becomes one it has: Xenoblade Chronicles 3 (EU, flags 0x70de) has en-GB, not en-US   # PEANUTS: #639
         self.assertEqual([g[0] for g in self.run_on('- en-US 70de', 'en-US x 70de', 'fr-CA x 70de', 'ru x 70de', '- en-US 0', '- en-US 3', 'pl x 70de', '- id-ID 70de', '- id-ID 0')],

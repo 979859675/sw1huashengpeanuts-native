@@ -128,7 +128,7 @@ class Wiring(unittest.TestCase):
         sheet = self.read('ui/GameSheet.java')
         self.assertIn('importBytes += s.importBytes(); unpackBytes += s.unpack;', sheet)
         self.assertIn('SpaceEstimate.unpackSentence(unpackBytes)', sheet)
-        self.assertIn('"Pick the update (.nsp, .nsz, .xci or .xcz)"', sheet)
+        self.assertIn('"选择更新文件（.nsp、.nsz、.xci 或 .xcz）"', sheet)
 
     def test_build(self):
         svc = self.read('build/BuildService.java')

@@ -75,8 +75,8 @@ public final class PictureActivity extends Activity {
         frame.removeAllViews();
         cells.clear();
         LinearLayout content = PUi.page(this, frame, 760);
-        View seg = UiPort.segmented(this, new String[] {"Miis", "Firmware"}, tab, k -> { tab = k; build(); });
-        LinearLayout head = PUi.header(this, PUi.back(this, v -> finish()), "Picture", null);
+        View seg = UiPort.segmented(this, new String[] {"Mii", "固件"}, tab, k -> { tab = k; build(); });
+        LinearLayout head = PUi.header(this, PUi.back(this, v -> finish()), "头像", null);
         head.addView(seg, new LinearLayout.LayoutParams(PUi.dp(this, wide ? 290 : 220), ViewGroup.LayoutParams.WRAP_CONTENT));
         content.addView(head);
         PUi.add(content, PUi.small(this, name), 0);
@@ -96,7 +96,7 @@ public final class PictureActivity extends Activity {
         } else {
             List<String> pics = FirmwarePictures.names(this);
             if (pics.isEmpty()) {
-                TextView t = PUi.body(this, "The console's own pictures come from your firmware. The app reads them from it at its next start, or when you choose the firmware again under Console in Settings.");
+                TextView t = PUi.body(this, "主机自带的头像图片来自你的系统固件。应用会在下次启动时读取，你也可以在“设置 › 主机”中重新选择固件。");
                 PUi.add(content, PUi.card(this), 12).addView(t);
             }
             for (String n : pics) {
@@ -132,7 +132,7 @@ public final class PictureActivity extends Activity {
         c.setBackground(cardBg(this, source.equals(pick.source)));
         c.setFocusable(true);
         c.setClickable(true);
-        c.setContentDescription(label != null ? label : "A picture from your firmware");
+        c.setContentDescription(label != null ? label : "来自固件的头像图片");
         View box = UserFace.box(this, label != null ? label : name, p, 84, 14, true);
         box.setTag(BOX);
         c.addView(box);
@@ -163,7 +163,7 @@ public final class PictureActivity extends Activity {
         ImageView plus = new ImageView(this);
         plus.setImageDrawable(PUi.icon(this, R.drawable.ic_add, R.color.bn_text_2));
         c.addView(plus, new LinearLayout.LayoutParams(PUi.dp(this, 26), PUi.dp(this, 26)));
-        TextView t = PUi.text(this, "New Mii", 13, R.color.bn_text_2, 600);
+        TextView t = PUi.text(this, "新建 Mii", 13, R.color.bn_text_2, 600);
         t.setPadding(0, PUi.dp(this, 6), 0, 0);
         c.addView(t, PUi.wrap());
         c.setOnClickListener(Feel.button(v -> MiiEditor.edit(this, EDIT, null)));
@@ -206,7 +206,7 @@ public final class PictureActivity extends Activity {
         n.setSingleLine(true);
         n.setEllipsize(android.text.TextUtils.TruncateAt.END);
         side.addView(n);
-        PUi.add(side, PUi.small(c, "Background"), 8);
+        PUi.add(side, PUi.small(c, "背景"), 8);
         GridLayout sw = new GridLayout(c);
         sw.setColumnCount(4);
         for (int k = 0; k < UserPictures.BACKGROUNDS.length; k++) {
@@ -228,12 +228,12 @@ public final class PictureActivity extends Activity {
         side.addView(sw);
         card.addView(side, PUi.weight());
         col.addView(card, PUi.fill());
-        View use = PUi.button(c, "Use this picture", PUi.Kind.PRIMARY, Feel.heavy(v -> use()));
+        View use = PUi.button(c, "使用此头像", PUi.Kind.PRIMARY, Feel.heavy(v -> use()));
         use.setEnabled(!pick.none());
         PUi.add(col, use, 12);
-        View fresh = PUi.button(c, "New Mii", PUi.Kind.TONAL, Feel.button(v -> MiiEditor.edit(this, EDIT, null)));
+        View fresh = PUi.button(c, "新建 Mii", PUi.Kind.TONAL, Feel.button(v -> MiiEditor.edit(this, EDIT, null)));
         if (pick.mii() != null) {
-            View edit = PUi.button(c, "Edit this Mii", PUi.Kind.TONAL, Feel.button(v -> MiiEditor.edit(this, EDIT, pick.mii())));
+            View edit = PUi.button(c, "编辑此 Mii", PUi.Kind.TONAL, Feel.button(v -> MiiEditor.edit(this, EDIT, pick.mii())));
             PUi.add(col, PUi.pair(c, edit, fresh), 8);
         } else PUi.add(col, fresh, 8);
         return col;
@@ -248,7 +248,7 @@ public final class PictureActivity extends Activity {
 
     private void use() {
         try { UserPictures.set(getFilesDir(), uid, pick); }
-        catch (IOException e) { Toast.makeText(this, "The picture was not saved: the app could not write its files. Try again.", Toast.LENGTH_LONG).show(); return; }
+        catch (IOException e) { Toast.makeText(this, "头像保存失败：应用无法写入文件，请重试。", Toast.LENGTH_LONG).show(); return; }
         UserImages.write(this, uid, pick);   // the picture a game asks the console for
         Feel.done(this);
         setResult(RESULT_OK);

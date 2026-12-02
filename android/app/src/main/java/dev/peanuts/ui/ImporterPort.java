@@ -57,7 +57,7 @@ public interface ImporterPort {
         @Override public String probe(String f) { return null; }
         @Override public int icon(String f, String t, String o) { return -1; }
         @Override public int firmwareFonts(String d, String o) { return -1; }
-        @Override public String lastError() { return "importer not available in this build"; }
+        @Override public String lastError() { return "此构建版本未包含导入器"; }
     }
 
     /** dev.peanuts.importer.Native through reflection */

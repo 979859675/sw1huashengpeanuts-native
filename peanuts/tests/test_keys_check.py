@@ -25,7 +25,7 @@ class KeysCheck(unittest.TestCase):
         self.assertLess(copy.index('if (!imp.available())'), copy.index('tmp.renameTo(out)'), 'without the importer the file is placed as before')
         self.assertNotIn('The file is kept; pick another to replace it.', lib)
         refused = between(lib, 'private static void keysRefused(Activity a, String why) {', '\n    }\n')
-        self.assertIn('Your keys were not changed.', refused)
+        self.assertIn('原有密钥未被修改。', refused)
 
     def test_faq_says_the_same(self):
         faq = FAQ.read_text(encoding='utf-8')

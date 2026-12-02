@@ -120,9 +120,9 @@ class About(unittest.TestCase):
         readme = (REPO / 'README.md').read_text(encoding='utf-8')
         self.assertIn('The project is licensed ' + rows['Banana Native'] + '.', readme)   # PEANUTS: the README's sentence after the trim
         notice = (REPO / 'android/NOTICE.md').read_text(encoding='utf-8')
-        self.assertIn('**The Android build that includes LSFG is ' + rows['Frame generation'] + '.**', notice)
+        self.assertIn('**The Android build that includes LSFG is ' + rows['帧生成'] + '.**', notice)
         lsfg = (REPO / 'dm/gfx/vk_android/lsfg/LICENSE.md').read_text(encoding='utf-8')
-        self.assertIn('# License of this folder: ' + rows['Frame generation'], lsfg)
+        self.assertIn('# License of this folder: ' + rows['帧生成'], lsfg)
 
     def test_the_catalog_copy(self):
         self.assertEqual((APP / 'peanuts/res/raw/peanuts_games.json').read_text(encoding='utf-8'), (REPO / 'peanuts/games.json').read_text(encoding='utf-8'))
@@ -131,10 +131,10 @@ class About(unittest.TestCase):
 
     def test_about_page(self):
         page = (UI / 'AboutPage.java').read_text(encoding='utf-8')
-        self.assertIn('TABS = {"Overview", "Games", "Credits", "Licenses"}', page)
+        self.assertIn('TABS = {"概览", "游戏", "鸣谢", "许可"}', page)
         self.assertIn('getIdentifier("peanuts_games", "raw"', page)
         settings = (UI / 'SettingsPage.java').read_text(encoding='utf-8')
-        self.assertIn('AboutPage.fill(a, col, wide || tablet, buildTag, () -> press("Check for updates"), () -> press("Questions and answers"))', settings)
+        self.assertIn('AboutPage.fill(a, col, wide || tablet, buildTag, () -> press("检查更新"), () -> press("常见问题"))', settings)
         self.assertIn('if (sec.equals("about")) { buildTag = firstText(it.view); continue; }', settings, 'upstream\'s About card is left out')
         panel = (UI / 'BottomPanel.java').read_text(encoding='utf-8')
         self.assertIn('page(crackedPage())', panel)

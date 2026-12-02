@@ -36,8 +36,8 @@ AREAS = ('Graphics', 'Performance', 'Memory', 'Input', 'Audio', 'Packing', 'Game
 TYPES = ('toggle', 'choice', 'number', 'text')
 SCOPES = ('global', 'game', 'both')
 HEAD = '\t'.join(COLS) + '\n'
-HEADER_NOTE = ('# One row for each row of docs/env_switches.tsv (dm/tools/advanced_switches.py writes and checks it; the columns are described there). The launcher shows the\n'
-               '# friendly and advanced rows in Settings > Advanced and on each game\'s page; developer rows are behind "Show developer options"; internal rows are never shown.\n')
+HEADER_NOTE = ('# docs/env_switches.tsv 中每个开关对应一行（由 dm/tools/advanced_switches.py 生成并校验，各列说明见该脚本）。启动器会在“设置 > 高级”和\n'
+               '# 各游戏页面显示 friendly 与 advanced 行；developer 行位于“开发者”开关下；internal 行永不显示。\n')
 
 AREA_RULES = (   # first match wins, for a seeded row of class switch or player
     ('Memory', r'MEM|CACHE|IMG_|HEAP|RAM|POOL'),
@@ -137,8 +137,11 @@ def problems(rows, env, keys=None, ids=None, java=None, wiki=None):
         if r['area'] not in AREAS: no(f'area {r["area"]!r} is not one of {AREAS}')
         if r['type'] not in TYPES: no(f'type {r["type"]!r} is not one of {TYPES}')
         if r['scope'] not in SCOPES: no(f'scope {r["scope"]!r} is not one of {SCOPES}')
-        for c in COLS:
+        for c in ('name', 'tier', 'area', 'type', 'scope', 'profile_key', 'games', 'fixes'):
             if not r.get(c, '').isascii(): no(f'{c} is not ASCII')
+        for c in COLS:
+            val = r.get(c, '')
+            if any(ch in val for ch in '\t\r\n\ufffd'): no(f'{c} has invalid characters')
         cls = env.get(n, ('', ''))[0]
         if t == 'internal' and not r['reason']: no('internal needs a reason')
         if len(r['reason']) > 60: no('reason is longer than 60 characters')

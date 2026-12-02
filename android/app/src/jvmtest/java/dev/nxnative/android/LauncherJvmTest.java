@@ -82,11 +82,11 @@ public final class LauncherJvmTest {
         check(b.size() == 2 && b.get(458752L).get("sdk").equals("bb") && b.get(0L).get("main").equals("cc"), "the builds, lower case");
         check(l.get(1).buildMap().isEmpty(), "no builds");
         // The versions a refused dump is told about (DumpCheck): version 0 is the base game itself, whose supported build needs no update (Mario Kart World 1.8.0)
-        check(l.get(0).supported().equals("This app supports Donkey Kong Bananza (040074A01BF12000) update 458752 (main aa…) or the base game (main cc…) only."),
+        check(l.get(0).supported().equals("此应用仅支持 Donkey Kong Bananza (040074A01BF12000) 的更新版本 458752 (main aa…) 或 基础版 (main cc…)。"),
                 "supported, base and an update: " + l.get(0).supported());
         // with the display version build.gradle passes from game.tsv's build row ("@1.8.0"), which buildMap ignores
         Profile mkw = Profile.parse("0400C3F00006E000\tMario Kart World\t11604\tabcdef012345\t0 @1.8.0 main=d00e4f399e411d0613aa8d26b1c02fef").get(0);
-        check(mkw.supported().equals("This app supports Mario Kart World (0400C3F00006E000) 1.8.0 (the base game, version 0, main d00e4f399e411d06…) only."),
+        check(mkw.supported().equals("此应用仅支持 Mario Kart World (0400C3F00006E000) 的1.8.0（基础版，版本 0，main d00e4f399e411d06…）。"),
                 "supported, the base only: " + mkw.supported());
         check(mkw.buildMap().get(0L).size() == 1 && "1.8.0".equals(mkw.display(0)) && mkw.display(1) == null, "display version: " + mkw.buildMap());
         // Game resolution (build.gradle resolutionOf, the 10th column): the window size for a window_fn game, the graphics scale and operation mode for a graphics_scale one
@@ -120,7 +120,7 @@ public final class LauncherJvmTest {
                 "live 540p: " + java.util.Arrays.toString(mtf.resolutionLive("960x540")));
         // The two-choice form (Profile.modes): one console row and one handheld row, both sizes, give Docked and Handheld; any other set of rows keeps the phone sizes
         Profile fe = Profile.parse("04007EF01F8AE000\tF\t0\tx\t\t\t\t\t\tscale:2048x1152=1/console,1920x1080=0/handheld").get(0);
-        check(java.util.Arrays.equals(fe.modes(), new String[] {"2048x1152", "1920x1080"}) && fe.modeLabel(0).equals("Docked (1152p)") && fe.modeLabel(1).equals("Handheld (1080p)"),
+        check(java.util.Arrays.equals(fe.modes(), new String[] {"2048x1152", "1920x1080"}) && fe.modeLabel(0).equals("底座模式 (1152p)") && fe.modeLabel(1).equals("掌机模式 (1080p)"),
                 "two rows, docked and handheld: " + java.util.Arrays.toString(fe.modes()));
         check(fe.resolutionEnv(fe.modes()[0]).equals(List.of("DM_GRAPHICS_SCALE=1", "DM_OPMODE=1")) && fe.resolutionEnv(fe.modes()[1]).equals(List.of("DM_GRAPHICS_SCALE=0", "DM_OPMODE=0"))
                 && java.util.Arrays.equals(fe.resolutionLive(fe.modes()[0]), new int[] {1, 1, 0, 0}) && java.util.Arrays.equals(fe.resolutionLive(fe.modes()[1]), new int[] {0, 0, 0, 0}),
@@ -153,9 +153,9 @@ public final class LauncherJvmTest {
         // The DLSS stand-in's Upscaler row (build.gradle dlssOf, the 17th column, after fps_limit): only with "1"
         check(!l.get(0).dlss && !lim.dlss && Profile.parse("04007EF01F8AE000\tF\t0\tx\t\t\t\t\t\t\t\t\t\t\t\t\t1").get(0).dlss
                 && !Profile.parse("04007EF01F8AE000\tF\t0\tx\t\t\t\t\t\t\t\t\t\t\t\t1\t").get(0).dlss, "dlss column");
-        check(Profile.versionName(0).equals("the base game") && Profile.versionName(458752).equals("update 458752"), "versionName");
+        check(Profile.versionName(0).equals("基础版") && Profile.versionName(458752).equals("更新版本 458752"), "versionName");
         check(Profile.of("040074A01BF12000") != null && Profile.of("0100000000010000") == null, "Profile.of over BuildConfig.NX_PROFILES");
-        check(Profile.missing("0100000000010000", "Mario").startsWith("This app version does not include Mario.") && Profile.missing("040074A01BF12000", null) == null, "Profile.missing");   // PEANUTS: build text in the player's words (0.1.8)
+        check(Profile.missing("0100000000010000", "Mario").startsWith("当前应用版本未包含Mario。") && Profile.missing("040074A01BF12000", null) == null, "Profile.missing");   // PEANUTS: build text in the player's words (0.1.8)
     }
 
     /** The app's string resources (res/values/strings.xml, the path in the system property nx.res): string name → text, string-array name → items joined by '\n' */
@@ -188,18 +188,18 @@ public final class LauncherJvmTest {
         Map<String, String> r = strings();
         String h = r.get("render_res_height"), og = r.get("render_res_original"), hv = r.get("render_heavy");
         String[] up = r.get("render_upscale").split("\n"), gfx = r.get("render_gfx").split("\n");
-        check("Resolution".equals(r.get("render_res_title")) && "Upscaling quality".equals(r.get("render_upscale_title")) && "Graphics quality".equals(r.get("render_gfx_title")), "row titles");
+        check("分辨率".equals(r.get("render_res_title")) && "缩放画质".equals(r.get("render_upscale_title")) && "画面质量".equals(r.get("render_gfx_title")), "row titles");
         String[] outs = fe.renderOutputs();
         check(java.util.Arrays.equals(outs, new String[] {"2560x1440", "original", "1920x1080", "1280x720"}), "Resolution: from 720p up, largest first: " + java.util.Arrays.toString(outs));
         String[] ol = new String[outs.length];
         for (int i = 0; i < outs.length; i++) ol[i] = fe.renderOutLabel(outs[i], h, og, hv);
-        check(java.util.Arrays.equals(ol, new String[] {"1440p (heavy)", "1152p (original docked)", "1080p", "720p"}), "Resolution labels: " + java.util.Arrays.toString(ol));
+        check(java.util.Arrays.equals(ol, new String[] {"1440p（高负载）", "1152p（底座原生）", "1080p", "720p"}), "Resolution labels: " + java.util.Arrays.toString(ol));
         String[] pl = new String[Profile.RENDER_PCTS.length];
         for (int i = 0; i < pl.length; i++) pl[i] = Profile.renderPctLabel(Profile.RENDER_PCTS[i], up, hv);
-        check(java.util.Arrays.equals(pl, new String[] {"Native (heavy)", "Quality", "Balanced", "Performance", "Ultra performance"}), "Upscaling labels: " + java.util.Arrays.toString(pl));
+        check(java.util.Arrays.equals(pl, new String[] {"原生（高负载）", "画质", "平衡", "性能", "超高性能"}), "Upscaling labels: " + java.util.Arrays.toString(pl));
         check(java.util.Arrays.equals(Profile.RENDER_PCTS, new int[] {100, 67, 59, 50, 33}), "Upscaling: 100, 67, 59, 50, 33 %");
-        check(java.util.Arrays.equals(gfx, new String[] {"Quality", "Performance"}), "Graphics quality labels");
-        check("This change will apply on game restart.".equals(r.get("render_restart_note")), "the restart line");
+        check(java.util.Arrays.equals(gfx, new String[] {"画质", "性能"}), "Graphics quality labels");
+        check("此更改将在重启游戏后生效。".equals(r.get("render_restart_note")), "the restart line");
         // the host's lines for each choice
         for (String o : outs) for (int p : Profile.RENDER_PCTS) for (boolean q : new boolean[] {true, false})
             check(Profile.renderEnv(new Profile.Render(o, p, q)).equals(List.of("DM_WINDOW_SIZE=" + o, "DM_RENDER_PCT=" + p, "DM_GFX_QUALITY=" + (q ? "quality" : "performance"))), "env " + o + " " + p);
@@ -296,7 +296,7 @@ public final class LauncherJvmTest {
             List<SaveStore.Backup> m = SaveStore.beforeNewBuild(s, others, bk, "20261125-003000", stamp, modded);
             check(m.size() == 2 && m.get(0).name.equals("20261125-003000" + SaveStore.BEFORE_UPDATE), "no last start known: the save and the other user's are backed up");
             check(SaveStore.scan(new File(m.get(0).dir, "main")).diff(lp) == null && m.get(0).source.equals(s.getAbsolutePath()), "the backup holds the save as it was");
-            check(SaveStore.when(m.get(0).name).endsWith("(automatic, before the first start of a new build)"), "Restore saves says what it is");
+            check(SaveStore.when(m.get(0).name).endsWith("（新版本首次启动前自动备份）"), "Restore saves says what it is");
             check(SaveStore.beforeNewBuild(s, others, bk, "20261125-003100", stamp, modded).isEmpty(), "the same build again: no backup");
             write(new File(s, "slot0.bin"), "slot0 lp, played on");
             check(SaveStore.beforeNewBuild(s, others, bk, "20261125-003200", stamp, modded).isEmpty(), "played on the same build: still none");
@@ -384,7 +384,7 @@ public final class LauncherJvmTest {
         write(new File(b.dir, "main/slot0.bin"), "bit rot");
         write(new File(s, "slot0.bin"), "progress since");
         SaveStore.Manifest cur = SaveStore.scan(s);
-        try { SaveStore.restore(b.dir, s, bk, "20261103-180000"); check(false, "a damaged backup is refused"); } catch (IOException e) { check(e.getMessage().contains("damaged"), "says damaged"); }
+        try { SaveStore.restore(b.dir, s, bk, "20261103-180000"); check(false, "a damaged backup is refused"); } catch (IOException e) { check(e.getMessage().contains("损坏"), "says damaged"); }
         check(SaveStore.scan(s).diff(cur) == null, "the save is untouched");
         check(SaveStore.list(bk).size() == 1, "no automatic backup was made for a refused restore");
     }
@@ -454,7 +454,7 @@ public final class LauncherJvmTest {
         File s = save(t, "x");
         try (SaveStore.Lock l = SaveStore.lock(s)) {
             check(SaveStore.inUse(s), "inUse while held");
-            try { SaveStore.backup(s, new File(t, "bk"), "x"); check(false, "a backup while the lock is held is refused"); } catch (IOException e) { check(e.getMessage().contains("in use"), "says in use"); }
+            try { SaveStore.backup(s, new File(t, "bk"), "x"); check(false, "a backup while the lock is held is refused"); } catch (IOException e) { check(e.getMessage().contains("正在使用中"), "says in use"); }
         }
         check(!SaveStore.inUse(s), "free after close");
         SaveStore.backup(s, new File(t, "bk"), "20261103-130000");
@@ -464,9 +464,9 @@ public final class LauncherJvmTest {
     /** Another process holds the lock (dm/tools/tests/test_android_saves.py runs "hold" first) */
     static void locked(File s) throws Exception {
         int k = 0;
-        try { SaveStore.backup(s, new File(s.getParentFile(), "bk-locked"), "x"); } catch (IOException e) { if (e.getMessage().contains("in use")) k++; }
-        try { SaveStore.restore(new File(s.getParentFile(), "src"), s, new File(s.getParentFile(), "bk-locked"), "x"); } catch (IOException e) { if (e.getMessage().contains("in use")) k++; }
-        try { SaveStore.recover(s); } catch (IOException e) { if (e.getMessage().contains("in use")) k++; }
+        try { SaveStore.backup(s, new File(s.getParentFile(), "bk-locked"), "x"); } catch (IOException e) { if (e.getMessage().contains("正在使用中")) k++; }
+        try { SaveStore.restore(new File(s.getParentFile(), "src"), s, new File(s.getParentFile(), "bk-locked"), "x"); } catch (IOException e) { if (e.getMessage().contains("正在使用中")) k++; }
+        try { SaveStore.recover(s); } catch (IOException e) { if (e.getMessage().contains("正在使用中")) k++; }
         System.out.println("refused " + k + (SaveStore.inUse(s) ? " inUse" : ""));
     }
 
@@ -502,7 +502,7 @@ public final class LauncherJvmTest {
         SaveStore.Backup noDev = SaveStore.backup(s3, bk, "20261101-000000");
         write(new File(SaveStore.device(s3), "dev.bin"), "dev");
         SaveStore.Manifest cur = SaveStore.scanParts(SaveStore.parts(s3));
-        try { SaveStore.restore(noDev.dir, s3, bk, "20261103-000000"); check(false, "a restore that would mix device saves is refused"); } catch (IOException e) { check(e.getMessage().contains("device save"), "says device save"); }
+        try { SaveStore.restore(noDev.dir, s3, bk, "20261103-000000"); check(false, "a restore that would mix device saves is refused"); } catch (IOException e) { check(e.getMessage().contains("设备存档"), "says device save"); }
         check(SaveStore.scanParts(SaveStore.parts(s3)).diff(cur) == null, "and nothing changed");
         // a .partial whose manifest is beside it (stopped before the rename) gets its name; one without goes
         SaveStore.Backup b = SaveStore.backup(s3, bk, "20250101-000000");
@@ -601,7 +601,7 @@ public final class LauncherJvmTest {
         write(SaveStore.marker(old4, 2), old4.getPath() + ".new");
         before = snapshot(old4.getParentFile());
         r = SaveMigrate.migrate(old4, app4);
-        check(r.state == SaveMigrate.State.FAILED && r.message.contains("unfinished"), "an old save with a journal is not copied: " + r);
+        check(r.state == SaveMigrate.State.FAILED && r.message.contains("未完成"), "an old save with a journal is not copied: " + r);
         check(!SaveMigrate.hasSave(app4) && snapshot(old4.getParentFile()).equals(before), "nothing in the app, the old folder untouched");
 
         // a copy that fails part way leaves no save to play from, and the next start copies it whole

@@ -221,14 +221,14 @@ public final class PlayersTab extends LinearLayout {
         t.setLetterSpacing(0.05f);
         t.setSingleLine(true);
         card.addView(t);
-        TextView hint = text(c, "Your room code. Others join from Join a room in Peanuts.", 12, Look.TAN, false);
+        TextView hint = text(c, "这是你的房间码。其他玩家可在 Peanuts 的“加入房间”中输入此码加入。", 12, Look.TAN, false);
         hint.setGravity(Gravity.END);
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         hl.leftMargin = Look.dp(c, 12);
         card.addView(hint, hl);
-        StringBuilder spelled = new StringBuilder("Room code");
+        StringBuilder spelled = new StringBuilder("房间码");
         for (char ch : code.toCharArray()) spelled.append(' ').append(ch);   // read out one character at a time
-        card.setContentDescription(spelled + ". Others join from Join a room in Peanuts.");
+        card.setContentDescription(spelled + "。其他玩家可在 Peanuts 的加入房间中输入此码加入。");
         card.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = Look.dp(c, 6);
@@ -250,7 +250,7 @@ public final class PlayersTab extends LinearLayout {
         t.setEllipsize(TextUtils.TruncateAt.END);
         h.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         if (count != null) h.addView(text(c, count, 12, Look.QUIET, true));
-        h.setContentDescription(count != null ? title + ", " + count + " players" : title);
+        h.setContentDescription(count != null ? title + "，" + count + " 名玩家" : title);
         h.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         return h;
     }
@@ -282,23 +282,23 @@ public final class PlayersTab extends LinearLayout {
         n.setSingleLine(true);
         n.setEllipsize(TextUtils.TruncateAt.END);
         col.addView(n);
-        if (w.self) col.addView(text(c, "This device", 12, Look.QUIET, false));
+        if (w.self) col.addView(text(c, "本机", 12, Look.QUIET, false));
         else if (joined != null) col.addView(text(c, joined, 12, Look.QUIET, false));
         r.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         if (w.node.isHost()) {
-            TextView tag = text(c, "Host", 12, Look.ON_YELLOW, false);
+            TextView tag = text(c, "房主", 12, Look.ON_YELLOW, false);
             tag.setTypeface(Typeface.DEFAULT_BOLD);
             tag.setPadding(Look.dp(c, 8), Look.dp(c, 2), Look.dp(c, 8), Look.dp(c, 2));
             tag.setBackground(Look.round(Look.YELLOW, Look.dp(c, 999)));
             r.addView(tag);
         }
         StringBuilder desc = new StringBuilder(w.name());
-        if (w.node.isHost()) desc.append(", host");
-        if (w.self) desc.append(", this device");
-        else if (joined != null) desc.append(", ").append(joined.toLowerCase(Locale.ROOT));
+        if (w.node.isHost()) desc.append("，房主");
+        if (w.self) desc.append("，本机");
+        else if (joined != null) desc.append("，").append(joined);
         if (w.removable) {
-            TextView rm = text(c, "Remove", 13, Look.TEXT, true);   // the row itself is the button (a tap, or the controller's A on the row)
+            TextView rm = text(c, "移除", 13, Look.TEXT, true);   // the row itself is the button (a tap, or the controller's A on the row)
             rm.setGravity(Gravity.CENTER);
             rm.setPadding(Look.dp(c, 12), 0, Look.dp(c, 12), 0);
             rm.setMinHeight(Look.dp(c, 34));
@@ -306,7 +306,7 @@ public final class PlayersTab extends LinearLayout {
             r.addView(rm);
             r.setClickable(true);
             r.setOnClickListener(v -> ask(w));
-            desc.append(". Remove from the room");
+            desc.append("。移出房间");
         }
         r.setFocusable(true);   // every row: the controller steps through the list
         r.setTag("node:" + w.node.index);
@@ -333,8 +333,8 @@ public final class PlayersTab extends LinearLayout {
             }
         };
         b.setOrientation(HORIZONTAL);
-        TextView cancel = button(c, "Cancel", Look.TEXT, v -> cancel());
-        TextView remove = button(c, "Remove", Look.BAD, v -> remove(w));
+        TextView cancel = button(c, "取消", Look.TEXT, v -> cancel());
+        TextView remove = button(c, "移除", Look.BAD, v -> remove(w));
         cancel.setTag("cancel");
         remove.setTag("remove");
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0, Look.dp(c, 40), 1);

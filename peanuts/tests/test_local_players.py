@@ -45,14 +45,14 @@ class Wiring(unittest.TestCase):
         opening = body(mp, 'static int opening(')
         self.assertIn('if (dev.peanuts.Bridge.localRoomSafe().present) names.add(PLAYERS);', opening, 'only while the run has a co-op node')
         self.assertLess(opening.index('names.add(MODS)'), opening.index('names.add(PLAYERS)'), 'after Mods')
-        self.assertLess(opening.index('names.add(PLAYERS)'), opening.index('names.add("Controls")'), 'before Controls')
+        self.assertLess(opening.index('names.add(PLAYERS)'), opening.index('names.add("控制")'), 'before Controls')
         build = body(mp, 'static boolean build(')
         self.assertIn('if (PLAYERS.equals(name)) { ModsTab.left(); dev.peanuts.ingame.PlayersTab.fill(a, box, v -> style(a, v)); return true; }', build)
         self.assertLess(build.index('PLAYERS.equals(name)'), build.index('if (!MODS.equals(name)'), 'built before the Mods tab test sends it to upstream')
 
     def test_its_icon(self):
         rail = (INGAME / 'Rail.java').read_text(encoding='utf-8')
-        self.assertIn('case "Players": return "players";', rail)
+        self.assertIn('case "玩家": return "players";', rail)
         icon = (APP / 'peanuts/res/drawable/pis_players.xml').read_text(encoding='utf-8')
         self.assertIn('generated from icons.py', icon)
 
@@ -71,8 +71,8 @@ class Wiring(unittest.TestCase):
         rm = body(t, 'private void remove(')
         self.assertLess(rm.index('PlayersList.same(now.node(w.node.index), w.node)'), rm.index('Bridge.localKick('), 'a node index another player took is not kicked')
         self.assertIn('catch (UnsatisfiedLinkError e)', rm)
-        self.assertIn('"Cancel"', t)
-        self.assertLess(t.index('button(c, "Cancel"'), t.index('button(c, "Remove"'), 'the safe choice first')
+        self.assertIn('"取消"', t)
+        self.assertLess(t.index('button(c, "取消"'), t.index('button(c, "移除"'), 'the safe choice first')
         self.assertIn('findViewWithTag("cancel")', body(t, 'private void ask(PlayersList.Row w)'), "the controller's focus on Cancel")
 
     def test_the_room_code_on_the_hosts_card(self):
@@ -98,12 +98,12 @@ class Wiring(unittest.TestCase):
         self.assertIn('PlayersList.hosting(r, r.host && r.inRoom() ? PlayersTab.roomCode(this, r) : null)', room)
         self.assertIn('if (!Objects.equals(line, hosting))', room, 'the notification is posted again only when its text changed')
         self.assertIn('ui.removeCallbacks(room);', body(g, 'public void onDestroy()'), 'no reads after the hold ends')
-        self.assertIn('"Hosting " + name', g)
-        self.assertIn('"Keep this screen on, or everyone leaves the room."', LIST.read_text(encoding='utf-8'), 'P8')
+        self.assertIn('"正在主持 " + name', g)
+        self.assertIn('"请保持屏幕常亮，否则所有玩家都会退出房间。"', LIST.read_text(encoding='utf-8'), 'P8')
 
     def test_texts(self):
         lst = LIST.read_text(encoding='utf-8')
-        self.assertIn('"Removed by the host."', lst, 'CONTRACT C8')
+        self.assertIn('"已被房主移除。"', lst, 'CONTRACT C8')
         for f in (TAB, LIST, HOLD):
             src = f.read_text(encoding='utf-8')
             for s in re.findall(r'"((?:[^"\\]|\\.)*)"', src):

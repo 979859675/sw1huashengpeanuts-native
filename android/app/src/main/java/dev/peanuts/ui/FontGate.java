@@ -26,17 +26,17 @@ final class FontGate {
     static String refusal(Activity a, String titleId, String name) {
         if (PeanutsPrefs.hasFonts(a)) { GameEnv.ensureFonts(a, titleId); return null; }
         GameEnv.ensureDefaults(a, titleId);   // without the fonts too: a line retired from the game's env is out before this start (ensureFonts does it above)
-        return needs(titleId) ? name + " stops at startup with Android's fonts. Add your firmware first (Settings › Console › Firmware), then play." : null;
+        return needs(titleId) ? name + " 在使用 Android 默认字体时启动会崩溃。请先添加固件（设置 › 主机 › 固件），再启动游戏。" : null;
     }
 
-    /** Runs {@code go} at once when the game can start; else a dialog with "Choose firmware…" and "Play anyway" (which runs it) */
+    /** Runs {@code go} at once when the game can start; else a dialog with "选择固件…" and "仍然启动" (which runs it) */
     static void check(Activity a, String titleId, String name, Runnable go) {
         String why = refusal(a, titleId, name);
         if (why == null) { go.run(); return; }
-        new AlertDialog.Builder(a).setTitle("Firmware needed")
+        new AlertDialog.Builder(a).setTitle("需要固件")
                 .setMessage(why)
-                .setPositiveButton("Choose firmware…", (d, w) -> LibrarySettings.pickFirmwareSource(a))
-                .setNeutralButton("Play anyway", (d, w) -> go.run())
-                .setNegativeButton("Cancel", null).show();
+                .setPositiveButton("选择固件…", (d, w) -> LibrarySettings.pickFirmwareSource(a))
+                .setNeutralButton("仍然启动", (d, w) -> go.run())
+                .setNegativeButton("取消", null).show();
     }
 }

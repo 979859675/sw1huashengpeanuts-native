@@ -73,8 +73,8 @@ class Wiring(unittest.TestCase):
         self.assertEqual(a.count('Kits.allowed(c)'), 3, 'the daily check, a check now and the check at the start wait for the yes')
         self.assertIn('if (!allowed(c))', read(BUILD / 'Kits.java'))
         lib = read(APP / 'src/main/java/dev/peanuts/ui/Library.java')
-        self.assertIn('"Allow downloads"', lib, 'the build card asks')
-        self.assertIn('Download build kits', read(APP / 'src/main/java/dev/peanuts/ui/KitsUi.java'), 'and Settings has the switch')
+        self.assertIn('"允许下载"', lib, 'the build card asks')
+        self.assertIn('下载构建套件', read(APP / 'src/main/java/dev/peanuts/ui/KitsUi.java'), 'and Settings has the switch')
 
     def test_build_gets_the_kit_first(self):
         s = read(BUILD / 'BuildService.java')
@@ -88,9 +88,9 @@ class Wiring(unittest.TestCase):
     def test_card_and_settings(self):
         lib = read(APP / 'src/main/java/dev/peanuts/ui/Library.java')
         self.assertIn('case BuildListener.NO_KIT:', lib)
-        self.assertIn('"Use a kit file…"', lib)
+        self.assertIn('"使用套件文件…"', lib)
         self.assertIn('if (KitImportUi.result(a, request, result, data)) return true;', read(APP / 'src/main/java/dev/peanuts/ui/LibrarySettings.java'))
-        self.assertIn('r("Build kits", "kit")', read(APP / 'src/main/java/dev/peanuts/ui/SettingsSections.java'))
+        self.assertIn('r("构建套件", "kit")', read(APP / 'src/main/java/dev/peanuts/ui/SettingsSections.java'))
         self.assertIn('dev.peanuts.build.KitsAhead', read(APP / 'src/main/AndroidManifest.xml'))
         k = read(BUILD / 'Kits.java')
         self.assertIn('static final String BASE = "https://github.com/igawa6/peanuts-native/releases/download/kits/";', k, 'only the app\'s own releases')

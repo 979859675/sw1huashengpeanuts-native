@@ -110,7 +110,7 @@ public final class CompanionFileJvmTest {
             // wrong title: for another game than the one asked for
             check(refusal(ok, goodName, OTHER, null, false).equals(CompanionFile.Refused.WRONG_TITLE), "wrong title");
             try { CompanionFile.decide(info, OTHER, "Persona 5 Royal", null, RUNTIME, false); throw new AssertionError("wrong title: not refused"); }
-            catch (CompanionFile.Refused r) { check(r.getMessage().contains("not Persona 5 Royal") && r.getMessage().contains(TITLE), "wrong title: names both: " + r.getMessage()); }
+            catch (CompanionFile.Refused r) { check(r.getMessage().contains("而不是Persona 5 Royal") && r.getMessage().contains(TITLE), "wrong title: names both: " + r.getMessage()); }
             // package.json and manifest naming different games: damaged
             check(refusal(companion(dir, "mixed.dsmod.zip", OTHER, TITLE, "1.0.1", null, good), null, null, null, false).equals(CompanionFile.Refused.DAMAGED), "two games in one file");
 
@@ -118,7 +118,7 @@ public final class CompanionFileJvmTest {
             File newer = companion(dir, "newer.dsmod.zip", TITLE, TITLE, "2.0.0", RUNTIME + 1, good);
             check(refusal(newer, null, null, null, false).equals(CompanionFile.Refused.NEEDS_NEWER_APP), "needs a newer app");
             try { CompanionFile.decide(CompanionFile.read(newer, null), null, null, null, RUNTIME, true); throw new AssertionError("newer app: not refused"); }
-            catch (CompanionFile.Refused r) { check(r.getMessage().contains("companion runtime " + (RUNTIME + 1)) && r.getMessage().contains("Update the app"), "newer app: says so: " + r.getMessage()); }
+            catch (CompanionFile.Refused r) { check(r.getMessage().contains("伴侣运行时 " + (RUNTIME + 1)) && r.getMessage().contains("更新应用"), "newer app: says so: " + r.getMessage()); }
 
             // older than installed: asked first, then allowed
             File older = companion(dir, TITLE + "-SuperMarioWonderDS-1.0.0.dsmod.zip", TITLE, TITLE, "1.0.0", null, good);
@@ -173,7 +173,7 @@ public final class CompanionFileJvmTest {
             // the copy of a picked file stops at its limit
             File big = new File(dir, "big.bin");
             try { CompanionFile.copy(new java.io.ByteArrayInputStream(new byte[2048]), big, 1024); throw new AssertionError("copy: no limit"); }
-            catch (IOException e) { check(e.getMessage().contains("larger"), "copy: limit: " + e.getMessage()); }
+            catch (IOException e) { check(e.getMessage().contains("上限"), "copy: limit: " + e.getMessage()); }
             check(CompanionFile.copy(new java.io.ByteArrayInputStream(new byte[100]), big, 1024) == 100 && big.length() == 100, "copy");
             System.out.println("ok");
         } finally {

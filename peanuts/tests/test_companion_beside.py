@@ -94,7 +94,7 @@ class Window(unittest.TestCase):
 class Menus(unittest.TestCase):
     def test_arrange_screens(self):
         panel = read('dev/nxnative/android/InGamePanel.java')
-        self.assertIn('new GameMenu.Item("panel", "Arrange screens", false,', panel)
+        self.assertIn('new GameMenu.Item("panel", "排列屏幕", false,', panel)
         self.assertIn('dev.peanuts.ArrangeScreens.open(a)', panel)
         arrange = read('dev/peanuts/ArrangeScreens.java')
         self.assertIn('PeanutsPrefs.besideLayout(game, CompanionBeside.titleId(), shape, auto ? null : BesideLayout.save(l, w, h));', arrange, 'the automatic layout saves nothing')
@@ -108,9 +108,9 @@ class Menus(unittest.TestCase):
 
     def test_setting_only_without_a_second_screen(self):
         src = read('dev/peanuts/ui/LibrarySettings.java')
-        self.assertRegex(src, r'if \(!dev\.peanuts\.Companion\.hasSecondDisplay\(a\)\) \{\n\s+besideRow = new PUi\.Setting\(a, "", "Companion beside the game", null\)')
-        self.assertIn('r("Companion beside the game", "beside")', read('dev/peanuts/ui/SettingsSections.java'))
-        self.assertIn('put(m, "Companion beside the game",', read('dev/peanuts/ui/SettingsHelp.java'))
+        self.assertRegex(src, r'if \(!dev\.peanuts\.Companion\.hasSecondDisplay\(a\)\) \{\n\s+besideRow = new PUi\.Setting\(a, "", "伴侣同屏并排显示", null\)')
+        self.assertIn('r("伴侣同屏并排显示", "beside")', read('dev/peanuts/ui/SettingsSections.java'))
+        self.assertIn('put(m, "伴侣同屏并排显示",', read('dev/peanuts/ui/SettingsHelp.java'))
 
 
 if __name__ == '__main__':

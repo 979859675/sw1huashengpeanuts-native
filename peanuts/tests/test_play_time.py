@@ -32,11 +32,11 @@ public class Driver {
         eq(500L, PlayLedger.step(1000, 1500, 5000), "a normal tick");
         eq(5000L, PlayLedger.step(1000, 600_000, 5000), "a late tick counts one step");
         eq(0L, PlayLedger.step(2000, 1000, 5000), "clock went back");
-        eq("Less than a minute", PlayLedger.text(59_999), "text <1 min");
-        eq("42 min", PlayLedger.text(42 * 60_000L), "text min");
-        eq("3 h", PlayLedger.text(180 * 60_000L), "text h");
-        eq("3 h 5 min", PlayLedger.text(185 * 60_000L), "text h min");
-        eq("120 h", PlayLedger.text(120 * 3_600_000L + 7 * 60_000L), "text many h");
+        eq("不足 1 分钟", PlayLedger.text(59_999), "text <1 min");
+        eq("42 分钟", PlayLedger.text(42 * 60_000L), "text min");
+        eq("3 小时", PlayLedger.text(180 * 60_000L), "text h");
+        eq("3 小时 5 分钟", PlayLedger.text(185 * 60_000L), "text h min");
+        eq("120 小时", PlayLedger.text(120 * 3_600_000L + 7 * 60_000L), "text many h");
         PlayLedger.add(back, "0100DEF000000000", 60_000, 444);
         eq(180_000L, PlayLedger.total(back), "total of every title");
         PlayLedger.lastRun(back, "0100abc000000000", 42 * 60_000L);
@@ -88,7 +88,7 @@ class Hooks(unittest.TestCase):
 
     def test_game_page_shows_it(self):
         main = (JAVA / 'dev/nxnative/android/MainActivity.java').read_text(encoding='utf-8')
-        self.assertRegex(main, r'dev\.peanuts\.launch\.PlayTime\.line\(this, g\.titleId\);.*"Played".*// PEANUTS:')
+        self.assertRegex(main, r'dev\.peanuts\.launch\.PlayTime\.line\(this, g\.titleId\);.*"已游玩".*// PEANUTS:')
 
     def test_bottom_screen_card_shows_it_and_reads_it_again_at_resume(self):
         lib = (JAVA / 'dev/peanuts/ui/Library.java').read_text(encoding='utf-8')

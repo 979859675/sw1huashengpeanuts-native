@@ -109,9 +109,9 @@ final class SceneRes {
         return "[nxlaunch] scene resolution " + name + " (" + label + "): " + ENV + " " + overlay.getPath();
     }
 
-    /** The choice's label in Game settings: the preset's, "Game default" for none */
+    /** The choice's label in Game settings: the preset's, "游戏默认" for none */
     static String label(List<Preset> presets, String choice) {
         Preset p = of(presets, choice);
-        return p == null ? "Game default" : p.label;
+        return p == null ? "游戏默认" : p.label;
     }
 }

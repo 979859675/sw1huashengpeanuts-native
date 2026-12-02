@@ -92,14 +92,14 @@ final class ScreensCard {
         words.addView(name);
         LinearLayout chips = PUi.row(a);
         chips.addView(PUi.chip(a, kind.label));
-        tvChip = PUi.chip(a, "TV connected");
+        tvChip = PUi.chip(a, "已连接电视");
         LinearLayout.LayoutParams cl = PUi.wrap();
         cl.setMarginStart(PUi.dp(a, 6));
         chips.addView(tvChip, cl);
         PUi.add(words, chips, 8);
         line = PUi.text(a, "", 14, R.color.bn_text_2, 400);
         PUi.add(words, line, 8);
-        PUi.add(words, PUi.small(a, "Choose a screen to go to its settings."), 6);
+        PUi.add(words, PUi.small(a, "点击任意屏幕即可跳转到对应设置。"), 6);
         if (wide) in.addView(words, PUi.weight()); else PUi.add(in, words, 14);
         view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) {
@@ -224,7 +224,7 @@ final class ScreensCard {
         if (b.group != null) {
             t.setClickable(true);
             t.setFocusable(true);
-            t.setContentDescription(b.says + ". Goes to " + b.group + ".");
+            t.setContentDescription(b.says + "，点击前往“" + b.group + "”。");
             t.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> SettingsPage.toGroup(b.group)));
         }
         return t;

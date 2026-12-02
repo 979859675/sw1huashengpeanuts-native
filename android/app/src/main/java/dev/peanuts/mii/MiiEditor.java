@@ -72,19 +72,19 @@ public final class MiiEditor extends Activity {
 
     static final int COMMON = 0, SKIN = 1, FAVORITE = 2;
     static final Tab[] TABS = {
-        new Tab("Hair", new Group[] {new Group("hair_type", 132, null, 0.95f)}, "hair_color", COMMON, null, null, new String[0][]),
-        new Tab("Eyes", new Group[] {new Group("eye_type", 60, null, 2.1f)}, "eye_color", COMMON, "eye_x", "eye_y",
-                new String[][] {{"eye_scale", "Size", "Smaller", "Bigger"}, {"eye_aspect", "Shape", "Rounder", "Taller"}, {"eye_rotate", "Turn", "Less", "More"}}),
-        new Tab("Mouth", new Group[] {new Group("mouth_type", 36, null, 2.1f)}, "mouth_color", COMMON, null, "mouth_y",
-                new String[][] {{"mouth_scale", "Size", "Smaller", "Bigger"}, {"mouth_aspect", "Shape", "Flatter", "Taller"}}),
-        new Tab("Brows", new Group[] {new Group("eyebrow_type", 24, null, 2.1f)}, "eyebrow_color", COMMON, "eyebrow_x", "eyebrow_y",
-                new String[][] {{"eyebrow_scale", "Size", "Smaller", "Bigger"}, {"eyebrow_aspect", "Shape", "Flatter", "Taller"}, {"eyebrow_rotate", "Turn", "Less", "More"}}),
-        new Tab("Nose", new Group[] {new Group("nose_type", 18, null, 2.1f)}, null, COMMON, null, "nose_y", new String[][] {{"nose_scale", "Size", "Smaller", "Bigger"}}),
-        new Tab("Face", new Group[] {new Group("faceline_type", 12, "Shape", 1.35f), new Group("faceline_wrinkle", 12, "Wrinkles", 1.6f), new Group("faceline_make", 12, "Make-up", 1.6f)},
+        new Tab("发型", new Group[] {new Group("hair_type", 132, null, 0.95f)}, "hair_color", COMMON, null, null, new String[0][]),
+        new Tab("眼睛", new Group[] {new Group("eye_type", 60, null, 2.1f)}, "eye_color", COMMON, "eye_x", "eye_y",
+                new String[][] {{"eye_scale", "大小", "小", "大"}, {"eye_aspect", "形状", "圆润", "修长"}, {"eye_rotate", "旋转", "左旋", "右旋"}}),
+        new Tab("嘴巴", new Group[] {new Group("mouth_type", 36, null, 2.1f)}, "mouth_color", COMMON, null, "mouth_y",
+                new String[][] {{"mouth_scale", "大小", "小", "大"}, {"mouth_aspect", "形状", "扁平", "饱满"}}),
+        new Tab("眉毛", new Group[] {new Group("eyebrow_type", 24, null, 2.1f)}, "eyebrow_color", COMMON, "eyebrow_x", "eyebrow_y",
+                new String[][] {{"eyebrow_scale", "大小", "小", "大"}, {"eyebrow_aspect", "形状", "扁平", "挑高"}, {"eyebrow_rotate", "旋转", "向下", "向上"}}),
+        new Tab("鼻子", new Group[] {new Group("nose_type", 18, null, 2.1f)}, null, COMMON, null, "nose_y", new String[][] {{"nose_scale", "大小", "小", "大"}}),
+        new Tab("脸型", new Group[] {new Group("faceline_type", 12, "轮廓", 1.35f), new Group("faceline_wrinkle", 12, "皱纹", 1.6f), new Group("faceline_make", 12, "妆容", 1.6f)},
                 "faceline_color", SKIN, null, null, new String[0][]),
-        new Tab("Extras", new Group[] {new Group("glass_type", 20, "Glasses", 1.6f), new Group("beard_type", 6, "Beard", 1.4f), new Group("mustache_type", 6, "Mustache", 1.8f),
-                new Group("mole_type", 2, "Mole", 1.8f)}, null, COMMON, null, null, new String[0][]),
-        new Tab("Body", new Group[0], "favorite_color", FAVORITE, null, null, new String[0][]),
+        new Tab("饰品", new Group[] {new Group("glass_type", 20, "眼镜", 1.6f), new Group("beard_type", 6, "络腮胡", 1.4f), new Group("mustache_type", 6, "八字胡", 1.8f),
+                new Group("mole_type", 2, "痣", 1.8f)}, null, COMMON, null, null, new String[0][]),
+        new Tab("身材", new Group[0], "favorite_color", FAVORITE, null, null, new String[0][]),
     };
     /** In Extras, what the picked group's colour, placement and steps are */
     private static final Map<String, String[]> EXTRA_FIELDS = new LinkedHashMap<>();
@@ -182,13 +182,13 @@ public final class MiiEditor extends Activity {
         int g = PUi.dp(this, 16);
         page.setPadding(g, PUi.dp(this, 12), g, PUi.dp(this, 8));
         frame.addView(page, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        LinearLayout head = PUi.header(this, PUi.back(this, v -> leave()), index >= 0 ? "Edit " + m.name : "New Mii", null);
+        LinearLayout head = PUi.header(this, PUi.back(this, v -> leave()), index >= 0 ? "编辑 " + m.name : "新建 Mii", null);
         // Random, Undo and Done as icons (a die, an arrow turning back, a check), so the title keeps its room on a phone; the controller's Y and X do the same
-        head.addView(headIcon("random", "Random", PUi.Kind.TONAL, Feel.button(v -> random())), square(8));
-        undoButton = headIcon("undo", "Undo", PUi.Kind.TONAL, Feel.button(v -> undo()));
+        head.addView(headIcon("random", "随机", PUi.Kind.TONAL, Feel.button(v -> random())), square(8));
+        undoButton = headIcon("undo", "撤销", PUi.Kind.TONAL, Feel.button(v -> undo()));
         undoState();
         head.addView(undoButton, square(8));
-        head.addView(headIcon("check", "Done", PUi.Kind.PRIMARY, Feel.heavy(v -> done())), square(8));
+        head.addView(headIcon("check", "完成", PUi.Kind.PRIMARY, Feel.heavy(v -> done())), square(8));
         page.addView(head);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(sideBySide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
@@ -201,7 +201,7 @@ public final class MiiEditor extends Activity {
             stage.addView(preview, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             preview.show(m);
         } else {
-            TextView t = PUi.small(this, "Your firmware's Mii parts are missing, so there is no picture. Add your firmware under Console in Settings to see your Mii here.");
+            TextView t = PUi.small(this, "缺少系统固件中的 Mii 部件资源，暂时无法显示预览。请在“设置 › 主机”中添加系统固件后再试。");
             t.setGravity(Gravity.CENTER);
             int p = PUi.dp(this, 16);
             t.setPadding(p, p, p, p);
@@ -265,7 +265,7 @@ public final class MiiEditor extends Activity {
         sv.addView(col);
         View first = null;
         if (t.groups.length == 0) {   // Body: the favourite colour as big swatches
-            col.addView(PUi.section(this, "Favourite colour"));
+            col.addView(PUi.section(this, "最喜爱的颜色"));
             GridLayout grid = grid(6);
             for (int k = 0; k < 12; k++) {
                 int kk = k;
@@ -318,7 +318,7 @@ public final class MiiEditor extends Activity {
         if (t.groups.length == 0) { countLine.setText(""); return; }
         Group g = currentGroup();
         String what = g.label != null ? g.label : t.name;
-        countLine.setText(what + " " + (m.get(g.field) + 1) + " of " + g.count);
+        countLine.setText(what + " " + (m.get(g.field) + 1) + " / " + g.count);
     }
 
     private Group currentGroup() {
@@ -432,10 +432,10 @@ public final class MiiEditor extends Activity {
     private boolean changed() { return !java.util.Arrays.equals(original, MiiStore.charInfo(m)) || index < 0; }
 
     private void done() {
-        if (index < 0 && all.size() >= MiiStore.MAX_MIIS) { Toast.makeText(this, "There are already " + MiiStore.MAX_MIIS + " Miis. Delete one first.", Toast.LENGTH_LONG).show(); return; }
+        if (index < 0 && all.size() >= MiiStore.MAX_MIIS) { Toast.makeText(this, "Mii 数量已达上限（" + MiiStore.MAX_MIIS + " 个），请先删除一个。", Toast.LENGTH_LONG).show(); return; }
         if (index >= 0) all.set(index, m); else all.add(m);
         try { MiiStore.save(getFilesDir(), all); }
-        catch (IOException e) { Toast.makeText(this, "The Mii was not saved: the app could not write its files. Try again.", Toast.LENGTH_LONG).show(); return; }
+        catch (IOException e) { Toast.makeText(this, "Mii 保存失败：应用无法写入文件，请重试。", Toast.LENGTH_LONG).show(); return; }
         Feel.done(this);
         if (index < 0) dev.peanuts.ui.Cracked.mii(this);   // Peanuts cracked: the first Mii of the player's own
         if (index >= 0) dev.peanuts.users.UserImages.miiChanged(this, MiiStore.hex(m.createId));   // a user whose picture it is gets the new face, in games too
@@ -445,8 +445,8 @@ public final class MiiEditor extends Activity {
 
     private void leave() {
         if (!changed() || index < 0 && undo.isEmpty()) { setResult(RESULT_CANCELED); finish(); return; }
-        AlertDialog d = new AlertDialog.Builder(this).setTitle("Leave without saving?").setMessage("The changes to this Mii are not kept.")
-                .setPositiveButton("Leave", (x, w) -> { setResult(RESULT_CANCELED); finish(); }).setNegativeButton("Keep editing", null).create();
+        AlertDialog d = new AlertDialog.Builder(this).setTitle("放弃修改并离开？").setMessage("对当前 Mii 所做的更改将不会保存。")
+                .setPositiveButton("离开", (x, w) -> { setResult(RESULT_CANCELED); finish(); }).setNegativeButton("继续编辑", null).create();
         Feel.dialog(d);
         d.show();
     }
@@ -486,37 +486,37 @@ public final class MiiEditor extends Activity {
         String color = t.color, across = t.across, down = t.down;
         String[][] steps = t.steps;
         String title = t.name;
-        if (t.name.equals("Extras")) {
+        if (t.name.equals("饰品")) {
             Group g = currentGroup();
             String[] x = EXTRA_FIELDS.get(g.field);
             color = x[0]; across = x[1]; down = x[2];
-            steps = x[3] != null ? new String[][] {{x[3], "Size", "Smaller", "Bigger"}} : new String[0][];
+            steps = x[3] != null ? new String[][] {{x[3], "大小", "小", "大"}} : new String[0][];
             title = g.label;
         }
         LinearLayout head = PUi.row(c);
         head.addView(PUi.text(c, title, 18, R.color.bn_text, 700), PUi.weight());
         String[] resetFields = fields(across, down, steps);
-        if (resetFields.length > 0) head.addView(PUi.button(c, "Reset", PUi.Kind.QUIET, Feel.button(v -> reset(resetFields))));
+        if (resetFields.length > 0) head.addView(PUi.button(c, "重置", PUi.Kind.QUIET, Feel.button(v -> reset(resetFields))));
         col.addView(head);
-        if (t.name.equals("Body")) body(c, col);
-        if (color != null && !t.name.equals("Body")) {   // the body's colour, the favourite colour, is the top screen's tiles already
-            PUi.add(col, PUi.section(c, "Colour"), 10);
+        if (t.name.equals("身材")) body(c, col);
+        if (color != null && !t.name.equals("身材")) {   // the body's colour, the favourite colour, is the top screen's tiles already
+            PUi.add(col, PUi.section(c, "颜色"), 10);
             col.addView(palette(c, color, t.palette));
         }
-        if (t.name.equals("Hair")) {
+        if (t.name.equals("发型")) {
             LinearLayout card = PUi.add(col, PUi.listCard(c), 12);
-            PUi.Setting flip = new PUi.Setting(c, "", "Part on the other side", null).toggle(c, m.get("hair_flip") != 0, (b, on) -> { Feel.toggled(b, on); change("hair_flip", on ? 1 : 0, true); });
+            PUi.Setting flip = new PUi.Setting(c, "", "发际分界反转", null).toggle(c, m.get("hair_flip") != 0, (b, on) -> { Feel.toggled(b, on); change("hair_flip", on ? 1 : 0, true); });
             flip.view.setOnClickListener(v -> flip.toggle.toggle());
             dev.peanuts.users.UserFace.rowIcon(c, flip.view, "flip");
             card.addView(flip.view);
         }
         if (across != null || down != null) {
-            PUi.add(col, PUi.section(c, "Place"), 12);
+            PUi.add(col, PUi.section(c, "位置"), 12);
             col.addView(pad(c, across, down), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(c, 150)));
         }
         for (String[] s : steps) col.addView(stepper(c, s[0], s[1], s[2], s[3]));
         if (parts && (across != null || down != null)) {
-            TextView hint = PUi.small(c, "Pick the style above with the D-pad. Place it here by touch.");
+            TextView hint = PUi.small(c, "用方向键在上方选择样式，在下方区域触摸拖动以调整位置。");
             PUi.add(col, hint, 12);
         }
         return sv;
@@ -561,7 +561,7 @@ public final class MiiEditor extends Activity {
                 int[] all = new int[100];
                 for (int k = 0; k < 100; k++) all[k] = k;
                 PUi.add(col, grid(c, field, all, 10, 28), 8);
-            } else col.addView(PUi.button(c, "More colours", PUi.Kind.QUIET, Feel.button(v -> { more = true; bottom.refresh(); })), PUi.wrap());
+            } else col.addView(PUi.button(c, "更多颜色", PUi.Kind.QUIET, Feel.button(v -> { more = true; bottom.refresh(); })), PUi.wrap());
             return col;
         }
         int[] all = new int[palette == SKIN ? 10 : 12];
@@ -571,7 +571,7 @@ public final class MiiEditor extends Activity {
 
     private View grid(Context c, String field, int[] which, int cols, int heightDp) {
         Tab t = TABS[tab];
-        int palette = t.name.equals("Body") ? FAVORITE : field.equals("faceline_color") ? SKIN : COMMON;
+        int palette = t.name.equals("身材") ? FAVORITE : field.equals("faceline_color") ? SKIN : COMMON;
         GridLayout g = new GridLayout(c);
         g.setColumnCount(cols);
         for (int k : which) {
@@ -604,11 +604,11 @@ public final class MiiEditor extends Activity {
         r.setPadding(0, PUi.dp(c, 8), 0, 0);
         TextView l = PUi.text(c, label, 14, R.color.bn_text, 600);
         r.addView(l, new LinearLayout.LayoutParams(PUi.dp(c, 64), ViewGroup.LayoutParams.WRAP_CONTENT));
-        TextView value = PUi.text(c, (m.get(field) - fd.min + 1) + " of " + (fd.max - fd.min + 1), 14, R.color.bn_text_2, 700);
+        TextView value = PUi.text(c, (m.get(field) - fd.min + 1) + " / " + (fd.max - fd.min + 1), 14, R.color.bn_text_2, 700);
         value.setGravity(Gravity.CENTER);
-        r.addView(PUi.button(c, less, PUi.Kind.TONAL, Feel.button(v -> { change(field, m.get(field) - 1, true); value.setText((m.get(field) - fd.min + 1) + " of " + (fd.max - fd.min + 1)); })), PUi.weight());
+        r.addView(PUi.button(c, less, PUi.Kind.TONAL, Feel.button(v -> { change(field, m.get(field) - 1, true); value.setText((m.get(field) - fd.min + 1) + " / " + (fd.max - fd.min + 1)); })), PUi.weight());
         r.addView(value, new LinearLayout.LayoutParams(PUi.dp(c, 64), ViewGroup.LayoutParams.WRAP_CONTENT));
-        r.addView(PUi.button(c, more, PUi.Kind.TONAL, Feel.button(v -> { change(field, m.get(field) + 1, true); value.setText((m.get(field) - fd.min + 1) + " of " + (fd.max - fd.min + 1)); })), PUi.weight());
+        r.addView(PUi.button(c, more, PUi.Kind.TONAL, Feel.button(v -> { change(field, m.get(field) + 1, true); value.setText((m.get(field) - fd.min + 1) + " / " + (fd.max - fd.min + 1)); })), PUi.weight());
         return r;
     }
 
@@ -620,7 +620,7 @@ public final class MiiEditor extends Activity {
     private View pad(Context c, String across, String down) {
         FrameLayout f = new FrameLayout(c);
         f.setBackground(PUi.round(PUi.col(c, R.color.bn_tint), PUi.dp(c, 16), PUi.col(c, R.color.bn_card_stroke), PUi.dp(c, 1)));
-        TextView t = PUi.small(c, across != null && down != null ? "Drag up and down to move it, sideways to space it" : "Drag up and down to move it");
+        TextView t = PUi.small(c, across != null && down != null ? "上下拖动调整位置，左右拖动调整间距" : "上下拖动调整位置");
         t.setGravity(Gravity.CENTER);
         f.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         float step = PUi.dp(c, 10);
@@ -650,11 +650,11 @@ public final class MiiEditor extends Activity {
     /** Body: name, gender, height and build */
     private void body(Context c, LinearLayout col) {
         LinearLayout card = PUi.add(col, PUi.listCard(c), 10);
-        View name = new PUi.Setting(c, "", "Name", Feel.row(v -> rename())).value(m.name).chevron(c).view;
+        View name = new PUi.Setting(c, "", "名称", Feel.row(v -> rename())).value(m.name).chevron(c).view;
         dev.peanuts.users.UserFace.rowIcon(c, name, "mii");
         card.addView(name);
-        PUi.add(col, UiPort.segmented(c, new String[] {"Male", "Female"}, m.get("gender"), k -> change("gender", k, true)), 10);
-        for (String[] s : new String[][] {{"height", "Height"}, {"build", "Build"}}) {
+        PUi.add(col, UiPort.segmented(c, new String[] {"男", "女"}, m.get("gender"), k -> change("gender", k, true)), 10);
+        for (String[] s : new String[][] {{"height", "身高"}, {"build", "体型"}}) {
             PUi.add(col, PUi.section(c, s[1]), 10);
             SeekBar bar = new SeekBar(c);
             bar.setMax(127);
@@ -673,9 +673,9 @@ public final class MiiEditor extends Activity {
         e.setText(m.name);
         e.setSingleLine(true);
         e.setFilters(new InputFilter[] {new InputFilter.LengthFilter(MiiStore.NAME_MAX)});
-        AlertDialog d = PUi.sheet(this, "Name (up to " + MiiStore.NAME_MAX + " characters)", e)
-                .setPositiveButton("OK", Feel.confirm((x, w) -> { m.name = MiiStore.cleanName(e.getText().toString()); bottom.refresh(); }))
-                .setNegativeButton("Cancel", null).create();
+        AlertDialog d = PUi.sheet(this, "名称（最多 " + MiiStore.NAME_MAX + " 个字符）", e)
+                .setPositiveButton("确定", Feel.confirm((x, w) -> { m.name = MiiStore.cleanName(e.getText().toString()); bottom.refresh(); }))
+                .setNegativeButton("取消", null).create();
         Feel.dialog(d);
         d.show();
     }

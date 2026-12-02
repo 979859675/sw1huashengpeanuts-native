@@ -71,7 +71,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('void area(LinearLayout body, Runnable again)', sheet)
         self.assertIn('Primary primary()', sheet, "the page's one yellow button of a game without a build")
         # Build anyway, Import again and Import pack: quiet ways, each with its reason
-        for w in ('quietWay("Build anyway"', 'quietWay("Import again…"', 'quietWay("Import pack…"'):
+        for w in ('quietWay("仍要构建"', 'quietWay("重新导入…"', 'quietWay("导入数据包…"'):
             self.assertIn(w, sheet)
         page = read(UI / 'GamePage.java')
         self.assertIn('case GameAreas.BUILD:', page)
@@ -79,7 +79,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('if (f.scanned) return key.equals(GameAreas.BUILD) || key.equals(GameAreas.FILES) || key.equals(GameAreas.HELP);', page,
                       'a game without a build: Build, Files and Help')
         self.assertIn('BUILD = "build"', read(UI / 'GameAreas.java'))
-        self.assertIn('group(BUILD, "Prepare", "Prepare again", "prism", "Preparing", "hourglass");', read(UI / 'GameAreas.java'), "upstream's Prepare rows in the Build area")
+        self.assertIn('group(BUILD, "准备", "重新准备", "prism", "正在准备", "hourglass");', read(UI / 'GameAreas.java'), "upstream's Prepare rows in the Build area")
         main = read(UP / 'MainActivity.java')
         self.assertNotIn('"Build again"', main, "Files' Build again: the Build area is the place")
 
@@ -91,10 +91,10 @@ class Wiring(unittest.TestCase):
         lib = read(UI / 'Library.java')
         self.assertIn('if (k.building) { k.tap = () -> BuildsPage.open(a, r.id());', lib, 'a cover that builds, waits or stopped: Builds')
         self.assertIn('GameSheet.open(a, t.titleId);', lib, "a game without a build: its page's Build area")
-        self.assertIn('left = PUi.button(a, "Open Builds", PUi.Kind.TONAL', lib, "Home's build card opens Builds")
+        self.assertIn('left = PUi.button(a, "打开构建中心", PUi.Kind.TONAL', lib, "Home's build card opens Builds")
         self.assertNotIn('full.add(queueCard(waiting));', lib, "Up next is the Builds page's")
         self.assertIn('i.open = () -> BuildsPage.open(a, titleId);', lib, "the bottom screen's A")
-        self.assertIn('keyButton(c, "A", "Open Builds"', read(UI / 'BottomPanel.java'))
+        self.assertIn('keyButton(c, "A", "打开构建页"', read(UI / 'BottomPanel.java'))
         svc = read(BUILD / 'BuildService.java')
         self.assertEqual(svc.count('b.setContentIntent(openBuilds('), 4, "every build notification opens Builds")
         # each tab its own PendingIntent: extras do not tell them apart, so one request code let the newest notification's tab win for all
@@ -109,20 +109,20 @@ class Wiring(unittest.TestCase):
 
     def test_a_stop_at_the_companion_is_ready(self):
         page = read(UI / 'BuildsPage.java')
-        self.assertIn('r.companionOnly() ? "Ready, without its companion"', page, 'the game plays: no red Stopped for its companion')
+        self.assertIn('r.companionOnly() ? "已就绪（未安装双屏伴侣）"', page, 'the game plays: no red Stopped for its companion')
         self.assertIn('if (x.ready() || x.companionOnly()) ready++;', page)
         self.assertIn('public boolean companionOnly() { return stopped() && stage == COMPANION; }', read(BUILD / 'BuildHistory.java'))
 
     def test_builds_page(self):
         page = read(UI / 'BuildsPage.java')
-        for words in ('"Now", "History"', '"Up next"', '"Build next"', '"Move up"', '"Move down"', '"Remove from queue"', '"Build all…"', '"Stop all"',
-                      '"Share build log"', '"Dismiss"', '"Resume"', '"Free up space"', '"Retry"', '"Import again with DLC"', '"Try anyway"', '"Go on anyway"'):
+        for words in ('"当前队列", "历史记录"', '"即将构建"', '"优先构建"', '"上移"', '"下移"', '"移出队列"', '"全部构建…"', '"全部停止"',
+                      '"分享构建日志"', '"忽略"', '"继续"', '"释放空间"', '"重试"', '"连同 DLC 重新导入"', '"仍要尝试"', '"仍要继续"'):
             self.assertIn(words, page, words)
         self.assertIn('android.R.attr.progressBarStyleSmall', page, 'the step that runs turns (no hourglass)')
         self.assertIn('else if (s == n.stage) t.setText(n.stagePercent >= 0 ? n.stagePercent + " %" : "");', page, 'its own percent beside it')
-        self.assertIn('GamePagePort.showSettings(a, "Folders")', page, 'the build folder stays in Settings › Library: one place')
+        self.assertIn('GamePagePort.showSettings(a, "文件夹")', page, 'the build folder stays in Settings › Library: one place')
         self.assertIn('long wait = BuildQueue.startsIn(BuildPipeline.waitReason(), java.util.Calendar.getInstance());', page, "Up next's time counts the night's wait")
-        self.assertIn('if (wait >= 0) head.addView(PUi.small(a, "All done at about "', page, 'no time while the queue waits for the charger')
+        self.assertIn('if (wait >= 0) head.addView(PUi.small(a, "预计全部完成时间约 "', page, 'no time while the queue waits for the charger')
 
     def test_only_while_charging_and_overnight(self):
         """Settings › Library › Builds: two waits of the queue the player sets; a new build waits for them, the one that builds goes on"""
@@ -155,16 +155,16 @@ class Wiring(unittest.TestCase):
         self.assertIn('if (ok && !BuildService.alive) BuildService.unpark(ctx);', pipe)
         self.assertIn('<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />   <!-- PEANUTS:', read(APP / 'main/AndroidManifest.xml'))
         lib = read(UI / 'LibrarySettings.java')
-        self.assertIn('"Only while charging", null).value("A new build starts only while the phone charges")', lib)
-        self.assertIn('"Overnight", null).value("Builds start from " + dev.peanuts.build.BuildQueue.nightHours())', lib)
+        self.assertIn('"仅在充电时构建", null).value("新构建仅在设备接入电源充电时启动")', lib)
+        self.assertIn('"夜间自动构建", null).value("构建将在 " + dev.peanuts.build.BuildQueue.nightHours()', lib)
         self.assertEqual(lib.count('dev.peanuts.build.BuildPipeline.lookAgain(a);'), 2, 'a changed switch: the wait looks again now')
         self.assertIn('dev.peanuts.build.BuildPipeline.lookAgain(a); if (on) askAlarms(a); });', lib, 'Overnight on: Android 14+ asks for exact alarms')
         self.assertIn('new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + a.getPackageName()))', lib)
-        self.assertIn('new Group("Builds", r("Only while charging", "battery"), r("Overnight", "sleep")),', read(UI / 'SettingsSections.java'))
+        self.assertIn('new Group("构建", r("仅在充电时构建", "battery"), r("夜间自动构建", "sleep")),', read(UI / 'SettingsSections.java'))
         page = read(UI / 'BuildsPage.java')
-        self.assertIn('"Waiting for the charger"', page)
-        self.assertIn('"Waiting for the night"', page)
-        self.assertIn('GamePagePort.showSettings(a, "Builds")', page, 'the wait card opens where to turn it off')
+        self.assertIn('"等待连接充电器"', page)
+        self.assertIn('"等待进入夜间时段"', page)
+        self.assertIn('GamePagePort.showSettings(a, "构建")', page, 'the wait card opens where to turn it off')
 
 
 if __name__ == '__main__':

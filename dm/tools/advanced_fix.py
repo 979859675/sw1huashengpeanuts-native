@@ -22,7 +22,7 @@ END = '<!-- fix-table:end -->'
 EXIT = 'exit:'
 # What the player sees for an exit: case (the exit notice's own sentence for that kind, ExitNotice.java)
 EXIT_SEEN = {
-    'out_of_memory': '"The game stopped unexpectedly": Android closed it, the phone ran out of memory',
+    'out_of_memory': '“游戏意外停止”：系统因内存不足关闭了游戏',
 }
 
 
@@ -72,13 +72,13 @@ def problems(head, rows, adv, log_rules, kinds):
         elif r['scope'] == 'game' and a['scope'] == 'global' or r['scope'] == 'global' and a['scope'] == 'game': no(f'scope {r["scope"]} but the row is {a["scope"]}')
         if not k.startswith(EXIT) and k not in a['fixes'].split(';'): no('the row\'s fixes column does not name the rule')
         s = r['sentence']
-        if not s.isascii() or len(s) > 100 or not s[:1].isupper() or not s.endswith('.') or s.lower().startswith('try'): no('sentence: ASCII, at most 100 characters, a capital first, a full stop last, not "Try ..."')
+        if any(ch in s for ch in '\t\r\n\ufffd') or len(s) > 100 or not s or not s.endswith(('。', '.')) or s.lower().startswith('try') or s.startswith('尝试'): no('sentence: no control chars, at most 100 characters, ending with a period, not "Try/尝试 ..."')
     return bad
 
 
 def seen_text(k, log_rules):
     if k.startswith(EXIT): return EXIT_SEEN.get(k[len(EXIT):], k)
-    return '"The game stopped unexpectedly", likely cause: ' + log_rules[k]['cause'].rstrip('.')
+    return '“游戏意外停止”，可能原因：' + log_rules[k]['cause'].rstrip('.。')
 
 
 def where(a, scope):
@@ -87,7 +87,7 @@ def where(a, scope):
 
 
 def table(rows, adv, log_rules):
-    out = ['| What you see | Settings > Advanced > row | What it does |', '|---|---|---|']
+    out = ['| 现象 | 设置 > 高级 > 开关项 | 作用 |', '|---|---|---|']
     for r in rows:
         a = adv[r['advanced_id']]
         val = next((c.split('=', 1)[0].strip() for c in a['choices'].split(';') if '=' in c and c.split('=', 1)[1].strip() == r['value']), r['value'])

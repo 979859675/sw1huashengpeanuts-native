@@ -123,17 +123,17 @@ class DumpMetaJvm(unittest.TestCase):
         d = self.tmp / 'w-edition'; program(d / 'base/program/0', 0x010015100B514000); program(d / 'updates/327680/program/0', 0x010015100B514000)
         program(d / 'updates/327680/program/1', 0x040015100B514001)
         self.assertEqual(self.java('playable', d), '040015100B514001')
-        self.assertEqual(self.java('find', d), 'This app version does not include this game, 010015100B514000. Install an app version that includes it.')  # PEANUTS: build text in the player's words (0.1.8)
+        self.assertEqual(self.java('find', d), '当前应用版本未包含此游戏（010015100B514000）。请安装包含该游戏的应用版本。')  # PEANUTS: build text in the player's words (0.1.8)
 
     def test_switch1_only_dump(self):
         """A dump of the Switch game alone: its card stays the game's, and the sentence says the dump lacks the Edition this app runs"""
         d = self.tmp / 'w-switch1'; program(d / 'base/program/0', 0x010015100B514000); program(d / 'updates/327680/program/0', 0x010015100B514000)
         self.assertEqual(self.java('playable', d), '010015100B514000')
         why = self.java('missing', '010015100B514000')
-        self.assertTrue(why.startswith('These game files hold only the Switch game.'), why)  # PEANUTS: build text in the player's words (0.1.8)
-        self.assertIn('This app version runs Super Mario Bros. Wonder - Nintendo Switch 2 Edition, which they do not hold.', why)
+        self.assertTrue(why.startswith('这些游戏文件仅包含 Switch 原版游戏。'), why)  # PEANUTS: build text in the player's words (0.1.8)
+        self.assertIn('当前应用版本运行的是 Super Mario Bros. Wonder - Nintendo Switch 2 Edition，游戏文件中并未包含该版本。', why)
         self.assertEqual(self.java('find', d), why)   # Prepare says the same
-        self.assertTrue(self.java('missing', '0100000000010000').startswith('This app version does not include this game'))   # another game: as before
+        self.assertTrue(self.java('missing', '0100000000010000').startswith('当前应用版本未包含此游戏'))   # another game: as before
         self.assertEqual(self.java('missing', '040015100B514001'), 'null')
 
 

@@ -27,7 +27,7 @@ class Wiring(unittest.TestCase):
     def test_fix_offer_sets_the_game_row(self):
         s = (JAVA / 'FixOffer.java').read_text(encoding='utf-8')
         self.assertIn('AdvancedSettings.set(c, f.name, target, set[0] ? f.value : null)', s)
-        self.assertIn('"Undo"', s)
+        self.assertIn('"撤销"', s)
 
 
 @unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')

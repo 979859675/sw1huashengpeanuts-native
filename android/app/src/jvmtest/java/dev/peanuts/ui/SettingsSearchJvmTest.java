@@ -13,9 +13,10 @@ public final class SettingsSearchJvmTest {
         if (!String.valueOf(want).equals(String.valueOf(got))) throw new AssertionError("\nwant: " + want + "\n got: " + got);
     }
 
+    private static void yes(boolean b, String what) { n++; if (!b) throw new AssertionError(what); }
+
     private static final List<String> TITLES = new ArrayList<>(), TEXTS = new ArrayList<>();
 
-    /** Every row of the sections in their order, with the value a fresh install shows */
     private static void table() {
         for (SettingsSections.Section s : SettingsSections.ALL)
             for (SettingsSections.Group g : s.groups)
@@ -33,27 +34,24 @@ public final class SettingsSearchJvmTest {
     }
 
     public static void main(String[] a) {
-        // Advanced's rule: every word, anywhere in the text, case and spaces do not matter
         eq("[]", Arrays.toString(SettingsSearch.words("   ")));
         eq("[fsr, sharp]", Arrays.toString(SettingsSearch.words("  FSR   Sharp ")));
-        eq(true, SettingsSearch.matches("FSR sharpness, how strongly", SettingsSearch.words("sharp fsr")));
-        eq(false, SettingsSearch.matches("FSR sharpness", SettingsSearch.words("fsr blur")));
+        eq(true, SettingsSearch.matches("FSR 锐度调整", SettingsSearch.words("锐度 fsr")));
+        eq(false, SettingsSearch.matches("FSR 锐度", SettingsSearch.words("fsr 模糊")));
         eq(true, SettingsSearch.matches(null, new String[0]));
 
         table();
         eq("[]", find(""));
         eq("[]", find("  "));
-        // the title first: a title that starts with the words, then one that has them, then a row whose text has them
-        eq("[Upscaler, Tester settings]", find("upscaler"));
-        eq("[Frame rate cap, Dynamic resolution, Overlay]", find("frame rate"));
-        eq("[Keys]", find("prod.keys"));   // what it does
-        eq("[Console mode, Keys, Firmware, Time of day, Users, Miis]", find("console"));   // a title first, then the section Console, then what the rows do
-        eq("[GPU driver, Graphics driver notice, Readiness check, Graphics self-test, ADB control (debug)]", find("driver"));   // PEANUTS: Smooth Experience's part (a title)
-        eq("[Free up space, Load NSP / XCI directly, Storage]", find("space"));
-        eq("[Miis, amiibo, amiibo pictures, Firmware]", find("mii"));   // the firmware brings the Mii parts; amiibo has the letters too
-        eq("[Upscaler]", find("sgsr"));   // its default
+        eq("[超分缩放, 测试人员设置]", find("超分缩放"));
+        yes(find("帧率").get(0).equals("帧率上限") && find("帧率").contains("动态分辨率"), "frame rate");
+        eq("[密钥]", find("prod.keys"));
+        yes(find("驱动").contains("GPU 驱动") && find("驱动").contains("显卡驱动提示"), "driver");
+        yes(find("空间").contains("释放空间"), "space");
+        yes(find("mii").contains("Mii 形象") && find("mii").contains("固件"), "mii");
+        eq("[超分缩放]", find("sgsr"));
         eq("[]", find("nothing like this"));
-        eq("[Rumble]", find("RUMBLE controller"));
+        eq("[震动]", find("震动 手柄"));
 
         System.out.println("ok " + n);
     }

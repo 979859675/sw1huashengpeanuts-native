@@ -43,18 +43,18 @@ class Names(unittest.TestCase):
             self.assertIn(f'r("{n}", "{icon}")', read(UI / 'SettingsSections.java'))
             self.assertIn(f'put(m, "{n}", ', read(UI / 'SettingsHelp.java'))
             self.assertIn(f'new PUi.Setting(a, "", "{n}", ', read(UI / 'LibrarySettings.java'))
-        self.assertEqual(self.name('SmoothItems'), 'Smooth Experience')
+        self.assertEqual(self.name('SmoothItems'), '纯净体验')
         self.assertNotIn('Just the game', ''.join(read(f) for f in SMOOTH.glob('*.java')))
 
     def test_the_parts_under_the_switch(self):
         """Each part a row of its own right under Smooth Experience (App › Extras), its title as SmoothItems has it, shown while the switch is on"""
         table, help_, lib = read(UI / 'SettingsSections.java'), read(UI / 'SettingsHelp.java'), read(UI / 'LibrarySettings.java')
         titles = re.findall(r'new Item\((?:START_LOG|WARM|SKIP), "([^"]+)"', read(SMOOTH / 'SmoothItems.java'))
-        self.assertEqual(titles, ['Start screen', 'Preparing graphics notice', 'Graphics driver notice'])
-        extras = re.search(r'new Group\("Extras", (.*?)\)\)\),', table, re.S).group(1)
-        self.assertEqual(re.findall(r'r\("([^"]+)"', extras), ['Smooth Experience'] + titles + ["Play with other apps' sound"])   # #819's row after the parts
+        self.assertEqual(titles, ['启动画面', '着色器准备提示', '显卡驱动提示'])
+        extras = re.search(r'new Group\("更多体验", (.*?)\)\)\),', table, re.S).group(1)
+        self.assertEqual(re.findall(r'r\("([^"]+)"', extras), ['纯净体验'] + titles + ["允许与其他应用同时发声"])
         for t in titles:
-            self.assertIn(f'put(m, "{t}", "Part of Smooth Experience: ', help_)
+            self.assertIn(f'put(m, "{t}", "纯净体验的子开关：', help_)
             self.assertIn(f'smoothPart(a, smoothBox, new PUi.Setting(a, "", "{t}", null)', lib)
         # the parts sit in one block right after the switch's row in its card (SettingsPage carries a non-row view with the row before it), set in
         # under the switch's title, and the block shows while the switch is on
@@ -68,8 +68,8 @@ class Names(unittest.TestCase):
 
     def test_where_the_rows_are(self):
         table = read(UI / 'SettingsSections.java')
-        self.assertIn('new Group("Extras", r("Smooth Experience", "peanut")', table)
-        self.assertRegex(table, r'new Group\("Testing", [^\n]*r\("Developer view", "terminal"\)\)')
+        self.assertIn('new Group("更多体验", r("纯净体验", "peanut")', table)
+        self.assertRegex(table, r'new Group\("调试选项", [^\n]*r\("开发者视图", "terminal"\)\)\)')
 
 
 class Defaults(unittest.TestCase):
@@ -96,11 +96,11 @@ class Hooks(unittest.TestCase):
                                    'dev.peanuts.smooth.Smooth.hides(this, dev.peanuts.smooth.SmoothItems.SKIP)',
                                    '{ String t = dev.peanuts.smooth.DevView.startToast(this, unknownNotes); if (t != null) android.widget.Toast.makeText(',
                                    'if (!dev.peanuts.smooth.DevView.plain(this)) android.widget.Toast.makeText(this, "Environment lines "'],
-        UP / 'MainActivity.java': ['if (!dev.peanuts.smooth.DevView.plain(this)) Toast.makeText(this, "A command from another app'],
+        UP / 'MainActivity.java': ['if (!dev.peanuts.smooth.DevView.plain(this)) Toast.makeText(this, "已忽略来自其他应用的指令'],
         UP / 'SidePanel.java': ['fpsNow.setText(dev.peanuts.smooth.DevView.panel(act, s));',
                                 'lsfgNow.setText(dev.peanuts.smooth.DevView.frameGen(act, st, '],
-        UP / 'Lsfg.java': ['t.setText(dev.peanuts.smooth.DevView.panel(c, "Not in this build (built with -PnxLsfg=false)."));',
-                           'mode.setText(dev.peanuts.smooth.DevView.panel(c, "Mode: performance (the only shader set Eden\'s LSFG uses)"));'],
+        UP / 'Lsfg.java': ['t.setText(dev.peanuts.smooth.DevView.panel(c, "当前构建未启用（构建时设置了 -PnxLsfg=false）。"));',
+                           'mode.setText(dev.peanuts.smooth.DevView.panel(c, "模式：性能模式（Eden LSFG 唯一使用的着色器集）"));'],
     }
 
     def test_every_hook_is_marked(self):
@@ -123,7 +123,7 @@ class Hooks(unittest.TestCase):
 
     def test_the_two_panel_notes(self):
         side = read(UP / 'SidePanel.java')
-        self.assertEqual(side.count('dev.peanuts.smooth.DevView.panel(act, live ? "Fit keeps'), 1)
+        self.assertEqual(side.count('dev.peanuts.smooth.DevView.panel(act, live ? "“适应”保持原画面比例'), 1)
         self.assertEqual(side.count('note(dev.peanuts.smooth.DevView.panel(act, act instanceof GameActivity'), 1)
 
     def test_hidden_notices_still_go_to_the_log(self):
@@ -170,7 +170,7 @@ class StartScreen(unittest.TestCase):
 
     def test_failure_card(self):
         s = read(UI / 'StartCover.java')
-        for t in ('"The game stopped while starting"', '"Share log"', '"Close"'):
+        for t in ('"游戏在启动时停止运行"', '"分享日志"', '"关闭"'):
             self.assertIn(t, s)
         ga = read(UP / 'GameActivity.java')
         self.assertIn('if (LogDigest.runFailed(text, from > 0)) failed = true;', ga)   # what tail() calls a failure (a host FATAL or a crash report, not a game's own FATAL text)
@@ -178,7 +178,7 @@ class StartScreen(unittest.TestCase):
     def test_bottom_screen_in_step(self):
         g = read(UI / 'GameScreen.java')
         self.assertIn('boolean starting = mode != LOADING && StartCover.waiting();', g)
-        self.assertIn('start.status(starting ? "Starting the game" : ', g)
+        self.assertIn('start.status(starting ? "正在启动游戏" : ', g)
 
 
 class Copy(unittest.TestCase):

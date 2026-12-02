@@ -36,15 +36,15 @@ class AlwaysSaysWhatItDoes(unittest.TestCase):
         self.assertIn('if (always) UsersPrefs.whoMode(this, WhoPlays.DONT_ASK);', play[:play.index('return;')])
 
     def test_the_switch_names_both_questions(self):
-        self.assertIn('.value("Skips this question and the one before games from shortcuts or frontends")', self.activity)
+        self.assertIn('.value("跳过此询问以及通过快捷方式或前端启动游戏前的询问")', self.activity)
         self.assertNotIn('"Skips this question when the app opens"', self.activity)
 
     def test_the_setting_names_both_questions(self):
-        self.assertIn('return "Asks when the app opens and before games from shortcuts";', self.page)
-        self.assertIn('{"Ask when the app opens and before games from shortcuts or frontends", "Don\'t ask"}', self.page)
+        self.assertIn('return "打开应用或从桌面快捷方式/前端启动游戏前询问";', self.page)
+        self.assertIn('{"打开应用或从快捷方式/前端启动游戏前询问", "不再询问"}', self.page)
 
     def test_the_question_for_one_game_keeps_its_own_line(self):
-        self.assertIn('.value("Skips this question for this game")', self.activity)
+        self.assertIn('.value("此后启动此游戏将跳过此询问")', self.activity)
 
 
 YAZ0_TEST = REPO / 'android/app/src/jvmtest/java/dev/peanuts/users/Yaz0JvmTest.java'

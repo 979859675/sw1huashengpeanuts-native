@@ -135,12 +135,12 @@ public final class WhoPlaysActivity extends Activity {
         int p = PUi.dp(this, 26);
         col.setPadding(p, PUi.dp(this, 20), p, p);
         col.addView(dev.peanuts.ui.Themes.badge(this, 52));   // the app's mark, as at the top of Home
-        TextView title = PUi.text(this, "Who's playing?", 26, R.color.bn_text, 800);
+        TextView title = PUi.text(this, "谁在游玩？", 26, R.color.bn_text, 800);
         title.setGravity(Gravity.CENTER);
         title.setAccessibilityHeading(true);
         PUi.add(col, title, 10, PUi.wrap());
-        TextView sub = PUi.text(this, game == null ? "Every game you start here plays as this user. Switch with the picture at the top right of Home."
-                : (name != null ? name : "This game") + " keeps a save for each user.", 14, R.color.bn_text_2, 400);
+        TextView sub = PUi.text(this, game == null ? "在此启动的每个游戏都将使用所选用户。可在主界面右上角头像切换。"
+                : (name != null ? name : "此游戏") + " 会为每位用户保存独立存档。", 14, R.color.bn_text_2, 400);
         sub.setGravity(Gravity.CENTER);
         PUi.add(col, sub, 4, PUi.wrap());
         android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
@@ -189,7 +189,7 @@ public final class WhoPlaysActivity extends Activity {
         TextView n = PUi.text(this, u.name, 18, R.color.bn_text, 700);
         n.setPadding(0, PUi.dp(this, 6), 0, 0);
         c.addView(n, PUi.wrap());
-        c.addView(PUi.small(this, game == null ? UsersPage.savesText(UsersPage.saves(this, u.uid)) : hasSave(u.uid) ? "Has a save" : "No save yet"), PUi.wrap());
+        c.addView(PUi.small(this, game == null ? UsersPage.savesText(UsersPage.saves(this, u.uid)) : hasSave(u.uid) ? "已有存档" : "暂无存档"), PUi.wrap());
         cards.put(u.uid, c);
         if (u.uid.equals(picked)) { c.setScaleX(1.035f); c.setScaleY(1.035f); }
         c.setOnFocusChangeListener((v, has) -> { if (has) pick(u.uid); });
@@ -241,14 +241,14 @@ public final class WhoPlaysActivity extends Activity {
         text.addView(n);
         LinearLayout chips = new LinearLayout(c);
         chips.setPadding(0, PUi.dp(c, 6), 0, 0);
-        chips.addView(PUi.chip(c, hasSave(u.uid) ? u.name + " has a save" : "A new save for " + u.name));
+        chips.addView(PUi.chip(c, hasSave(u.uid) ? u.name + " 已有存档" : "将为 " + u.name + " 创建新存档"));
         text.addView(chips);
         card.addView(text, PUi.weight());
         col.addView(card, PUi.fill());
-        PUi.Action play = PUi.action(c, R.drawable.ic_play, "Play as " + u.name, PUi.Kind.PRIMARY, Feel.launch(v -> play()));
+        PUi.Action play = PUi.action(c, R.drawable.ic_play, "以 " + u.name + " 游玩", PUi.Kind.PRIMARY, Feel.launch(v -> play()));
         PUi.add(col, play, 12);
         LinearLayout box = PUi.add(col, PUi.listCard(c), 12);
-        PUi.Setting s = new PUi.Setting(c, "", "Always " + u.name + " for this game", null).value("Skips this question for this game")
+        PUi.Setting s = new PUi.Setting(c, "", "此游戏总是使用 " + u.name, null).value("此后启动此游戏将跳过此询问")
                 .toggle(c, always, (b, on) -> { Feel.toggled(b, on); always = on; });
         s.view.setOnClickListener(v -> s.toggle.toggle());
         box.addView(s.view);
@@ -281,9 +281,9 @@ public final class WhoPlaysActivity extends Activity {
         text.addView(chips);
         card.addView(text, PUi.weight());
         col.addView(card, PUi.fill());
-        PUi.add(col, PUi.button(c, "Continue as " + u.name, PUi.Kind.PRIMARY, Feel.launch(v -> play())), 12);
+        PUi.add(col, PUi.button(c, "以 " + u.name + " 继续", PUi.Kind.PRIMARY, Feel.launch(v -> play())), 12);
         LinearLayout box = PUi.add(col, PUi.listCard(c), 12);
-        PUi.Setting s = new PUi.Setting(c, "", "Always " + u.name, null).value("Skips this question and the one before games from shortcuts or frontends")
+        PUi.Setting s = new PUi.Setting(c, "", "总是使用 " + u.name, null).value("跳过此询问以及通过快捷方式或前端启动游戏前的询问")
                 .toggle(c, always, (b, on) -> { Feel.toggled(b, on); always = on; });
         s.view.setOnClickListener(v -> s.toggle.toggle());
         box.addView(s.view);

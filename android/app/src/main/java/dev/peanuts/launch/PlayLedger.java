@@ -82,12 +82,12 @@ public final class PlayLedger {
         return t;
     }
 
-    /** "Less than a minute", "42 min", "3 h 5 min", "120 h" */
+    /** "不足 1 分钟", "42 分钟", "3 小时", "3 小时 5 分钟", "120 小时" */
     public static String text(long ms) {
         long min = ms / 60_000;
-        if (min < 1) return "Less than a minute";
-        if (min < 60) return min + " min";
+        if (min < 1) return "不足 1 分钟";
+        if (min < 60) return min + " 分钟";
         long h = min / 60, m = min % 60;
-        return h >= 100 || m == 0 ? h + " h" : h + " h " + m + " min";
+        return h >= 100 || m == 0 ? h + " 小时" : h + " 小时 " + m + " 分钟";
     }
 }

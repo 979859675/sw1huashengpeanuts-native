@@ -85,7 +85,7 @@ class Source(unittest.TestCase):
         """Upstream's Prepare does not start from one version's folder (DumpLayout.versions); when it does, this message has to go"""
         dl = (UP / 'DumpLayout.java').read_text(encoding='utf-8')
         self.assertIn('a one-version folder (exefs/ at its top) has no version number: not here', dl)
-        self.assertIn('This folder holds one version\'s files. Pick the folder above it, the one that holds a folder named base.', dl)
+        self.assertIn('此文件夹仅包含单个版本的文件。请选择其上级目录（即包含 base 文件夹的那一层）。', dl)
 
 
 if __name__ == '__main__':

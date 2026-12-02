@@ -18,8 +18,8 @@ TEST = APP / 'jvmtest/java/dev/peanuts/users/NameHintJvmTest.java'
 class Wiring(unittest.TestCase):
     def test_both_dialogs_have_the_hint(self):
         p = PAGE.read_text(encoding='utf-8')
-        self.assertIn('name("Add a user", "",', p)
-        self.assertIn('name("Rename", u.name,', p)
+        self.assertIn('name("添加用户", "",', p)
+        self.assertIn('name("重命名", u.name,', p)
         self.assertIn('private void name(String title, String initial, java.util.function.Consumer<String> done) { nameDialog(a, title, initial, done).show(); }', p)
         self.assertIn('count.setText(NameHint.count(s.toString()));', p)   # P9: the counter follows the field
         self.assertIn('PUi.add(box, PUi.small(a, NameHint.SEEN), 8);', p)

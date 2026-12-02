@@ -47,7 +47,7 @@ public final class GamePagePort {
             java.util.List<Recommend.State> st = Prefs.recStates(a, g.titleId);
             if (Recommend.line(st, (s, v) -> Prefs.recCardName(a, g.titleId, s, v)) != null) f.recommended = Recommend.changedCount(st) == 0;
         }
-        f.savesLine = UserSaves.several(a, g) ? UserSaves.saveOf(a, g, "save").replace(" of " + g.name, "") : null;
+        f.savesLine = UserSaves.several(a, g) ? UserSaves.saveOf(a, g, "存档").replace(" 的 " + g.name + " ", " 的") : null;
         f.meta = done -> GameMeta.loadControl(new File(g.gameDir), Edition.control(a, g), m -> done.meta(m.icon, m.version, m.publisher));
         f.sheet = dev.peanuts.ui.GameSheet.forPage(a, g.titleId, g.name);   // PEANUTS: its Build area
         String area = dev.peanuts.ui.GamePage.area(g.titleId);

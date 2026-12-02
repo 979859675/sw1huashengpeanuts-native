@@ -17,8 +17,8 @@ final class DrsSlider {
     private DrsSlider() {}
 
     private static int pos(int index) { return Prefs.DRS.length - 1 - index; }   // slider position: 0 = the smallest size
-    /** The title with the range appended: "Dynamic resolution: 40% to 100%", "Dynamic resolution: Off (native size)" */
-    static String title(int index) { return "Dynamic resolution: " + Prefs.DRS_NAMES[index] + (index == 0 ? " (native size)" : " to 100%"); }
+    /** The title with the range appended: "动态分辨率：40% 至 100%", "动态分辨率：关闭（原生分辨率）" */
+    static String title(int index) { return "动态分辨率：" + Prefs.DRS_NAMES[index] + (index == 0 ? "（原生分辨率）" : " 至 100%"); }
 
     /** A slider set to index; title(i) goes to setTitle at each step, onChange(index) at each step the user makes */
     static LinearLayout view(Context c, int index, Consumer<String> setTitle, IntConsumer onChange) {
@@ -57,7 +57,7 @@ final class DrsSlider {
         box.addView(slider);
         CheckBox d = dflt;
         dlg[0] = new PadFocus.Builder(c).setTitle(title(index) + suffix).setView(box)
-                .setPositiveButton("OK", (x, w) -> { set.accept(d != null && d.isChecked() ? null : cur[0]); done.run(); })
-                .setNegativeButton("Cancel", null).show();
+                .setPositiveButton("确定", (x, w) -> { set.accept(d != null && d.isChecked() ? null : cur[0]); done.run(); })
+                .setNegativeButton("取消", null).show();
     }
 }

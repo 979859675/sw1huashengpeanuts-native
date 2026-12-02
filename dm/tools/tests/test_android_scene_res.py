@@ -74,7 +74,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('SceneRes.overlay(scenes, pack.scenes, packDir, sceneName)', act)
         self.assertLess(act.index('SceneRes.envLine(ov)'), act.index('env.addAll(user);'), "the player's own DM_ROMFS_OVERLAY line comes later and wins")
         gs = (SRC / 'GameSettings.java').read_text(encoding='utf-8')
-        self.assertIn('"3D scene", v -> scene(a, g, again)', gs); self.assertIn('.sub()', gs, 'under Resolution in Advanced')
+        self.assertIn('"3D 场景", v -> scene(a, g, again)', gs); self.assertIn('.sub()', gs, 'under Resolution in Advanced')
         self.assertIn('"scene_res"', (SRC / 'Prefs.java').read_text(encoding='utf-8').split('GAME_SETTINGS')[1].split(';')[0], 'Reset to defaults forgets it')
         self.assertIn("('scene_res', f'{n}\\t{p}')", (REPO / 'scripts/pack_android.py').read_text(encoding='utf-8'))
 

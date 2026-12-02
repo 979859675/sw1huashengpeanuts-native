@@ -69,10 +69,10 @@ final class UserPicker {
         List<Integer> idx = new ArrayList<>(); List<String> labels = new ArrayList<>();
         for (int i = 0; i < r.names.length && i < r.offered.length; i++) {
             if (r.offered[i] == 0) continue;
-            idx.add(i); labels.add(r.names[i] + (i == r.def ? "  ·  current" : ""));
+            idx.add(i); labels.add(r.names[i] + (i == r.def ? "  ·  当前用户" : ""));
         }
-        AlertDialog d = new PadFocus.Builder(a).setTitle("Select a user").setItems(labels.toArray(new String[0]), (x, w) -> finish(r, idx.get(w)))
-                .setNegativeButton("Cancel", (x, w) -> finish(r, -1)).setCancelable(true).create();
+        AlertDialog d = new PadFocus.Builder(a).setTitle("选择用户").setItems(labels.toArray(new String[0]), (x, w) -> finish(r, idx.get(w)))
+                .setNegativeButton("取消", (x, w) -> finish(r, -1)).setCancelable(true).create();
         d.setCanceledOnTouchOutside(false);
         d.setOnCancelListener(x -> finish(r, -1));   // Back
         r.dialog = d;

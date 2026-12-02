@@ -25,18 +25,18 @@ public final class FolderKind {
         default void removing(Activity a, String path, Runnable remove) { remove.run(); }
         /** The folder's line under its path in Settings, or null for the path alone */
         default CharSequence state(Context c, String path) { return null; }
-        /** The word on the folder sheet's remove button */
-        default String removeLabel() { return "Remove"; }
-        /** What the folder sheet says of its remove button, under the folder */
-        default CharSequence removeNote() { return "Remove takes the folder off the list. The files in it stay where they are."; }
-        /** What the folder sheet says about the folder, under its path; null for the kind's own line */
+        /** 删除按钮的文案 */
+        default String removeLabel() { return "移除"; }
+        /** 文件夹详情弹窗中删除按钮下方的说明 */
+        default CharSequence removeNote() { return "移除只会将该文件夹从列表中去掉，其中的文件会保留在原位。"; }
+        /** 文件夹详情弹窗中路径下方的补充说明；返回 null 时使用该类型的默认说明 */
         default CharSequence sheetLine(Context c, String path) { return null; }
-        /** Settings › Library built its rows: refresh redraws them, for a kind whose state line changes by itself (a folder it fills in the background) */
+        /** 设置 › 游戏库 构建行后触发：当文件夹状态会后台更新时，可通过 refresh 刷新 */
         default void rows(Activity a, Runnable refresh) {}
-        /** The launcher is in front again (LibrarySettings.resume: back from Android's All files access page, say) */
+        /** 返回前台时触发（例如从系统“所有文件访问权限”页面返回） */
         default void resumed(Activity a) {}
-        /** Why the app asks for All files access after the folder was picked without it */
-        default CharSequence accessNeed(String path) { return "The app needs All files access to read " + path + ". Allow it, then come back."; }
+        /** 选取文件夹后若缺少权限，请求“所有文件访问权限”时的说明 */
+        default CharSequence accessNeed(String path) { return "应用需要“所有文件访问权限”才能读取 " + path + "。请开启权限后返回。"; }
     }
 
     /** No hooks: the list is all there is */

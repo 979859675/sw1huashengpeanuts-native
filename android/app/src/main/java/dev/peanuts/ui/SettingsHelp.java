@@ -5,15 +5,13 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * What each row of Settings does and its app default, for the bottom screen's explanation of the row the focus is on (SettingsPage, BottomPanel's
- * explanation page). Keyed by the row's title as Settings builds it (SettingsSections has the same titles). The default is the words the row's value
- * shows on a fresh install; null for a row that opens a page or does something (Rescan, Share log), and for a default that depends on the device.
- * Plain Java, no Android: peanuts/tests/test_settings_explain.py runs SettingsHelpJvmTest on it.
+ * 每一项设置的详细说明及应用默认值，用于在副屏上向玩家解释当前焦点所在的设置项（SettingsPage）。
+ * 请勿在本文件字符串中出现 ·、•、 - 、–、—、!、DM_ 或 env（SettingsHelpJvmTest 校验规则）。
  */
 public final class SettingsHelp {
     private SettingsHelp() {}
 
-    /** A row's explanation and its default (null: none to name) */
+    /** 设置项说明及默认值（无默认值时为 null） */
     public static final class Help {
         public final String text, deflt;
         Help(String text, String deflt) { this.text = text; this.deflt = deflt; }
@@ -25,105 +23,102 @@ public final class SettingsHelp {
 
     static {
         Map<String, Help> m = new HashMap<>();
-        // Library
-        put(m, "Game folder", "A folder the app looks in for your games: NSP, NSZ, XCI and XCZ files, .nup files and dump folders. Everything inside shows on Home. Open it to remove it from the list; its files stay where they are.", null);
-        put(m, "Update and DLC folder", "A folder with game updates and DLC as NSP or NSZ files, matched to their games by title ID. Open it to remove it from the list; its files stay where they are.", null);
-        put(m, "Build folder", "Where new builds are written, on the phone or on an SD card. The first folder is the default, and a game page can pick another.", null);
-        put(m, "Frontend pictures", "The folder where your frontend, such as ES-DE or Cocoon, keeps the covers and pictures it scraped. Each game takes its cover and banner from there, and Game options › Pictures can still choose others. The app only reads the folder.", null);
-        put(m, "Frontend folder", "A folder for frontends such as Cocoon. Each game ready to play gets a small file here, named after the game, that starts it. The app keeps the files current and changes only its own. Open it to turn it off.", null);
-        put(m, "Add folder", "Adds a folder with games, with updates and DLC, for builds, with your frontend's pictures, or for a frontend: it asks what is in it, then opens the folder picker. Add several in a row, on the phone and on an SD card.", null);
-        put(m, "Folders", "One game's folders: where its game files, its pack and its saves are. With more than one game, it asks which game first.", null);
-        put(m, "Rescan", "Reads the folders again, for games you added or removed while the app was open.", null);
-        put(m, "Load NSP / XCI directly", "Builds and plays uncompressed NSP and XCI files directly without creating a .nup copy. Saves gigabytes of storage, but the original files must stay where they are and your keys must stay in the app at every start. NSZ and XCZ files still import to .nup.", "Off");
-        put(m, "Free up space", "Deletes the original dump of a game that is built already. The game keeps playing from its build. Keep the original while a later update may come: an update needs it.", null);
-        put(m, "Storage", "Finds leftovers and old files the app no longer needs, and removes the ones you tick. Saves are never listed.", null);
-        put(m, "Played", "The time you played every game in this app, counted only while a game runs. Each game's own time is on its page and on the second screen's card.", null);
-        put(m, "Only while charging", "A new build starts only while the phone charges. A build that runs goes on when the phone is unplugged; the next one waits for the charger.", "Off");
-        put(m, "Overnight", "New builds start only from 23:00 to 7:00. A build that runs at 7:00 goes on; the next one waits for the night. On Android 14 and newer it asks once for Alarms & reminders, so the builds start on time.", "Off");
-        // Console
-        put(m, "Keys", "Your console's prod.keys. The app needs them to read inside NSP and XCI files and to build a game. They stay inside the app.", null);
-        put(m, "Firmware", "Your console's firmware, from a folder or a .zip. The app takes its fonts and Mii parts from it. Use the same version as your keys.", null);
-        put(m, "Time of day", "The clock a game sees from its next start.", "The phone's clock");
-        // Graphics
-        put(m, "GPU driver", "The Vulkan driver games run on: the phone's own, or one you installed. A game can have its own.", "System");
-        put(m, "Console mode", "Docked draws as on a TV, up to 1080p. Handheld draws as on the Switch's own screen, up to 720p, which is lighter. Unset, each game uses its own mode.", "Each game's own");
-        put(m, "Resolution", "The size games with a choice of their own draw at.", "Phone 1080p");
-        put(m, "Resolution scale", "Draws the game's picture at a multiple of the size the game asks for. Above 1x is sharper and needs more of the GPU, below 1x is lighter. From the next start.", "1x");
-        put(m, "Upscaler", "How the game's picture is scaled up to the screen. FSR and SGSR also sharpen it, the plain filters only scale.", "SGSR 1");
-        put(m, "FSR sharpness", "How strongly FSR sharpens the picture. Higher is crisper and can show hard edges.", "Default");
-        put(m, "CRT filter", "Draws the picture as a CRT shows it: scanlines, and for the CRT looks an aperture-grille mask and a vignette, curved as well. A game can have its own, and the quick menu changes it live.", "Off");
-        put(m, "Dynamic resolution", "Lets a game draw smaller while a scene is heavy, so its frame rate holds.", "40%");
-        put(m, "Frame rate cap", "The highest frame rate games run at. A lower cap saves battery and keeps the device cooler.", "60 fps");
-        put(m, "Frame generation", "Draws frames between the game's own, for smoother motion with a little more input delay. Needs Lossless.dll.", "Off");
-        put(m, "Use fast cores", "Keeps the game's busiest threads off the small cores of the processor. Faster, and a little warmer.", "Off");
-        put(m, "Overlay", "Shows the frame rate and other values over the game. Tap the row to pick what it shows.", "On");
-        // Controls
-        put(m, "Button mapping", "Which button of your controller presses which Switch button. A game can have its own.", null);
-        put(m, "On-screen controls", "When the touch controls show over the game.", "Auto");
-        put(m, "Show / hide button", "The small button at the top centre of the game that hides the on-screen controls.", "On");
-        put(m, "Controller: in-game panel", "How a controller opens the in-game menus: pressed, the game menu; held, the quick menu. By touch, swipe in from the left edge for the game menu or from the right edge for the quick menu.", "Home, or hold − and +");
-        put(m, "Quick menu button", "A button of your own that opens the quick menu in a game at once. Home (on the AYN Thor: Back) still opens the game menu, and held the quick menu.", "Not set");
-        put(m, "Rumble", "Lets games rumble the controller, or the phone when no controller is connected.", "On");
-        // Screens
-        put(m, "Bottom screen", "On a device with a second screen: the game you are on, with Play and its page, while you are in the app. Off leaves that screen to Android.", "On");
-        put(m, "Games without a companion", "What the second screen shows while you play a game that has no companion: Android's own screen, the game's live stats, or its cover. The stats page's gear picks what it shows and its OLED guards.", "Stats");
-        put(m, "Swap screens", "Starts games on the other screen and the companion on this one, for a clip-on top screen. From the next game start.", "Off");
-        put(m, "Dual-screen companions", "Dual-screen companions are pages made for one game that show while you play, like its map, items or stats: on a second screen, beside the game or from the in-game menu. Install, update or remove them here, also from a .dsmod.zip file without the internet.", null);
-        put(m, "Companion beside the game", "On a device with one screen, while a controller is connected, the game and its companion share the screen: the game at the left or on top, the companion beside it. Arrange screens in the in-game menu moves and resizes them. Without a controller the touch controls need the whole screen, so the game keeps it.", "On");
-        put(m, "Companion on a TV", "While you play on this device, a TV or monitor connected by cable or wireless shows the game's companion. With Play on the TV the game goes to the TV, and its companion stays on this device.", "Off");
-        put(m, "TV and monitors", "What a connected TV or monitor shows. System leaves it to Android and the device, as for any app. Play on the TV starts a game full screen there, and the screen it left goes black.", "System");
-        put(m, "Screen rotation", "Whether a game keeps the screen in landscape, or turns with the phone.", "Landscape");
-        put(m, "Keep the screen on while preparing", "Keeps the screen on while Home shows a game being prepared. Some phones stop a job once the screen goes off.", "On");
-        // Users
-        put(m, "Users", "The console's users, each with saves of their own, and the one games start with.", "Player");
-        put(m, "Miis", "Make Miis of your own. Games that ask for a Mii list them as the console's.", null);
-        put(m, "amiibo", "Lets games find your amiibo on Peanuts' own stand, no figure or keys needed. Off, a game finds no amiibo, as before. A game's own amiibo switch in its Game options comes first. From the next start.", "Off");
-        put(m, "amiibo pictures", "Turning this on downloads each amiibo's picture from AmiiboAPI on GitHub (raw.githubusercontent.com) when a page shows it, while amiibo is on, and keeps it on this device. Off, the app downloads nothing for amiibo and shows its own card.", "Off");
-        // App
-        put(m, "Home view", "How Home shows your games: Grid, Row, Compact, Carousel or Covers. The View button on Home switches it too; hold it to choose.", "Grid");
-        put(m, "Haptics", "The app's touch feedback. System follows Android's setting, Off turns the app's own feedback off.", "System");
-        put(m, "Theme", "How the app looks: its background and its colours, on both screens. Games never change.", "Classic");
-        put(m, "Motion", "The app's animations and the moving backgrounds. System follows Android's setting, Reduced keeps fades and progress only.", "System");
-        put(m, "Sounds", "Soft sounds for each step, choice and Play, in the app and in the in-game menus. Silent when Android's touch sounds are off or the phone is on silent.", "Off");
-        put(m, "Pop-ups", "Short messages over the game, like when the second screen hides or comes back. Off shows none.", "On");
-        put(m, "Pop-up place", "Where pop-ups show. At the top they come down from the top edge, at the bottom left and right they slide in from that side. More stack away from the edge, the newest nearest it.", "Top center");
-        put(m, "Pop-up time", "How long a pop-up stays before it goes. With TalkBack on, as long as Android's accessibility timeout asks.", "3 seconds");
-        put(m, "Pop-up size", "The size of a pop-up's text, and with it the pop-up.", "Normal");
-        put(m, "Pop-ups at once", "How many pop-ups show at the same time. The others wait their turn.", "Up to four");
-        put(m, "Pop-up sound", "The menus' soft open sound when a pop-up comes. Only while Sounds is on.", "On");
-        put(m, "Mods tab", "The quick menu's Cheats and Mods tabs: the game's cheats and mods while it runs, each tab when the game has some. A game's own Mods & Cheats page can hide them for that game.", "On");
-        put(m, "App update", "A newer version of the app: what it brings, the download and the installation. Games, builds, saves, mods and settings stay.", null);
-        put(m, "Check for updates", "Looks for a newer version of the app on GitHub.", null);
-        put(m, "Changelog", "What the version of the app you have brought. It comes from the app's releases on GitHub once and is kept, so it shows without internet after that.", null);
-        put(m, "Build kits", "A game's build kit holds its shader list and fixes. The app downloads it from its releases on GitHub to build the game, and keeps it. Ready ahead, a build starts at once and works without internet.", "For my games");
-        put(m, "Mod kits", "A mod kit converts a whole mod, such as CTGP Deluxe, for your version of the game. The app brings mod kits. With downloads on, it looks for newer ones in its releases on GitHub, and an installed mod changes only when you update it in the game's Mods & Cheats.", "Off");
-        put(m, "Smooth Experience", "A game starts and plays without technical details: a peanut and the game's cover instead of log lines, and no notices about graphics work over the game. The parts show under it while it is on. The logs keep every detail.", "Off");
-        put(m, "Start screen", "Part of Smooth Experience: the game's cover and a peanut instead of log lines, until the game shows.", "On");
-        put(m, "Preparing graphics notice", "Part of Smooth Experience: no notice while a game makes graphics in the background. On a first run parts of the picture may be missing for a moment.", "On");
-        put(m, "Graphics driver notice", "Part of Smooth Experience: no notice when the graphics driver left out parts of the picture.", "On");
-        put(m, "Play with other apps' sound", "Off, starting a game pauses music or a video, as most games do. On, they keep playing beside the game, a video in picture-in-picture too, and a phone call still pauses the game's sound. From the next game start.", "Off");
-        // Help
-        put(m, "Readiness check", "Checks whether this device can run your games: Android, memory, file access, the GPU and its driver, and each game's needs.", null);
-        put(m, "Graphics self-test", "Draws a test picture for a few seconds, with no game, and says whether the GPU and its driver passed.", null);
-        put(m, "Questions and answers", "Answers to common questions, and what to try when something fails. Opens the browser.", null);
-        put(m, "Share log", "Sends the newest log of a game run or of a build, for a bug report.", null);
-        // Developer
-        put(m, "Advanced", "Every switch the app's host offers, by area, with a search. Each starts at Auto, which writes nothing.", "Auto");
-        put(m, "Tester settings", "Shows the rows made for testing in a game's settings: advanced resolution, Upscaler and Dynamic resolution.", "Off");
-        put(m, "ADB control (debug)", "Lets adb commands add games, start Prepare and install GPU drivers. Turn it on only while you use adb.", "Off");
-        put(m, "Developer view", "Shows the messages only testers need, such as an unknown switch or an ignored adb command, and the in-game menu's tool words. Off, those messages go to the log only and the in-game menu says it in plain words. On for an app installed before this version, off for a new one.", null);
+        // 游戏库
+        put(m, "游戏文件夹", "应用从这些文件夹查找游戏，支持 NSP、NSZ、XCI、XCZ、.nup 文件及解包目录，所有找到的游戏都会列在主页。点击某项可将其从列表移除，原文件会完好保留。", null);
+        put(m, "更新与 DLC 文件夹", "存放 NSP 或 NSZ 格式游戏更新和 DLC 的文件夹，应用会按 Title ID 自动匹配游戏。点击某项可将其从列表移除，原文件会保留。", null);
+        put(m, "构建文件夹", "新构建生成文件的存放位置，可设在手机存储或 SD 卡中。排在第一位的文件夹为默认输出路径，各游戏页面也可单独更改。", null);
+        put(m, "前端图片文件夹", "存放 ES-DE、Cocoon 等前端所刮削封面与图片的文件夹。每个游戏会从中读取封面和横幅，游戏选项中的图片设置仍可覆盖，应用只读不改。", null);
+        put(m, "前端导出文件夹", "面向 Cocoon 等前端的入口文件目录。每个可游玩的游戏都会生成对应名称的小型入口文件用于启动，应用仅维护自身创建的文件，点击可关闭该功能。", null);
+        put(m, "添加文件夹", "新增游戏、更新与 DLC、构建输出、前端图片或前端导出文件夹。选择文件夹类型后将打开系统目录选择器，支持在手机和 SD 卡上连续添加多个目录。", null);
+        put(m, "文件目录", "查看并管理单个游戏的游戏本体、构建包和存档所在目录。若库中存在多个游戏，点击后会先让你选择对应游戏。", null);
+        put(m, "重新扫描", "重新扫描所有已添加文件夹，用于发现应用运行期间新放入或已移除的游戏文件。", null);
+        put(m, "直接加载 NSP / XCI", "直接构建并运行未压缩的 NSP 与 XCI 文件，无需先导入生成 .nup 副本，可节省数 GB 空间；原文件需保留且每次启动必须有密钥。NSZ 与 XCZ 仍会导入为 .nup。", "已关闭");
+        put(m, "释放空间", "删除已完成构建的游戏对应的原始转储或安装包，删除后仍可从构建包直接游玩。如果日后还需打新版本更新补丁，建议保留原始文件。", null);
+        put(m, "存储清理", "扫描应用中不再需要的临时文件或旧版本残留文件，勾选即可安全移除。你的游戏存档永远不会被列出或删除。", null);
+        put(m, "累计游玩", "统计你在本应用中游玩所有游戏的累计时长，仅在实际游玩过程中计时，不含构建时间。单个游戏的游玩统计可在各自详情页或副屏查看。", null);
+        put(m, "仅在充电时构建", "开启后，队列中的新构建任务只会在手机接入电源充电时开始。正在运行中的构建任务即使拔掉电源线仍会继续完成。", "已关闭");
+        put(m, "夜间自动构建", "开启后，队列中的新构建仅在夜间 23:00 至次日 7:00 之间启动。Android 14 及以上系统会请求一次闹钟与提醒权限，以确保任务能准时唤醒执行。", "已关闭");
+        // 主机
+        put(m, "密钥", "来自你本人主机的 prod.keys 密钥文件。应用需要用它解密读取 NSP 与 XCI 中的数据并完成构建，文件仅保存在本机应用私有目录中。", null);
+        put(m, "固件", "来自你本人主机的系统固件（支持已解包文件夹或完整 .zip 压缩包）。应用会从中提取共享字体和 Mii 模型，请确保固件与密钥版本一致。", null);
+        put(m, "主机时间", "设置游戏下次启动时所读取到的系统日期与时间，可用于依赖昼夜变化的游戏中。", "跟随手机时钟");
+        // 图形
+        put(m, "GPU 驱动", "全局默认使用的 Vulkan 驱动，可选设备自带系统驱动或自行安装的第三方驱动。每个游戏也可在其详情页单独选用其他驱动。", "系统驱动");
+        put(m, "主机模式", "底座模式最高按 1080p 电视画面运行，掌机模式最高按 720p 渲染且更省 GPU。若选择各游戏默认，则会按各自配置决定。", "各游戏默认");
+        put(m, "分辨率", "对提供独立分辨率档位的游戏生效，决定其默认输出画面尺寸。", "手机 1080p");
+        put(m, "分辨率缩放", "按指定倍率放大或缩小游戏内部渲染目标分辨率。高于 1x 更清晰但 GPU 负载明显增加，低于 1x 更省性能，将在下次启动游戏时生效。", "1x");
+        put(m, "超分缩放", "将游戏画面放大至屏幕显示尺寸的方式。FSR 与 SGSR 兼具清晰锐化效果，传统插值滤镜仅作平滑放大。", "SGSR 1");
+        put(m, "FSR 锐度", "控制 FSR 缩放后的细节锐化强度。数值越高轮廓越锐利，但过高也可能出现边缘锯齿感。", "默认");
+        put(m, "CRT 滤镜", "为画面叠加复古 CRT 显示器风格：包含扫描线，开启完整样式时还会添加栅格遮罩、屏幕曲面与暗角。支持为游戏单独设置或在快捷菜单实时切换。", "已关闭");
+        put(m, "动态分辨率", "当场景负载较高时允许游戏动态缩小渲染比例，从而尽量稳住帧率。", "40%");
+        put(m, "帧率上限", "限制所有游戏运行时的最高帧率。适当降低帧率上限有助于减少发热并延长设备续航。", "60 fps");
+        put(m, "帧生成", "在游戏原有帧之间额外生成过渡画面，让视觉移动更顺滑，但会略微增加操作延迟。需自行配置 Lossless.dll。", "已关闭");
+        put(m, "使用大核", "尽量将游戏与渲染中的高负载线程调度至处理器大核运行。可提升运行流畅度，但设备功耗与温度也会相应升高。", "已关闭");
+        put(m, "性能监控浮窗", "在游戏界面显示实时帧率、温度、CPU 及内存等信息。点击此项可详细定制显示的内容与布局样式。", "已开启");
+        // 控制
+        put(m, "按键映射", "自定义外接或内置手柄按键与 Switch 按键的对应关系。各游戏也可在其页面单独配置映射方案。", null);
+        put(m, "屏幕虚拟按键", "控制在游戏过程中何时在屏幕上显示虚拟触控按键。", "自动");
+        put(m, "显示/隐藏按钮", "游戏屏幕顶部中央用于快速显示或隐藏虚拟按键的小按钮。", "已开启");
+        put(m, "手柄呼出游戏内面板", "设置手柄如何呼出游戏内菜单：短按呼出游戏菜单，长按呼出快捷菜单。触屏游玩时可从左侧或右侧屏幕边缘向内滑动打开对应菜单。", "Home 键，或长按减号与加号");
+        put(m, "快捷菜单按键", "指定一个专属手柄按键（如背键）用于一键打开快捷菜单，原 Home 键与长按操作保持不变。", "未设置");
+        put(m, "震动", "允许游戏触发手柄马达震动；未连接手柄时则会调用手机本体的线性马达。", "已开启");
+        // 屏幕
+        put(m, "副屏显示", "在双屏设备上，于应用界面期间在副屏展示当前选中游戏的封面、快速启动及参数面板。关闭后副屏将交由系统桌面使用。", "已开启");
+        put(m, "无伴侣游戏副屏显示", "游玩没有专属伴侣的游戏时副屏显示的内容：可选择交还 Android 桌面、展示实时性能统计，或显示静态游戏封面。", "性能统计");
+        put(m, "交换主副屏", "开启后游戏将在另一块屏幕启动、伴侣则显示在此屏幕，适合外接夹持式上屏的用法，将在下次启动游戏时生效。", "已关闭");
+        put(m, "双屏伴侣", "双屏伴侣是为特定游戏定制的交互页面（如地图、物品栏或状态页），可显示在副屏、同屏旁侧或游戏内菜单中。点击此处可管理、更新或从本地文件安装。", null);
+        put(m, "伴侣同屏并排显示", "在单屏设备上连接手柄游玩时，让游戏与伴侣并排共享同一屏幕，并在游戏菜单提供排布位置调整。断开手柄使用触控按键时自动恢复全屏。", "已开启");
+        put(m, "电视上显示伴侣", "在本机游玩时，通过有线或无线方式连接电视或显示器来显示游戏的伴侣页面。若同时开启了在电视上游玩，则主游戏画面移至电视，伴侣留在本机。", "已关闭");
+        put(m, "电视与显示器", "管理连接外部电视或显示器时的输出行为。系统默认会交由 Android 处理，选为在电视上游玩则会在连接时自动将游戏全屏投放到大屏。", "跟随系统");
+        put(m, "屏幕旋转", "决定游戏运行时屏幕始终锁定为横屏，还是允许随设备方向自动旋转至竖屏模式。", "横屏");
+        put(m, "准备游戏时保持屏幕常亮", "在主页显示准备或构建进度期间防止自动熄屏。部分系统在锁屏后会自动中止后台计算任务。", "已开启");
+        // 用户
+        put(m, "用户档案", "管理本机所有模拟主机玩家档案及其各自独立的存档，并可指定启动游戏时默认使用的玩家。", "玩家");
+        put(m, "Mii 形象", "自行创建并编辑专属 Mii 角色。支持 Mii 的游戏会在角色列表中读取这些自制角色。", null);
+        put(m, "amiibo", "开启后无需实体手办，游戏可通过虚拟感应台读取你添加的 amiibo。单个游戏的单独开关优先级高于此处设置，将在下次启动游戏时生效。", "已关闭");
+        put(m, "amiibo 图像", "开启后将在浏览页面且启用 amiibo 功能时从 GitHub 上的 AmiiboAPI 自动拉取 amiibo 形象图并缓存本地。关闭则仅显示应用内置卡片。", "已关闭");
+        // 应用
+        put(m, "主页视图", "选择主页游戏库的显示布局方式，包括网格、列表、紧凑、轮播和纯封面模式，也可直接长按主页右上角视图按钮切换。", "网格");
+        put(m, "触觉反馈", "控制应用界面操作的震动反馈。跟随系统将按手机全局触感设置决定，关闭则会完全停用应用自身的触觉反馈。", "跟随系统");
+        put(m, "主题", "自定义双屏启动器界面的配色风格与背景效果，不会影响游戏内实际画面色彩。", "经典");
+        put(m, "动画效果", "控制应用界面切换动效与背景飘动效果。选择减弱动效时仅保留平滑淡入淡出和进度条动画。", "跟随系统");
+        put(m, "界面音效", "为界面操作、切换选择以及点击开始游玩添加轻量提示音效。当手机处于静音或系统关闭触摸提示音时自动静音。", "已关闭");
+        put(m, "弹窗通知", "在游戏过程中显示非打扰式提示卡片，例如切换副屏隐藏或显示时的反馈。关闭后不再弹出任何通知。", "已开启");
+        put(m, "弹窗位置", "设定游戏内弹窗出现的位置，顶部位置从上边缘滑入，底部左右从侧边滑入，多条弹窗会按最新靠近边缘依次排列。", "顶部居中");
+        put(m, "弹窗停留时间", "控制每条弹窗保留在屏幕上的时长。系统开启无障碍读屏功能时，会自动延长至符合读屏要求的停留时间。", "3 秒");
+        put(m, "弹窗大小", "调整游戏内弹窗卡片的文字与整体显示大小，适配不同屏幕尺寸。", "标准");
+        put(m, "同时显示数量", "限制同屏幕最多同时展示的弹窗条数，超出部分会排队依次显现。", "最多 4 条");
+        put(m, "弹窗音效", "控制游戏内弹窗显现时是否播放轻柔提示音，仅在“界面音效”开启时有效。", "已开启");
+        put(m, "模组标签页", "控制快捷菜单中是否显示该游戏可用的金手指和模组标签页。单个游戏的模组详情页中也可单独设定是否隐藏。", "已开启");
+        put(m, "应用更新", "查看发现的新版本应用更新详情、下载安装包并升级。你的游戏、构建包、存档、模组与设置均会被完整保留。", null);
+        put(m, "检查更新", "主动联网向 GitHub 检查是否有新版本应用发布。", null);
+        put(m, "更新日志", "查看当前所安装版本的更新说明内容。获取一次后即缓存于本地，之后无需联网也能随时阅读。", null);
+        put(m, "构建套件", "游戏构建套件包含各游戏所需的着色器清单与适配补丁。提前预下载至本地后，构建游戏无需等待即可瞬间启动，无网络也能照常构建。", "仅限我的游戏");
+        put(m, "模组套件", "模组套件可将诸如 CTGP Deluxe 等完整大型模组自动适配转换至你的游戏版本。开启自动检查后将在后台检索新版套件，已安装模组仅在你手动更新时变动。", "已关闭");
+        put(m, "纯净体验", "像实机一样安静地启动和游玩游戏：隐藏启动日志与画面上的编译警告，替换为游戏封面和花生动画；具体日志仍会正常保存以供排查。", "已关闭");
+        put(m, "启动画面", "纯净体验的子开关：在游戏画面就绪前显示游戏封面与花生加载画面，替代日志输出。", "已开启");
+        put(m, "着色器准备提示", "纯净体验的子开关：隐藏后台编译图形管线时的屏幕提示。首次启动时部分场景可能短暂缺少物件。", "已开启");
+        put(m, "显卡驱动提示", "纯净体验的子开关：隐藏当显卡驱动跳过部分图形绘制时所弹出的提示信息。", "已开启");
+        put(m, "允许与其他应用同时发声", "关闭时启动游戏会自动暂停后台音乐或视频；开启后允许游戏与画中画视频或背景音乐同时混音播放，来电仍会正常中断声音。", "已关闭");
+        // 帮助
+        put(m, "兼容性检查", "检测当前设备软硬件能否满足各个游戏运行需求，包括系统版本、运行内存、文件访问权限、GPU 与驱动特性。", null);
+        put(m, "图形自检", "无需任何游戏，直接绘制一段测试图形画面以快速验证当前 GPU 与驱动程序是否工作正常。", null);
+        put(m, "常见问题", "在浏览器中打开常见问题解答与常见故障排查指南页面，获取常见报错的处理方式。", null);
+        put(m, "分享日志", "将最近一次游戏运行或游戏构建生成的详细日志打包分享，方便提交错误反馈。", null);
+        // 开发者
+        put(m, "高级开关", "按模块分类列举宿主提供的所有底层开关选项，支持关键词搜索。所有选项默认处于自动状态。", "自动");
+        put(m, "测试人员设置", "在游戏详情页中展示仅供测试人员调试的细粒度选项，如分辨率拆分开关、超分缩放和动态分辨率等。", "已关闭");
+        put(m, "ADB 调试控制", "开启后允许通过 adb 命令直接添加游戏、启动构建或安装 GPU 驱动。日常请保持关闭，仅在需要使用 adb 调试时临时打开。", "已关闭");
+        put(m, "开发者视图", "显示面向测试人员的报错吐司提示以及游戏内菜单的技术说明。关闭后这些提示仅保留在日志中，菜单改用通俗说明。", null);
         ALL = Collections.unmodifiableMap(m);
     }
 
-    /** The row's help, null for a row this table does not know */
     public static Help of(String title) { return title == null ? null : ALL.get(title); }
 
-    /** Every title with help, for the test */
     static java.util.Set<String> titles() { return ALL.keySet(); }
 
-    /** The line under a row's title on the explanation: its section, and for the game defaults whose a game can override, that they are for every game */
     public static String place(SettingsSections.Section s) {
         if (s == null) return "";
-        return s.key.equals("graphics") || s.key.equals("controls") ? s.label + ", for every game" : s.label;
+        return s.key.equals("graphics") || s.key.equals("controls") ? s.label + "，适用于所有游戏" : s.label;
     }
 }

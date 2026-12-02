@@ -1,90 +1,72 @@
-# Peanuts Local: play together on the same Wi-Fi
+# Peanuts 本地联机：在同一 Wi-Fi 下一起游玩
 
-Peanuts Local lets several devices play a game's local wireless mode together, the way two Switch consoles in one room do. Each player
-has their own device, their own copy of the game and their own save. One device hosts a room, the others join it. The devices talk to
-each other directly over the Wi-Fi (or one phone's hotspot); nothing goes over the internet and no account or server is involved.
+Peanuts 本地联机可让多台设备一起游玩游戏的本地无线联机模式，就像在同一房间内使用两台 Switch 主机一样。每位玩家都使用各自的设备、自己的游戏副本和自己的存档。由一台设备创建房间，其他设备加入。设备之间直接通过同一 Wi-Fi（或某一部手机的个人热点）通信，不经过互联网，也不需要账号或服务器。
 
-It is not screen sharing: every device runs the game itself, and only the game's own network traffic goes between them.
+这并非投屏或云画面共享：每台设备都在本地独立运行游戏，设备间仅传输游戏本身的联机网络数据。
 
-Labels in bold are the words the app shows.
+加粗词条与应用程序界面中显示的文字保持一致。
 
-## What you need
+## 准备条件
 
-- Two to eight devices that each run the game well on their own.
-- The same game version on every device: the same base game and the same update, each built from its owner's own dump.
-- The same mods, cheats and game variants (for example a 60 fps variant) on every device, or none on all of them. A device with
-  different ones cannot join.
-- All devices on the **same Wi-Fi**. Some networks keep devices apart (guest and public Wi-Fi often do); then turn on one phone's
-  hotspot and connect the other devices to it.
-- Each player's name: it is the name of the user you play as (Settings › **Users**), the same name the game shows above your kart or
-  in its lobbies; Peanuts does not ask for another one. **Change** on the host page renames that user. Switch games show up to 10
-  characters.
+- 2 至 8 台能够各自流畅运行该游戏的设备。
+- 每台设备上的游戏版本必须一致：相同的基础游戏与相同的更新补丁，各自从机主自己的转储文件构建而来。
+- 每台设备启用相同的 Mod、金手指及游戏变体（例如 60 fps 变体），或全部都不启用。配置不一致的设备无法加入。
+- 所有设备连接到同一 Wi-Fi。部分网络（常见于访客 Wi-Fi 和公共 Wi-Fi）会隔离设备；此时可开启一部手机的个人热点，让其他设备连接该热点。
+- 每位玩家的名称：游戏会使用你当前游玩用户的名称（设置 › **Users**），即游戏中赛车上方或大厅里显示的名字，Peanuts 不会另行询问。在创建房间页面点击**更改**即可重命名该用户。Switch 游戏最多可显示 10 个字符。
 
-## Which games
+## 支持哪些游戏
 
-A game gets a **Peanuts Local** tile on its page, after Graphics, Saves and the others, when its own code uses the console's local
-wireless (nn::ldn). The tile opens **Play together**, which says **Tested** for games that were played this way, and **Not tested yet**
-for the others.
+当游戏自身代码使用了主机的本地无线功能（nn::ldn）时，其游戏详情页（在“图像”、“存档”等瓷贴之后）会出现**Peanuts 本地联机**瓷贴。点击该瓷贴会打开**一起游玩**面板，已完成双机联机验证的游戏会标注**已实测**，其余标注**尚未测试**。
 
-| Game | Version | State |
+| 游戏 | 版本 | 状态 |
 |---|---|---|
-| Mario Kart 8 Deluxe | 4.0.1 | Tested: two devices, a full race with each device as host once |
+| 马力欧卡丁车 8 豪华版 (Mario Kart 8 Deluxe) | 4.0.1 | 已实测：两台设备互任房主各跑完一场完整比赛 |
 
-Using local wireless in its code does not always mean a game has a local multiplayer mode; such games do not get the tile.
+代码中使用了本地无线接口并不总是代表该游戏真正包含本地多人模式；此类游戏不会显示该瓷贴。
 
-## Host a room
+## 创建房间
 
-1. On the game's page, tap **Peanuts Local**, then **Host a room**.
-2. The sheet shows your name, the **Room code** in large letters and your address in small ones. Tell the others the code if their list
-   does not show your room.
-3. Tap **Start game**.
-4. In the game, open its local play the way you would on a Switch (in Mario Kart 8 Deluxe: "Wireless Play", then "Create Room").
+1. 在游戏详情页中，点击**Peanuts 本地联机**，再点击**创建房间**。
+2. 页面会以大号字体显示**房间码**，下方以小号字体显示你的局域网地址与用户名。如果其他玩家列表中没有显示你的房间，可将房间码告知对方。
+3. 点击**启动游戏**。
+4. 进入游戏后，像在 Switch 上一样打开本地无线联机（例如在《马力欧卡丁车 8 豪华版》中依次选择“无线游玩” › “创建房间”）。
 
-Keep your screen on while others play: when the host's game stops, the room closes for everyone. Nobody should leave the game for long:
-a glance at another app is fine, but after about five seconds (another app, or the screen off) the game ends the connection and says so.
+其他人游玩期间请保持你的屏幕常亮：一旦房主的游戏停止，房间会为所有玩家关闭。任何人都不宜长时间切出游戏——短暂查看其他应用没有问题，但离开游戏画面（切到其他应用或息屏）约 5 秒后，游戏会中断连接并弹出提示。
 
-## Join a room
+## 加入房间
 
-1. Start nothing yet. On the game's page, tap **Peanuts Local**, then **Join a room**.
-2. **Rooms nearby** lists the rooms on your Wi-Fi with the host's name and how many play. Tap the host's room. A room you cannot join
-   says why: **Other version**, **Different mods**, **Other game**, **Build first**, **Full**, or **Needs a newer Peanuts** /
-   **Host needs to update Peanuts**.
-3. If the room is not in the list, type the host's **Room code** (or their address) under **Join with code or address**, then
-   **Join**.
-4. In the game, open its local play and pick the host's session, as on a Switch.
+1. 先不要启动游戏。在游戏详情页中，点击**Peanuts 本地联机**，再点击**加入房间**。
+2. 列表会显示同一 Wi-Fi 下的附近房间，包含房主名称和玩家人数。点击房主的房间即可准备加入。无法加入的房间会说明原因：**版本不同**、**Mod 不同**、**其他游戏**、**请先构建**、**已满**，或**需要更新的 Peanuts** / **房主需更新 Peanuts**。
+3. 如果列表中未出现房主的房间，可点击**通过房间码或地址加入**，输入房主的**房间码或地址**，再点击**加入**。
+4. 进入游戏后，打开本地无线联机并选择房主的会话，操作与在 Switch 上相同。
 
-If Peanuts cannot reach the room, it says **Couldn't reach the room** and offers **Try again** or **Start anyway** (the host may not
-have opened the game's room yet).
+如果 Peanuts 暂时无法连通房间，会提示**无法连接到房间**，并提供**重试**或**仍要启动**（房主可能尚未在游戏内开启房间）。
 
-## During the game: Players
+## 游戏过程中：玩家标签页
 
-The quick menu has a **Players** tab while you are in a room. It lists everyone, the host first and marked **Host**, your own row
-marked **This device**. The host also sees the room code and can **Remove** a player; that player sees **Removed by the host.** and
-can join again.
+当处于房间会话中时，快捷菜单会显示“玩家”标签页。其中会列出所有成员——房主排在首位并标有**房主**，当前设备行标有**本机**。房主还会看到房间码，并可以**移除**指定玩家；被移除的玩家会看到**已被房主移除。**，之后仍可再次加入。
 
-## When something goes wrong
+## 常见问题排查
 
-| What you see | What to do |
+| 界面提示 | 处理方式 |
 |---|---|
-| **No rooms on this Wi-Fi yet** | Check that every device is on the same Wi-Fi. Type the room code instead. If it still fails, use a phone's hotspot. |
-| **Couldn't reach the room** | The same Wi-Fi for everyone; some networks keep devices apart. A phone's hotspot works. |
-| **Other version** | Build the game from the same update on every device. |
-| **Different mods** | Turn the same mods, cheats and variants on (or off) on every device, then start again. The list's check is an estimate; the room checks again when you join. |
-| The game says the connection was lost | The host's screen went off, the host left, or the Wi-Fi dropped for about 10 seconds. Start the room again. |
-| **The room is full (8 players).** | A room holds 8 players at most. |
+| **当前 Wi-Fi 下暂无房间** | 确认所有设备处于同一 Wi-Fi 下，也可改用房间码加入；若仍无效，请改用手机热点。 |
+| **无法连接到房间** | 确认所有人位于同一 Wi-Fi；部分网络会隔离设备，使用手机热点通常可正常连接。 |
+| **版本不同** | 在每台设备上使用相同版本的更新补丁重新构建游戏。 |
+| **Mod 不同** | 在所有设备上开启（或关闭）完全相同的 Mod、金手指与变体后重新启动。列表校验为预估值，加入时游戏还会再次精确校验。 |
+| 游戏提示连接中断 | 房主设备息屏、房主退出了游戏，或 Wi-Fi 断线约 10 秒以上。请重新开启房间。 |
+| **房间已满（8 名玩家）。** | 每个房间最多可容纳 8 名玩家。 |
 
-## Limits
+## 使用限制
 
-- Wi-Fi and hotspot only; no internet play yet.
-- At most 8 players in a room.
-- Cheats you switch on or off in the quick menu after the start are not checked between the devices.
-- When the game page's **Link Play** is set for a game, it stays off for a game started from Play together.
+- 目前仅支持同一 Wi-Fi 局域网与手机热点，暂不支持互联网联机。
+- 单个房间最多支持 8 名玩家。
+- 游戏启动后在快捷菜单中临时切换的金手指状态，不会在设备间进行启动后同步校验。
+- 即使在游戏详情页设置了“联机游玩”，通过“一起游玩”启动时它也会保持关闭。
 
-## Privacy
+## 隐私说明
 
-The devices exchange only the game's local wireless traffic and a short room announcement on the Wi-Fi (the host's name, the game, its
-version and mods as a fingerprint, the player count). Nothing is sent to the internet. Run logs you share with **Share log** do not
-contain the devices' network addresses.
+设备之间仅交换游戏的本地无线网络数据以及局域网内的简短房间广播（包含房主昵称、游戏、版本与 Mod 指纹、当前玩家人数）。不会向互联网发送任何数据。通过**Share log**分享的运行日志也不包含设备的网络地址。
 
 ---
 

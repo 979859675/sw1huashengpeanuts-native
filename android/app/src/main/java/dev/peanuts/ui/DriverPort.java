@@ -129,7 +129,7 @@ final class DriverPort {
             Throwable t = e.getCause() != null ? e.getCause() : e;
             if (t instanceof IOException) throw (IOException) t;
             throw new IOException(t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName(), t);   // a damaged zip throws unchecked exceptions too
-        } catch (ReflectiveOperationException e) { throw new IOException("the app's driver installer is missing: " + e, e); }
+        } catch (ReflectiveOperationException e) { throw new IOException("缺少应用的驱动安装器：" + e, e); }
     }
 
     private static Method method(String cls, String name, Class<?>... types) throws ReflectiveOperationException {

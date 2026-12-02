@@ -160,20 +160,20 @@ class Page(unittest.TestCase):
         self.assertIn('PUi.add(body, switchRow(a), 14);', page)
         self.assertIn('Icons.tile((TextView) row.view.getChildAt(0), "amiibo")', page, 'the switch row has the stand icon (a row of its own title, which GameAreas does not know)')
         self.assertIn('AmiiboSwitch.game(a, titleId, now)', page)
-        self.assertIn('if (!AmiiboSwitch.on(c, titleId)) return "Off for this game";', page)
+        self.assertIn('if (!AmiiboSwitch.on(c, titleId)) return "此游戏已关闭";', page)
 
     def test_pictures_row(self):
         """Settings › Users › amiibo pictures: off by default (AmiiboSwitch.pictures), the row names the host"""
         ui = APP / 'main/java/dev/peanuts/ui'
         lib = (ui / 'LibrarySettings.java').read_text(encoding='utf-8')
-        row = lib[lib.index('new PUi.Setting(a, "", "amiibo pictures", null)'):]
+        row = lib[lib.index('new PUi.Setting(a, "", "amiibo 图像", null)'):]
         row = row[:row.index('card.addView(pics.view);')]
         self.assertIn('raw.githubusercontent.com', row, 'the host is named')
-        self.assertIn('"Turning this on downloads each amiibo\'s picture from AmiiboAPI on GitHub', row, 'the row says what turning it on does')
-        self.assertIn('Off: Peanuts\' own card, nothing downloaded.', row)
+        self.assertIn('"开启后会在浏览 amiibo 页面时从 GitHub 上的 AmiiboAPI', row, 'the row says what turning it on does')
+        self.assertIn('关闭后则不下载图像，直接显示应用内置卡片。', row)
         self.assertIn('dev.peanuts.amiibo.AmiiboSwitch.pictures(a, on)', row)
-        self.assertIn('new Group("amiibo", r("amiibo", "amiibo"), r("amiibo pictures", "amiibo"))', (ui / 'SettingsSections.java').read_text(encoding='utf-8'))
-        self.assertIn('put(m, "amiibo pictures",', (ui / 'SettingsHelp.java').read_text(encoding='utf-8'))
+        self.assertIn('new Group("amiibo", r("amiibo", "amiibo"), r("amiibo 图像", "amiibo"))', (ui / 'SettingsSections.java').read_text(encoding='utf-8'))
+        self.assertIn('put(m, "amiibo 图像",', (ui / 'SettingsHelp.java').read_text(encoding='utf-8'))
 
     def test_pictures_only_on_demand(self):
         """Pictures are fetched when a page shows an amiibo (AmiiboPictures.load from the page), never at start or in the background"""

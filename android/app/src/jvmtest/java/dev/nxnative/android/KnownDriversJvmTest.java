@@ -66,8 +66,8 @@ public final class KnownDriversJvmTest {
         check(KnownDrivers.find(null, null) == null && KnownDrivers.find(facts(), sysThor, (String) null) == null, "nothing to go on: none");
 
         // The texts
-        check(KnownDrivers.pickerText(b).equals("Turnip v27.0.0-R3: draws broken on this phone (striped picture, broken menus). Use another driver."), KnownDrivers.pickerText(b));
-        check(KnownDrivers.notice(b).equals("This GPU driver draws broken on this phone: the picture and the app's own screens can be striped or blink. Turnip 27.0.0-R2 or another driver works."), KnownDrivers.notice(b));
+        check(KnownDrivers.pickerText(b).equals("Turnip v27.0.0-R3：在此机型上画面渲染异常（画面出现条纹、菜单异常）。请换用其他驱动。"), KnownDrivers.pickerText(b));
+        check(KnownDrivers.notice(b).equals("该 GPU 驱动在此机型上渲染异常：画面及应用自身界面可能出现条纹或闪烁。可改用 Turnip 27.0.0-R2 或其他驱动。"), KnownDrivers.notice(b));
         String log = KnownDrivers.logLine(b, "Turnip v27.0.0-R3 (Vulkan 1.4.368)");
         check(log.startsWith("[RED] GPU driver: Turnip v27.0.0-R3 (Vulkan 1.4.368) is a known broken build") && log.contains("git-c5ef4bdfab") && log.contains("Adreno 7xx"), log);
         for (String t : new String[] {KnownDrivers.pickerText(b), KnownDrivers.notice(b), log, KnownDrivers.NOTICE_TITLE}) check(t.indexOf('—') < 0 && t.indexOf('–') < 0, "no dashes: " + t);

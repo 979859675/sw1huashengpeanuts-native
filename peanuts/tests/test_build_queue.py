@@ -146,13 +146,13 @@ class Wiring(unittest.TestCase):
         self.assertNotIn('if (BuildPipeline.running() != 0) return "A build is running now.', lib)
         self.assertIn('BuildPipeline.watch(queueChanged)', lib)
         self.assertIn('BuildPipeline.resume(a);', lib)
-        self.assertIn('"Queued, " + p', lib)
-        self.assertIn('"Build all", "Build all that need it", null, v -> act(a, Library::buildAllAsk)', lib, 'Build all in the header (the dock on a phone)')
-        self.assertIn('"Dismiss"', lib)
-        self.assertIn('"Up next"', read(APP / 'main/java/dev/peanuts/ui/BuildsPage.java'), "Up next is the Builds page's")
+        self.assertIn('"已加入队列，" + p', lib)
+        self.assertIn('"全部构建", "构建所有待处理游戏", null, v -> act(a, Library::buildAllAsk)', lib, 'Build all in the header (the dock on a phone)')
+        self.assertIn('"忽略"', lib)
+        self.assertIn('"即将构建"', read(APP / 'main/java/dev/peanuts/ui/BuildsPage.java'), "Up next is the Builds page's")
         sheet = read(APP / 'main/java/dev/peanuts/ui/GameSheet.java')
-        self.assertIn('"Add to queue"', sheet)
-        self.assertIn('"Remove from queue"', sheet)
+        self.assertIn('"加入队列"', sheet)
+        self.assertIn('"移出队列"', sheet)
         mods = read(APP / 'main/java/dev/peanuts/settings/ModsSection.java')
         self.assertIn('dev.peanuts.build.BuildPipeline.busy()', mods, 'a build with mods waits while the queue builds or waits')
 
@@ -171,7 +171,7 @@ class Wiring(unittest.TestCase):
         # changes that come before the watchers ran are told once
         self.assertIn('if (TELL.compareAndSet(false, true)) MAIN.post(', p)
         lib = read(APP / 'main/java/dev/peanuts/ui/Library.java')
-        ask = lib[lib.index('private void buildAllAnswer('):lib.index('/** "A", "A and B", "A, B and C" */')]
+        ask = lib[lib.index('private void buildAllAnswer('):lib.index('/** "A"、"A 与 B"、"A、B 与 C" */')]
         self.assertIn('int queued = startBuilds(states);', ask)
         self.assertNotIn('startBuild(st', ask, 'not one start (and one redraw of Home) a game')
         self.assertEqual(ask.count('render();'), 1, 'Home drawn once after Build all')

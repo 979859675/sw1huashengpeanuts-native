@@ -112,8 +112,8 @@ class DefaultLimit(unittest.TestCase):
         self.assertIn('List<String> to = Prefs.chosenFpsCap(this, id) ? unknownNotes : quietNotes;', act, 'a default 60 without its variant: the log line, no toast')
         self.assertIn('for (String n : quietNotes) Native.note(n);', act)
         gs = (SRC / 'GameSettings.java').read_text(encoding='utf-8')
-        self.assertIn('labels[0] = "Default (" + Prefs.paceLabel(FrameRateCaps.defaultLimit(p)) + ")"', gs)
-        self.assertNotIn('"Default (Game owned)"', gs)
+        self.assertIn('labels[0] = "默认（" + Prefs.paceLabel(FrameRateCaps.defaultLimit(p)) + "）"', gs)
+        self.assertNotIn('"默认（游戏原生）"', gs)
 
 
 @unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')

@@ -31,11 +31,11 @@ public final class PadMapJvmTest {
         check(e.target[PadMap.source("BUTTON_L2")] == 8 && !e.set[16] && !e.spec().contains("BUTTON_C"), "C unlisted: " + e.spec());
         check(e.pressedBy(0).equals("A") && e.pressedBy(9).equals("R2"), "pressedBy: " + e.pressedBy(0) + " " + e.pressedBy(9));
 
-        check(PadMap.summary("").equals("Default"), "summary default");
-        check(PadMap.summary("BUTTON_A=A,BUTTON_B=B").equals("Custom (2 buttons moved)"), PadMap.summary("BUTTON_A=A,BUTTON_B=B"));
-        check(PadMap.summary("BUTTON_A=B").equals("Custom (as the default)"), "summary unchanged");
-        check(PadMap.gameLabel(false, "").equals("As in Settings: no buttons moved") && PadMap.gameLabel(false, "BUTTON_A=A,BUTTON_B=B").equals("As in Settings: Custom (2 buttons moved)")
-              && PadMap.gameLabel(true, "").equals("Default"), "a game's row names where its mapping comes from, never Default · Default");
+        check(PadMap.summary("").equals("默认"), "summary default");
+        check(PadMap.summary("BUTTON_A=A,BUTTON_B=B").equals("自定义（已调整 2 个按键）"), PadMap.summary("BUTTON_A=A,BUTTON_B=B"));
+        check(PadMap.summary("BUTTON_A=B").equals("自定义（与默认一致）"), "summary unchanged");
+        check(PadMap.gameLabel(false, "").equals("沿用全局设置：未调整按键") && PadMap.gameLabel(false, "BUTTON_A=A,BUTTON_B=B").equals("沿用全局设置：自定义（已调整 2 个按键）")
+              && PadMap.gameLabel(true, "").equals("默认"), "a game's row names where its mapping comes from, never Default · Default");
         System.out.println("ok");
     }
 }

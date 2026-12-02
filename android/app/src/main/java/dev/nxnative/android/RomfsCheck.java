@@ -51,9 +51,9 @@ final class RomfsCheck {
             String found = text == null ? "missing" : "line " + line + " is \"" + (text.length() > 48 ? text.substring(0, 48) + "…" : text) + "\"";
             String want = main ? "main's build ID " + mainId.substring(0, Math.min(16, mainId.length())) + "…" : "\"" + c[2] + "\"";
             String shown = prof.display(version);   // PEANUTS: build text in the player's words (0.1.8)
-            String whose = version == 0 ? "the base game's" : shown != null ? "version " + shown + "'s" : "this update's";
-            String say = "The game data in these game files is not " + whose + ". "
-                    + (version == 0 ? "Dump the game again" : "Dump the update again with its game data patched in") + (nup ? "." : ", or use a .nup file.");
+            String whose = version == 0 ? "基础游戏" : shown != null ? "版本 " + shown : "此更新";
+            String say = "这些游戏文件中的游戏数据与" + whose + "不匹配。"
+                    + (version == 0 ? "请重新转储游戏" : "请重新转储更新并合并游戏数据") + (nup ? "。" : "，或改用 .nup 文件。");
             return new Bad(say, c[0] + ": " + found + ", expected " + want + (text == null ? " on line " + line : "") + ". Checked as " + what + ": " + romfs);
         }
         return null;

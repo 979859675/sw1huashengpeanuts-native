@@ -46,15 +46,15 @@ class Library(unittest.TestCase):
         self.assertGreater(chips, r.index('default: noProfile++;'), 'after the counts')
         shown = r.index('filter = HomeFilters.shown(filter, chipsOn);')
         self.assertLess(shown, r.index('switch (filter) {'), 'the grid shows the filter that is left')
-        for line in ('if (chipsOn[ALL]) chip(chipRow, "All " + all, ALL);',
-                     'if (chipsOn[READY]) chip(chipRow, "Ready " + ready, READY);',
-                     'if (chipsOn[BUILD]) chip(chipRow, "Build needed " + toBuild, BUILD);',
+        for line in ('if (chipsOn[ALL]) chip(chipRow, "全部 " + all, ALL);',
+                     'if (chipsOn[READY]) chip(chipRow, "已就绪 " + ready, READY);',
+                     'if (chipsOn[BUILD]) chip(chipRow, "需要构建 " + toBuild, BUILD);',
                      'if (chipsOn[NO_PROFILE]) chip(chipRow, a.getString(R.string.not_supported_yet) + " " + noProfile, NO_PROFILE);'):
             self.assertIn(line, r)
         self.assertIn('if (building > 0) {', r, 'the Building chip as before')
         self.assertIn('if (hidden > 0) {', r, 'the hidden games toggle as before')
         tools = method(self.src, 'Tools(Activity a, boolean dock) {')
-        for kept in ('"Build all"', 'R.drawable.ic_sort', '"Find"', '"View"'):
+        for kept in ('"全部构建"', 'R.drawable.ic_sort', '"查找"', '"视图"'):
             self.assertIn(kept, tools, 'the buttons stay without a tab row (in the header, or the dock on a phone upright)')
         self.assertIn('tools(rows, any);', r, 'render says what they show')
 

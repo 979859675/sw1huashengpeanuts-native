@@ -114,20 +114,19 @@ public final class RecommendJvmTest {
         check(Recommend.prefKeys("upscaler", true).equals(List.of("dlss_mode")) && Recommend.prefKeys("upscaler", false).equals(List.of("ndsr_choice2"))
               && Recommend.prefKeys("res_preset", false).equals(Arrays.asList("res_preset", "window", "scene_res")) && Recommend.prefKeys("option.DM_X", false).equals(List.of("opt_DM_X"))
               && Recommend.prefKeys("driver", false).equals(List.of("gpu_driver")) && Recommend.prefKeys("pso_async", false).equals(List.of("vk_pso_async")) && Recommend.prefKeys("nope", false).isEmpty(), "the keys Back to recommended clears");   // PEANUTS(upstream-candidate)
-        check("Background pipelines".equals(Recommend.label(Recommend.PSO_ASYNC)) && Recommend.values(Recommend.parse("any|pso_async=off"), null).equals(Map.of(Recommend.PSO_ASYNC, "off")), "pso_async");   // PEANUTS(upstream-candidate)
+        check("后台管线编译".equals(Recommend.label(Recommend.PSO_ASYNC)) && Recommend.values(Recommend.parse("any|pso_async=off"), null).equals(Map.of(Recommend.PSO_ASYNC, "off")), "pso_async");
 
-        // The log line and Game settings' note
-        List<Recommend.State> st = Arrays.asList(new Recommend.State("driver", "GPU driver", "b-turnip", false, "b-turnip"),
-                new Recommend.State("upscaler", "Upscaler", "fsr1", true, "sgsr1"), new Recommend.State("drs", "Dynamic resolution", "40", false, null));
-        check(Recommend.logLine(st).equals("[nxlaunch] settings: GPU driver b-turnip (recommended), Upscaler fsr1 (yours), Dynamic resolution 40 (default)"), Recommend.logLine(st));
+        List<Recommend.State> st = Arrays.asList(new Recommend.State("driver", "GPU 驱动", "b-turnip", false, "b-turnip"),
+                new Recommend.State("upscaler", "超分缩放", "fsr1", true, "sgsr1"), new Recommend.State("drs", "动态分辨率", "40", false, null));
+        check(Recommend.logLine(st).equals("[nxlaunch] settings: GPU 驱动 b-turnip (recommended), 超分缩放 fsr1 (yours), 动态分辨率 40 (default)"), Recommend.logLine(st));
         check(Recommend.line(st, (s, x) -> s.equals("driver") ? "Turnip V39" : "SGSR 1").equals("Turnip V39 · SGSR 1"), Recommend.line(st, (s, x) -> x));
         check(Recommend.line(st.subList(2, 3), (s, x) -> x) == null, "nothing recommended: no card");
         check(st.get(1).changed() && !st.get(0).changed() && st.get(1).source().equals("yours"), "a state");
-        check(Recommend.changedCount(st) == 1 && Recommend.changedLine(1).equals("You changed 1 of these.") && Recommend.changedLine(0) == null, "the card's changed line, none at 0");
+        check(Recommend.changedCount(st) == 1 && Recommend.changedLine(1).equals("你已更改其中 1 项。") && Recommend.changedLine(0) == null, "the card's changed line, none at 0");
         check(Recommend.changedCount(st.subList(0, 1)) == 0, "nothing changed");
-        check("Recommended".equals(Recommend.tag(st.get(0))) && "Changed".equals(Recommend.tag(st.get(1))) && Recommend.tag(st.get(2)) == null && Recommend.tag(null) == null,
+        check("推荐".equals(Recommend.tag(st.get(0))) && "已更改".equals(Recommend.tag(st.get(1))) && Recommend.tag(st.get(2)) == null && Recommend.tag(null) == null,
               "the tags: Recommended, Changed, none without a recommendation");
-        check("Recommended".equals(Recommend.tag(new Recommend.State("hold60", "Hold 60 fps", "on", true, "on"))), "the player's value is the recommended one: Recommended");
+        check("推荐".equals(Recommend.tag(new Recommend.State("hold60", "锁定 60 帧", "on", true, "on"))), "the player's value is the recommended one: Recommended");
 
         // No facts kept for the phone's own driver (a fresh install, or a start whose DM_VK_DRIVER line names the system driver): GLES's strings stand in
         // (Recommend.glFacts, kept by Prefs.rememberGlFacts at the launcher's start), so Ocarina of Time's card shows on this Adreno 840 before the first game start

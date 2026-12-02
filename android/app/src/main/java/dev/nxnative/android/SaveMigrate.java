@@ -79,31 +79,31 @@ final class SaveMigrate {
             // again under the locks: a restore or a game may have written either before they were taken
             if (SaveStore.hasFiles(app) || SaveStore.pending(app)) return new Result(State.APP_HAS_SAVE, null, null);
             if (!hasSave(old)) return new Result(State.NO_OLD_SAVE, null, null);
-            if (oldPending(old)) return new Result(State.FAILED, "the save in " + old + " has an unfinished commit or restore: it is finished at this start, and copied at the next", null);
+            if (oldPending(old)) return new Result(State.FAILED, old + " 中的存档有未完成的提交或恢复操作：本次启动将先完成该操作，下次启动时再迁入", null);
             Map<String, File> parts = SaveStore.parts(old);
             if (!old.isDirectory()) parts.remove(SaveStore.MAIN);
             SaveStore.Manifest want = SaveStore.scanParts(parts);
             want.source = old.getAbsolutePath();
             File appDevice = SaveStore.device(app);
             if (SaveStore.hasFiles(appDevice)) {   // left by a copy that stopped between its two renames: the old device save's exact copy, made again below
-                String d = parts.containsKey(SaveStore.DEVICE) ? want.sub(SaveStore.DEVICE).diff(SaveStore.scan(appDevice)) : "the old save has none";
-                if (d != null) return new Result(State.FAILED, appDevice + " holds a device save but " + app + " has no save, and it is not a copy of " + SaveStore.device(old) + " (" + d + ")", null);
+                String d = parts.containsKey(SaveStore.DEVICE) ? want.sub(SaveStore.DEVICE).diff(SaveStore.scan(appDevice)) : "旧存档无设备存档";
+                if (d != null) return new Result(State.FAILED, appDevice + " 中已存在设备存档，而 " + app + " 中无主存档，且它并非 " + SaveStore.device(old) + " 的副本（" + d + "）", null);
             }
             if (stage.exists()) SaveStore.deleteTree(stage);   // a copy that stopped before its renames: only the launcher writes here
-            if (stage.exists() || !stage.mkdirs()) throw new IOException("cannot create " + stage);
+            if (stage.exists() || !stage.mkdirs()) throw new IOException("无法创建目录 " + stage);
             for (Map.Entry<String, File> e : parts.entrySet()) SaveStore.copyTree(e.getValue(), new File(stage, e.getKey()));
             String d = want.diff(SaveStore.scan(stage));
-            if (d != null) throw new IOException("the copy does not match the save (" + d + ")");
+            if (d != null) throw new IOException("副本与原存档不符（" + d + "）");
             String changed = want.diff(SaveStore.scanParts(parts));
-            if (changed != null) throw new IOException("the save changed while it was copied (" + changed + ")");
+            if (changed != null) throw new IOException("复制期间存档发生变化（" + changed + "）");
             // device first, main last: the main save appearing is the commit
             File sd = new File(stage, SaveStore.DEVICE), sm = new File(stage, SaveStore.MAIN);
             if (appDevice.exists()) SaveStore.deleteTree(appDevice);   // empty folders, or the checked copy above
-            if (sd.isDirectory() && !sd.renameTo(appDevice)) throw new IOException("cannot move " + sd + " to " + appDevice);
+            if (sd.isDirectory() && !sd.renameTo(appDevice)) throw new IOException("无法将 " + sd + " 移动至 " + appDevice);
             if (app.exists()) SaveStore.deleteTree(app);   // no file in it (checked under the lock)
-            if (app.exists()) throw new IOException("cannot clear the empty " + app);
-            if (sm.isDirectory()) { if (!sm.renameTo(app)) throw new IOException("cannot move " + sm + " to " + app); }
-            else if (!app.mkdirs()) throw new IOException("cannot create " + app);
+            if (app.exists()) throw new IOException("无法清理空目录 " + app);
+            if (sm.isDirectory()) { if (!sm.renameTo(app)) throw new IOException("无法将 " + sm + " 移动至 " + app); }
+            else if (!app.mkdirs()) throw new IOException("无法创建目录 " + app);
             SaveStore.dirSync(app);
             Map<String, File> now = new java.util.LinkedHashMap<>();
             for (String k : parts.keySet()) now.put(k, k.equals(SaveStore.MAIN) ? app : appDevice);
@@ -111,7 +111,7 @@ final class SaveMigrate {
             if (after != null) {   // never seen: a rename is atomic. The app copy goes (the old save is untouched), so nothing half is played
                 SaveStore.deleteTree(app);
                 SaveStore.deleteTree(appDevice);
-                throw new IOException("the app's copy does not match the save after the move (" + after + ")");
+                throw new IOException("移动后应用内副本与原存档不符（" + after + "）");
             }
             return new Result(State.COPIED, null, want);
         } catch (IOException | RuntimeException e) {

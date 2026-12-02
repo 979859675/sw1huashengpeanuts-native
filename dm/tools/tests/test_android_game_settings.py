@@ -27,7 +27,7 @@ class GameSettingsPage(unittest.TestCase):
                      'gpuTiming(a, g, again)', 'language(a, g, again)', 'PadMapUi.forGame(a, g, again)', 'env(a, g, again)',
                      'Prefs.resetGame(a, id)', 'Prefs.backToRecommended(a, id)'):
             self.assertIn(call, self.gs, f'{call}: its row is gone')
-        self.assertIn('"GPU driver", v -> dev.peanuts.ui.DriverActivity.openForGame(a, g.titleId, g.name)', self.gs)   # PEANUTS: the row opens this game's driver page
+        self.assertIn('"GPU 驱动", v -> dev.peanuts.ui.DriverActivity.openForGame(a, g.titleId, g.name)', self.gs)   # PEANUTS: the row opens this game's driver page
         for setter in ('fullVegetation', 'skipLayers', 'hold60', 'decouple', 'instancedDraws', 'classicPasses', 'psoAsync', 'ramSaver', 'pauseOnReturn', 'rumble', 'pinThreads'):
             self.assertIn(f'Prefs.{setter}(a, id, on)', self.gs, f'{setter}: its switch is gone')
         self.assertIn('Prefs.gameOption(a, id, opt.env, checked)', self.gs, "the profile's options")
@@ -36,13 +36,13 @@ class GameSettingsPage(unittest.TestCase):
         t = titles(self.gs)
         self.assertGreater(len(t), 25)
         for s in t: self.assertLessEqual(len(s), MAX_TITLE, f'"{s}" does not fit on one line')
-        self.assertIn('Hidden layers off', t)
-        self.assertIn('hid.badge("Experimental")', self.gs, 'the speedhack says it is experimental')
+        self.assertIn('关闭隐藏图层', t)
+        self.assertIn('hid.badge("实验性")', self.gs, 'the speedhack says it is experimental')
 
     def test_sections(self):
-        for key, label in (('picture', 'Picture'), ('speed', 'Speed'), ('options', 'Game options'), ('controls', 'Controls'), ('advanced', 'Advanced')):
+        for key, label in (('picture', '画面'), ('speed', '速度'), ('options', '游戏选项'), ('controls', '控制'), ('advanced', '高级')):
             self.assertIn(f'"{key}", ', self.gs); self.assertIn(f'"{label}")', self.gs)
-        self.assertIn('new Ui.Segmented(a, new String[] {"Recommended", "Custom"}', self.gs)
+        self.assertIn('new Ui.Segmented(a, new String[] {"推荐", "自定义"}', self.gs)
         self.assertIn('screenWidthDp >= 600', self.gs, 'a wide window gets the rail')
         self.assertIn('rail(a, content, all, reset, again)', self.gs); self.assertIn('column(a, content, all, reset)', self.gs)
         self.assertNotIn('Ui.sheet(a, "Game settings', self.gs, 'a page, not a dialog')
@@ -57,10 +57,10 @@ class GameSettingsPage(unittest.TestCase):
         ma = (SRC / 'MainActivity.java').read_text(encoding='utf-8')
         self.assertIn('private void manage(Game g) { GameSettings.open(this, g); }', ma, 'no floating menu')
         self.assertNotIn('Ui.sheet(this, null, box)', ma)
-        self.assertIn('{"Performance", "Game", "Saves", "Storage"}', self.gs)
+        self.assertIn('{"性能", "游戏", "存档", "存储"}', self.gs)
         self.assertIn('Ui.tabs(a, labels, t, ', self.gs)
         # PEANUTS: Play's tap goes through the launcher's feel (dev.peanuts.ui.Feel.launch: the haptic and the fade); what it does is still a.launch(g), in the header
-        self.assertIn('Ui.button(a, "Play", Ui.Kind.PRIMARY, dev.peanuts.ui.Feel.launch(v -> a.launch(g)))', self.gs.split('private static LinearLayout header(')[1].split('return out;')[0], 'Play in the header')   # PEANUTS
+        self.assertIn('Ui.button(a, "开始游玩", Ui.Kind.PRIMARY, dev.peanuts.ui.Feel.launch(v -> a.launch(g)))', self.gs.split('private static LinearLayout header(')[1].split('return out;')[0], 'Play in the header')   # PEANUTS
         self.assertIn('t.setMaxLines(2);', self.gs.split('private static LinearLayout header(')[1].split('return out;')[0], 'a long name wraps')
         m = ma.split('void gameTab(LinearLayout content, Game g, boolean savesTab) {')[1].split('\n    }\n')[0]
         for s in titles(m): self.assertLessEqual(len(s), MAX_TITLE, s)
@@ -72,7 +72,7 @@ class GameSettingsPage(unittest.TestCase):
 
     def test_switch_lines_follow_the_switch(self):   # a switch's second line says what its state does, never the opposite state
         self.assertIn('says(); });   // the value line follows the switch', (SRC / 'Ui.java').read_text(encoding='utf-8'))
-        for name in ('hold', 'full', 'vegetation', 'hid'): self.assertRegex(self.gs, name + r'(\.badge\("Experimental"\))?\.says\(', name)
+        for name in ('hold', 'full', 'vegetation', 'hid'): self.assertRegex(self.gs, name + r'(\.badge\("实验性"\))?\.says\(', name)
         self.assertNotIn('Off: drops to 30', self.gs)
         self.assertNotIn('Long-press', self.gs, 'no row has a long press')
         self.assertNotIn('.help(', self.gs)
@@ -84,7 +84,7 @@ class GameSettingsPage(unittest.TestCase):
         self.assertLess(row.index('col.addView(value'), row.index('col.addView(tags'), 'the tags on their own line, under the text')
         self.assertIn('Setting status(CharSequence s)', ui)
         self.assertIn('s.value(opt.description);', self.gs, "an option's row always says what it does")
-        self.assertIn("Needs Prepare again: patches the game's code", self.gs, 'and why it needs Prepare again: code, not shaders')
+        self.assertIn("需要重新准备：需修改游戏代码", self.gs, 'and why it needs Prepare again: code, not shaders')
         self.assertNotIn('Needs Prepare again (Storage', self.gs)
         self.assertIn('optionIcon(opt.env)', self.gs)
         for env, icon in (('DM_OOT_MAX_RESOLUTION', '🔭'), ('DM_OOT_TEXTURE_POOL_X2', '🧠'), ('DM_OOT_FPS_UNLOCK', '⏩')): self.assertIn(icon, self.gs, env)

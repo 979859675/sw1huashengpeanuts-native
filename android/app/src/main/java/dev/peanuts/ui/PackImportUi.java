@@ -52,15 +52,15 @@ final class PackImportUi {
 
     /** Why Import pack… cannot run for this title now: {code, sentence} (the control interface's codes), null when it can */
     static String[] refusal(Activity a, Library lib, LibraryScanner.Title t, String titleId) {
-        if (lib == null) return new String[] {"no_home", "Home was not drawn yet."};
-        if (t == null) return new String[] {"unknown_title", titleId + " is not in the library (scan first)."};
+        if (lib == null) return new String[] {"no_home", "主页尚未完成加载。"};
+        if (t == null) return new String[] {"unknown_title", titleId + " 不在游戏库中（请先扫描文件夹）。"};
         if (t.status == LibraryScanner.Status.NO_PROFILE) return new String[] {"not_in_app", String.valueOf(Upstream.profileMissing(t.titleId, t.name))};
-        if (t.status == LibraryScanner.Status.READY) return new String[] {"built", t.name + " is built: import a pack on its page, on the Storage tab."};
-        if (t.base == null) return new String[] {"no_base", "No base game of " + t.name + " was found. Only an update or DLC is in the folder."};
-        if (!t.base.file.exists()) return new String[] {"file_gone", t.base.file.getName() + " is no longer where the app found it. Rescan, then import the pack."};
-        if (lib.building(t.titleId)) return new String[] {"busy", "Building now: the progress is on the game's card."};
-        if (PackImport.busy(t.titleId)) return new String[] {"busy", "An import of " + t.name + "'s pack is still working."};
-        if (!Environment.isExternalStorageManager()) return new String[] {"no_access", "The app needs All files access to read the pack. Allow it, then import the pack."};
+        if (t.status == LibraryScanner.Status.READY) return new String[] {"built", t.name + " 已完成构建：请在游戏详情页的“文件”区域导入数据包。"};
+        if (t.base == null) return new String[] {"no_base", "未找到 " + t.name + " 的游戏本体，文件夹中仅有更新或 DLC。"};
+        if (!t.base.file.exists()) return new String[] {"file_gone", t.base.file.getName() + " 已不在原有位置。请重新扫描后再导入数据包。"};
+        if (lib.building(t.titleId)) return new String[] {"busy", "正在构建中：可在游戏卡片查看进度。"};
+        if (PackImport.busy(t.titleId)) return new String[] {"busy", "正在为 " + t.name + " 导入数据包，请稍候。"};
+        if (!Environment.isExternalStorageManager()) return new String[] {"no_access", "应用需要“所有文件访问权限”才能读取数据包。请先授予权限，然后再尝试导入。"};
         return null;
     }
 
@@ -86,26 +86,26 @@ final class PackImportUi {
         String[] no = refusal(a, lib, t, t == null ? "" : t.titleId);
         if (no != null) {
             Haptics.play(a.getWindow().getDecorView(), Haptics.Word.REJECT);
-            if (no[0].equals("no_access")) LibrarySettings.askAccess(a, "The app needs All files access to read the pack and write it where Build looks for it.");
+            if (no[0].equals("no_access")) LibrarySettings.askAccess(a, "应用需要“所有文件访问权限”才能读取数据包并将其写入构建目录。");
             else Toast.makeText(a, no[1], Toast.LENGTH_LONG).show();
             return;
         }
         FirstImport.Game g = game(a, t, chosenUpdate);
-        if (new File(g.target, "pack.tsv").isFile()) PUi.confirmDanger(a, "Replace the pack?", FirstImport.replaces(g), "Pick the new pack", () -> choose(a, g, g.target));
+        if (new File(g.target, "pack.tsv").isFile()) PUi.confirmDanger(a, "替换现有数据包？", FirstImport.replaces(g), "选择新数据包", () -> choose(a, g, g.target));
         else choose(a, g, null);
     }
 
     /** What to import: a .zip made by Export pack…, or a pack folder (upstream's own question), then the system picker. replaces: the pack folder whose pack
      *  the player agreed to replace, null when none was there */
     private static void choose(Activity a, FirstImport.Game g, File replaces) {
-        new AlertDialog.Builder(a).setTitle("Import " + g.name + "'s pack from…")
-                .setItems(new String[] {"A .zip file (made by Export pack…)", "A pack folder (with pack.tsv and shaders/)"}, (d, w) -> {
+        new AlertDialog.Builder(a).setTitle("从以下位置导入 " + g.name + " 的数据包")
+                .setItems(new String[] {".zip 压缩包（通过导出数据包生成）", "数据包文件夹（包含 pack.tsv 与 shaders/）"}, (d, w) -> {
                     pending = new FirstImport.Pick(g.titleId, replaces);
                     PeanutsPrefs.packImportPick(a, pending.text());
-                    if (w == 1) LibrarySettings.pickFolder(a, REQ_DIR, "Pick the pack folder (the one with pack.tsv and shaders/)");
-                    else LibrarySettings.pickFile(a, REQ_ZIP, "Pick the pack's .zip file", "application/zip");
+                    if (w == 1) LibrarySettings.pickFolder(a, REQ_DIR, "请选择数据包文件夹（包含 pack.tsv 与 shaders/）");
+                    else LibrarySettings.pickFile(a, REQ_ZIP, "请选择数据包 .zip 文件", "application/zip");
                 })
-                .setNegativeButton("Cancel", null).show();
+                .setNegativeButton("取消", null).show();
     }
 
     /** LibrarySettings.result: the picker's answer; true when the request was one of these (handled, whatever the answer) */
@@ -117,7 +117,7 @@ final class PackImportUi {
         if (p == null || result != Activity.RESULT_OK || data == null || data.getData() == null) return true;
         String path = request == REQ_ZIP ? Upstream.documentToPath(data.getData()) : Upstream.treeToPath(data.getData());
         if (path == null) {
-            refused(a, "That " + (request == REQ_ZIP ? "file" : "folder") + " is not on the phone's storage by a path the app can read. Pick it from the phone's storage (the menu, then the phone's name), not from Recent, Downloads or a cloud provider.", String.valueOf(data.getData()));
+            refused(a, "该" + (request == REQ_ZIP ? "文件" : "文件夹") + "不在手机本地存储路径中，应用无法读取。请从左侧菜单选择手机本地存储或 SD 卡路径，不要从“最近”“下载”或云盘中选取。", String.valueOf(data.getData()));
             return true;
         }
         if (!Library.scannedOnce() && PeanutsPrefs.gameDir(a) != null) {   // a process made anew: the library knows the game once its first scan ended
@@ -148,13 +148,13 @@ final class PackImportUi {
         LibraryScanner.Title t = lib == null ? null : lib.title(p.titleId);
         String[] no = refusal(a, lib, t, p.titleId);
         if (no != null) {
-            if (no[0].equals("no_access")) LibrarySettings.askAccess(a, "The app needs All files access to read the pack and write it where Build looks for it.");
-            else refused(a, FirstImport.refusal(no[1]), "Picked: " + source);
+            if (no[0].equals("no_access")) LibrarySettings.askAccess(a, "应用需要“所有文件访问权限”才能读取数据包并将其写入构建目录。");
+            else refused(a, FirstImport.refusal(no[1]), "已选路径：" + source);
             return;
         }
         FirstImport.Game g = game(a, t, GameSheet.storedUpdate(a, t));   // the sheet's Update row is the stored choice (GameSheet.picked keeps it there)
         if (!p.asked(g.target) && new File(g.target, "pack.tsv").isFile())
-            PUi.confirmDanger(a, "Replace the pack?", FirstImport.replaces(g), "Replace it", () -> start(a, g, source, null));
+            PUi.confirmDanger(a, "替换现有数据包？", FirstImport.replaces(g), "替换", () -> start(a, g, source, null));
         else start(a, g, source, null);
     }
 
@@ -178,12 +178,12 @@ final class PackImportUi {
         }
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        PUi.add(box, PUi.body(a, "Importing " + g.name + "'s pack…"), 0);
-        PUi.add(box, PUi.small(a, "It is checked before it replaces anything."), 6);
+        PUi.add(box, PUi.body(a, "正在导入 " + g.name + " 的数据包…"), 0);
+        PUi.add(box, PUi.small(a, "在替换现有文件前将先进行校验。"), 6);
         ProgressBar bar = PUi.progress(a);
         bar.setIndeterminate(true);
         PUi.add(box, bar, 14, PUi.fill());
-        AlertDialog wait = PUi.sheet(a, "Import pack", box).setCancelable(false).create();
+        AlertDialog wait = PUi.sheet(a, "导入数据包", box).setCancelable(false).create();
         wait.show();
         PackImport.Titles titles = titles();
         if (!PackImport.take(g.titleId)) {   // refusal asked PackImport.busy on this thread just now, and only this thread takes: kept so two imports never run
@@ -209,7 +209,7 @@ final class PackImportUi {
                 Library.rescan(now);
                 if (!now.isFinishing() && !now.isDestroyed()) {
                     Haptics.play(now.getWindow().getDecorView(), Haptics.Word.DONE);
-                    PUi.explain(now, "Pack imported", fd.text, fd.detail).setPositiveButton("OK", null).show();
+                    PUi.explain(now, "数据包已导入", fd.text, fd.detail).setPositiveButton("确定", null).show();
                 }
                 if (answer != null) answer.answer(new String[] {null, fd.text});
             });
@@ -218,7 +218,7 @@ final class PackImportUi {
 
     /** The import did not start: why, in the "Pack not imported" dialog and to answer */
     private static void notStarted(Activity a, FirstImport.Game g, String[] no, Answer answer) {
-        refused(front(a), FirstImport.refusal(no[1]), "Pack folder: " + g.target);
+        refused(front(a), FirstImport.refusal(no[1]), "数据包目录：" + g.target);
         if (answer != null) answer.answer(no);
     }
 
@@ -232,7 +232,7 @@ final class PackImportUi {
     private static void refused(Activity a, String why, String detail) {
         if (a.isFinishing() || a.isDestroyed()) return;
         Haptics.play(a.getWindow().getDecorView(), Haptics.Word.REJECT);
-        PUi.explain(a, "Pack not imported", why, detail).setPositiveButton("OK", null).show();
+        PUi.explain(a, "未能导入数据包", why, detail).setPositiveButton("确定", null).show();
     }
 
     /** The other titles a pack may name, as the library and the APK's profiles know them now (read on the main thread, asked on the import's) */

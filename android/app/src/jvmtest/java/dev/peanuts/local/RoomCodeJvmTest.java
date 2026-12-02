@@ -72,23 +72,23 @@ public final class RoomCodeJvmTest {
                 eq(RoomCode.decode(RoomCode.encode(ip(a[0], a[1], a[2], a[3]), port)), at(a[0], a[1], a[2], a[3], port), "round trip " + host(a[0], a[1], a[2], a[3]) + ":" + port);
 
         // The Join field: addresses, the LAN scope, the sentences
-        String incomplete = "That address is not complete. It looks like 192.168.x.y.";
+        String incomplete = "该地址不完整，格式应类似 192.168.x.y。";
         eq(RoomCode.join(host(192, 168, 1, 20)), at(192, 168, 1, 20, 47600), "address");
         eq(RoomCode.join(" " + host(10, 1, 2, 3) + ":47601 "), at(10, 1, 2, 3, 47601), "address with a port");
         eq(RoomCode.address(host(10, 1, 2, 3) + ":47601"), at(10, 1, 2, 3, 47601), "address");
         eq(RoomCode.join(host(169, 254, 7, 1)), at(169, 254, 7, 1, 47600), "link-local");
         eq(RoomCode.join(host(127, 0, 0, 1)), at(127, 0, 0, 1, 47600), "loopback (the module allows it)");
-        eq(RoomCode.joinError(host(8, 8, 8, 8)), "That address is on the internet, not on this Wi-Fi.", "public address");
-        eq(RoomCode.joinError(RoomCode.encode(ip(8, 8, 8, 8), 47600)), "That address is on the internet, not on this Wi-Fi.", "a D code of a public address");
+        eq(RoomCode.joinError(host(8, 8, 8, 8)), "该地址属于互联网地址，不在当前 Wi-Fi 局域网内。", "public address");
+        eq(RoomCode.joinError(RoomCode.encode(ip(8, 8, 8, 8), 47600)), "该地址属于互联网地址，不在当前 Wi-Fi 局域网内。", "a D code of a public address");
         eq(RoomCode.joinError("192.168.1"), incomplete, "three parts");
         eq(RoomCode.joinError(host(192, 168, 1, 256)), incomplete, "octet over 255");
         eq(RoomCode.joinError(host(192, 168, 1, 20) + ":0"), incomplete, "port 0");
         eq(RoomCode.joinError(host(224, 0, 0, 1)), incomplete, "multicast");
-        eq(RoomCode.joinError("C008MU"), "That code has a letter codes don't use. Check it with the host.", "letter");
-        eq(RoomCode.joinError("C008"), "Room codes have 5 to 12 characters.", "short");
-        eq(RoomCode.joinError("ABCD-EFGH-JKMN-PQRS"), "That's an online room code. Online play comes later.", "online code");
-        eq(RoomCode.joinError("E1234"), "That isn't a room code. Check it with the host.", "unknown range");
-        eq(RoomCode.joinError("  "), "Type the room code or the address the host sees.", "empty");
+        eq(RoomCode.joinError("C008MU"), "该房间码包含无效字符，请与房主核对。", "letter");
+        eq(RoomCode.joinError("C008"), "房间码长度应为 5 到 12 个字符。", "short");
+        eq(RoomCode.joinError("ABCD-EFGH-JKMN-PQRS"), "这是联网房间码，联网联机功能将在后续推出。", "online code");
+        eq(RoomCode.joinError("E1234"), "这不是有效的房间码，请与房主核对。", "unknown range");
+        eq(RoomCode.joinError("  "), "请输入房主看到的房间码或地址。", "empty");
 
         System.out.println("ok");
     }

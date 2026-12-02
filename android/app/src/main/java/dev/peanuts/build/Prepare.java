@@ -52,7 +52,7 @@ final class Prepare {
 
     static final String TAG = "peanuts.build";
     private static final String[] STEPS = {"identify", "rewrite", "split", "shaders", "pack"};
-    private static final String[] STEP_TEXT = {"Checking the game files", "Converting the game's code", "Finding the shaders", "Making shaders for this phone", "Finishing up"};
+    private static final String[] STEP_TEXT = {"检查游戏文件", "转换游戏代码", "查找着色器", "为本机生成着色器", "完成收尾"};
     /** What to do after a stop with no known cause (PrepareText.RETRY_SHARE's words) */
     static final String RETRY_SHARE = "Tap Retry. If it stops again, share the build log with a bug report.";
     /** Where a build with mods is started again (it has no card of its own) */

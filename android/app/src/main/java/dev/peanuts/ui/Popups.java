@@ -36,50 +36,34 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Pop-ups: short messages over the game, or over any screen of the app. A card in the in-game menus' grey with softly rounded corners, a fine line in its
- * kind's color along the edge it comes from, a round symbol in the same color (information yellow, done green, a warning orange with its symbol upside
- * down so the i reads as !) and one line of text, two when it is long. Each place has its edge: at the top a pop-up comes down from the top edge, at the
- * bottom left and bottom right it slides in from that side, at the bottom center it comes up from the bottom. While one comes in the others make room;
- * when its time is up it slips back toward its edge and fades. Every move takes 330 ms and eases out; with Android's animations off a pop-up simply
- * appears and goes. Touches go through to the game and the controller stays with it; TalkBack reads a pop-up out politely and keeps it as long as
- * Android's accessibility timeout asks. The queue's rules are {@link PopupQueue}'s.
- * <p>
- * Settings › App › Pop-ups ({@link #rows}): on or off, the place, the time, the size, how many at once and the sound (the menus' soft open sound, only
- * while Sounds is on). Kept in the app's prefs file, read again from the file in the game's process. Main thread; a call from another thread is posted
- * to it.
+ * 游戏内与应用界面的非打扰式弹窗通知卡片（队列规则见 PopupQueue）。
  */
 public final class Popups {
     private Popups() {}
 
-    /** A pop-up for the player; key: a later pop-up with the same key takes its place (null for none) */
     public static void info(Activity a, String text, String key) { show(a, PopupQueue.Kind.INFO, text, key); }
 
-    /** Something worked (an amiibo was set) */
     public static void success(Activity a, String text, String key) { show(a, PopupQueue.Kind.SUCCESS, text, key); }
 
-    /** Something the player should look at */
     public static void warning(Activity a, String text, String key) { show(a, PopupQueue.Kind.WARNING, text, key); }
 
-    // ---- Settings › App › Pop-ups
-
-    static final String[] PLACES = {"Top center", "Top left", "Top right", "Bottom left", "Bottom center", "Bottom right"};
+    static final String[] PLACES = {"顶部居中", "左上角", "右上角", "左下角", "底部居中", "右下角"};
     private static final int[] GRAVITY = {Gravity.TOP | Gravity.CENTER_HORIZONTAL, Gravity.TOP | Gravity.LEFT, Gravity.TOP | Gravity.RIGHT,
             Gravity.BOTTOM | Gravity.LEFT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, Gravity.BOTTOM | Gravity.RIGHT};
 
-    /** The edge a pop-up comes from, and where its line is */
     private enum Edge { TOP, LEFT, BOTTOM, RIGHT }
 
     private static final Edge[] EDGE = {Edge.TOP, Edge.TOP, Edge.TOP, Edge.LEFT, Edge.BOTTOM, Edge.RIGHT};
-    static final String[] TIMES = {"2 seconds", "3 seconds", "5 seconds", "8 seconds"};
+    static final String[] TIMES = {"2 秒", "3 秒", "5 秒", "8 秒"};
     private static final int[] SECONDS = {2, 3, 5, 8};
-    static final String[] SIZES = {"Small", "Normal", "Large"};
+    static final String[] SIZES = {"小", "标准", "大"};
     private static final float[] SP = {12, 14, 17};
-    static final String[] AT_ONCE = {"Up to four", "Up to two", "One at a time"};
+    static final String[] AT_ONCE = {"最多 4 条", "最多 2 条", "每次 1 条"};
     private static final int[] MAX = {PopupQueue.ON_SCREEN, 2, 1};
 
     @SuppressWarnings("deprecation")
     private static SharedPreferences prefs(Context c) {
-        return c.getSharedPreferences("peanuts", Context.MODE_MULTI_PROCESS);   // read again from the file: Settings writes it, the game's process reads it
+        return c.getSharedPreferences("peanuts", Context.MODE_MULTI_PROCESS);
     }
 
     private static int pick(Context c, String key, int n, int deflt) {
@@ -87,14 +71,14 @@ public final class Popups {
         return i >= 0 && i < n ? i : deflt;
     }
 
-    /** The rows of Settings › App › Pop-ups, added to the card Settings builds its rows in (SettingsSections puts them in their group) */
+    /** 设置 › 应用 › 弹窗通知 中的配置项（行标题须与 SettingsSections 一致） */
     public static void rows(Activity a, LinearLayout card) {
-        toggle(a, card, "Pop-ups", "popups_on", "Short messages over the game, like when the second screen hides or comes back.");
-        choice(a, card, "Pop-up place", "popups_place", PLACES, 0);
-        choice(a, card, "Pop-up time", "popups_time", TIMES, 1);
-        choice(a, card, "Pop-up size", "popups_size", SIZES, 1);
-        choice(a, card, "Pop-ups at once", "popups_at_once", AT_ONCE, 0);
-        toggle(a, card, "Pop-up sound", "popups_sound", "The menus' soft open sound when a pop-up comes, while Sounds is on.");
+        toggle(a, card, "弹窗通知", "popups_on", "在游戏上层显示的简短提示，例如隐藏或显示副屏时的状态通知。");
+        choice(a, card, "弹窗位置", "popups_place", PLACES, 0);
+        choice(a, card, "弹窗停留时间", "popups_time", TIMES, 1);
+        choice(a, card, "弹窗大小", "popups_size", SIZES, 1);
+        choice(a, card, "同时显示数量", "popups_at_once", AT_ONCE, 0);
+        toggle(a, card, "弹窗音效", "popups_sound", "开启“界面音效”时，弹窗出现播放柔和提示音。");
     }
 
     private static void toggle(Activity a, LinearLayout card, String title, String key, String line) {
@@ -113,35 +97,32 @@ public final class Popups {
                     d.dismiss();
                     sample(a);
                 })
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton("取消", null)
                 .show()));
         card.addView(r.view);
     }
 
-    /** A pop-up as the settings make it now, after one changed */
     private static void sample(Activity a) {
         if (now != null) now.clear();
-        info(a, "Pop-ups look like this", "sample");
+        info(a, "弹窗提示显示效果预览", "sample");
     }
 
-    // ---- on screen
-
-    private static final int[] TINT = {Look.YELLOW, 0xFF81C995, Look.BAD};   // information, done, warning
-    private static final DecelerateInterpolator OUT = new DecelerateInterpolator(1f);   // ease out, 1 - (1 - t)^2
-    private static final Path RING = new Path();   // the info symbol's ring, 64 units square (radius 16, 2.91 wide)
+    private static final int[] TINT = {Look.YELLOW, 0xFF81C995, Look.BAD};
+    private static final DecelerateInterpolator OUT = new DecelerateInterpolator(1f);
+    private static final Path RING = new Path();
     static {
         RING.setFillType(Path.FillType.EVEN_ODD);
         RING.addCircle(32, 32, 16, Path.Direction.CW);
         RING.addCircle(32, 32, 13.09f, Path.Direction.CW);
     }
 
-    private static Screen now;   // the screen pop-ups show on: one activity at a time
+    private static Screen now;
 
     private static void show(Activity a, PopupQueue.Kind kind, String text, String key) {
         if (a == null || text == null || text.isEmpty()) return;
         if (Looper.myLooper() != Looper.getMainLooper()) { a.runOnUiThread(() -> show(a, kind, text, key)); return; }
         if (a.isFinishing() || a.isDestroyed() || !prefs(a).getBoolean("popups_on", true)) return;
-        if (now != null && (now.a != a || now.layer.getParent() == null)) now.clear();   // another screen, or the activity set another content view
+        if (now != null && (now.a != a || now.layer.getParent() == null)) now.clear();
         if (now == null) {
             ViewGroup content = a.findViewById(android.R.id.content);
             if (content == null) return;
@@ -156,13 +137,11 @@ public final class Popups {
         now.pump();
     }
 
-    /** A Runnable that runs r at its n-th call: the end of moves that run side by side */
     private static Runnable after(int n, Runnable r) {
         int[] left = {n};
         return () -> { if (--left[0] == 0) r.run(); };
     }
 
-    /** The pop-ups of one activity: a layer over its content, the queue, a card for each pop-up on screen */
     private static final class Screen {
         final Activity a;
         final FrameLayout layer;
@@ -172,11 +151,10 @@ public final class Popups {
         final Runnable pump = this::pump;
         final List<Runnable> afterMove = new ArrayList<>();
         ValueAnimator move;
-        final int gravity, max, dir;   // dir: 1 when the pop-ups stack down from the top edge, -1 up from the bottom
+        final int gravity, max, dir;
         final Edge edge;
-        final boolean across;   // the line runs across the card (top, bottom), not along a side
+        final boolean across;
         final TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        // the card's measures, all from the text's line height L
         final float L, one, two, line, lead, gap, margin, side, drop, radius;
 
         Screen(Activity a, ViewGroup content) {
@@ -191,39 +169,36 @@ public final class Popups {
             paint.setTypeface(Typeface.create(Typeface.DEFAULT, 500, false));
             paint.setColor(Look.TEXT);
             L = paint.getFontSpacing();
-            one = Math.round(L * 1.92f);   // the card with one line, without its line
-            two = Math.round(L * 3.84f);   // with two
+            one = Math.round(L * 1.92f);
+            two = Math.round(L * 3.84f);
             line = Math.max(1, Math.round(L * 0.12f));
-            lead = edge == Edge.LEFT ? L * 0.384f : L * 0.3f;   // from the card's start to the symbol's square
+            lead = edge == Edge.LEFT ? L * 0.384f : L * 0.3f;
             gap = Math.max(1, Math.round(a.getResources().getDisplayMetrics().density * 2));
-            margin = L * 2.67f;   // from the screen's top or bottom edge to the first pop-up
+            margin = L * 2.67f;
             side = L * 0.56f;
-            drop = L * 0.96f;   // how far a pop-up slips back toward its edge as it goes
+            drop = L * 0.96f;
             radius = L * 0.4f;
             layer = new FrameLayout(a);
             content.addView(layer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
 
-        /** The room for a line of text: the screen's width less the card's sides (text at the start of one line or of two) */
         float room(boolean twoLines) {
             View p = (View) layer.getParent();
             int w = p != null && p.getWidth() > 0 ? p.getWidth() : a.getResources().getDisplayMetrics().widthPixels;
             return w - 2 * side - start(twoLines) - end(twoLines);
         }
 
-        /** Where the text starts in a card, and the room after it to the card's end (the line's too, on the right) */
         float start(boolean twoLines) { return lead + L * (twoLines ? 3.886f : 2.066f); }
 
         float end(boolean twoLines) { return L * (twoLines ? 1.17f : 1.07f) + (edge == Edge.RIGHT ? line : 0); }
 
-        /** The next move: a pop-up comes in or goes; when nothing moves, a wake-up for the next one whose time is up */
         void pump() {
             if (now != this) return;
             h.removeCallbacks(pump);
             if (a.isDestroyed() || layer.getParent() == null) { clear(); return; }
             PopupQueue.Step s = q.next(SystemClock.uptimeMillis(), max);
             if (s != null) { if (s.in) enter(s.item); else leave(s.item); return; }
-            if (q.moving()) return;   // the move's end pumps again
+            if (q.moving()) return;
             if (q.idle()) { clear(); return; }
             long w = q.wake();
             if (w != Long.MAX_VALUE) h.postAtTime(pump, w);
@@ -235,14 +210,14 @@ public final class Popups {
             Card c = new Card(this, it);
             cards.put(it, c);
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, gravity);
-            WindowInsets wi = ((View) layer.getParent()).getRootWindowInsets();   // the content's: the new layer is not attached yet
+            WindowInsets wi = ((View) layer.getParent()).getRootWindowInsets();
             DisplayCutout cut = wi == null ? null : wi.getDisplayCutout();
             lp.topMargin = Math.round(Math.max(margin, cut == null ? 0 : cut.getSafeInsetTop() + side));
             lp.bottomMargin = Math.round(Math.max(margin, cut == null ? 0 : cut.getSafeInsetBottom() + side));
             lp.leftMargin = Math.round(Math.max(side, cut == null ? 0 : cut.getSafeInsetLeft() + side));
             lp.rightMargin = Math.round(Math.max(side, cut == null ? 0 : cut.getSafeInsetRight() + side));
-            Runnable done = after(2, this::settle);   // its own slide and the others making room
-            switch (edge) {   // past its edge: it slides in from there
+            Runnable done = after(2, this::settle);
+            switch (edge) {
                 case TOP: c.setTranslationY(-(lp.topMargin + c.h)); done.run(); break;
                 case BOTTOM: c.setTranslationY(lp.bottomMargin + c.h); done.run(); break;
                 case LEFT: c.setTranslationX(-(lp.leftMargin + c.w)); break;
@@ -251,7 +226,7 @@ public final class Popups {
             layer.addView(c, lp);
             layer.bringToFront();
             if (!across) c.animate().translationX(0).setDuration(PopupQueue.MOVE_MS).setInterpolator(OUT).withEndAction(done);
-            c.post(() -> c.setContentDescription(it.text));   // a change TalkBack reads out (the card is a polite live region)
+            c.post(() -> c.setContentDescription(it.text));
             relayout(done);
             if (prefs(a).getBoolean("popups_sound", true)) { Sounds.refresh(a); Sounds.play(a, UiTones.OPEN); }
         }
@@ -262,17 +237,13 @@ public final class Popups {
                 if (c != null) layer.removeView(c);
                 cards.remove(it);
                 q.gone(it);
-                relayout(this::settle);   // the others close up
+                relayout(this::settle);
             };
             if (c == null) { gone.run(); return; }
             float dx = edge == Edge.LEFT ? -drop : edge == Edge.RIGHT ? drop : 0, dy = edge == Edge.TOP ? -drop : edge == Edge.BOTTOM ? drop : 0;
             c.animate().translationXBy(dx).translationYBy(dy).alpha(0f).setDuration(PopupQueue.MOVE_MS).setInterpolator(OUT).withEndAction(gone);
         }
 
-        /**
-         * Every card that stays to its place, in one move; a move still under way is taken over from where its cards are, and what waited for its end
-         * waits for this one's
-         */
         void relayout(Runnable done) {
             if (done != null) afterMove.add(done);
             if (move != null) { move.removeAllListeners(); move.cancel(); move = null; }
@@ -317,14 +288,13 @@ public final class Popups {
         }
     }
 
-    /** One pop-up, drawn as its measures say (the card, its line, the symbol, the text); its text and size eased over on a new text */
     private static final class Card extends View {
         final Screen s;
         final PopupQueue.Item item;
         final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         StaticLayout text, old;
-        int w, h, tw, th;   // its size now, and the size it goes to
-        float swap = 1;   // 0 to 1 while a new text comes in from above and the old one slides out below
+        int w, h, tw, th;
+        float swap = 1;
         ValueAnimator grow;
 
         Card(Screen s, PopupQueue.Item item) {
@@ -358,7 +328,6 @@ public final class Popups {
 
         int height(StaticLayout l) { return (int) ((twoLines(l) ? s.two : s.one) + (s.across ? s.line : 0)); }
 
-        /** The same key brought a new text: the old text slides out below, the new one comes in from above, the card eases to its new size */
         void retext() {
             if (grow != null) { grow.removeAllListeners(); grow.cancel(); }
             old = text;
@@ -388,10 +357,9 @@ public final class Popups {
         @Override protected void onDraw(Canvas c) {
             int tint = TINT[item.kind.ordinal()];
             float r = s.radius, ln = s.line;
-            float top = s.edge == Edge.TOP ? ln : 0, base = h - (s.across ? ln : 0);   // the part of the card under or beside its line
+            float top = s.edge == Edge.TOP ? ln : 0, base = h - (s.across ? ln : 0);
             fill.setColor(Look.SHEET);
             c.drawRoundRect(0, 0, w, h, r, r, fill);
-            // the line along its edge: the card's own rounded shape, cut to a strip at that edge
             c.save();
             switch (s.edge) {
                 case TOP: c.clipRect(0, 0, w, ln); break;
@@ -402,7 +370,6 @@ public final class Popups {
             fill.setColor(tint);
             c.drawRoundRect(0, 0, w, h, r, r, fill);
             c.restore();
-            // the info symbol (a ring with a stem and a dot, 64 units square) in a square as tall as the card's text part
             c.save();
             c.translate(s.lead, top);
             c.scale(base / 64f, base / 64f);
@@ -411,7 +378,6 @@ public final class Popups {
             c.drawRect(30, 30, 34, 40, fill);
             c.drawRect(30, 24, 34, 28, fill);
             c.restore();
-            // the text, clipped to the card: the old one slides down and out as the new one comes down into its place
             c.save();
             c.clipRect(s.edge == Edge.LEFT ? ln : 0, top, w - (s.edge == Edge.RIGHT ? ln : 0), top + base);
             if (old != null) drawText(c, old, top, base, swap * base / 2f, 1 - swap);

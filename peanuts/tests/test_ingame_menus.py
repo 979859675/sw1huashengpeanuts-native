@@ -65,13 +65,13 @@ class Hooks(unittest.TestCase):
         running = running[:running.index('\n    }\n')]
         self.assertNotIn('recover', running, "no recovery on the running game's save: a marker there is the host's own Commit, still being written")
         self.assertIn('if (running && pending(save)) throw', span, 'a marker before the copy fails it')
-        self.assertTrue(marked(s, 'if (running && pending(save)) throw new IOException("the save changed while it was copied (the game started saving it)")'),
+        self.assertTrue(marked(s, 'if (running && pending(save)) throw new IOException("复制期间存档发生变化（游戏开始保存存档）")'),
                         'and one after its second scan, before the backup gets its name')
         b = (LAUNCHER / 'InGamePanel.java').read_text(encoding='utf-8')
         self.assertIn('SaveStore.backupRunning(save, to, SaveUi.stamp())', b, "the game menu's backup: SaveStore's own copy, without the recovery")
         self.assertNotIn('backupLocked', b)
         self.assertIn('GameActivity.runSave()', b, 'the save the game runs on (the player picked at the start)')
-        self.assertIn('if (err.contains("no save folder")) break;', b, 'a Commit during the copy is tried again')
+        self.assertIn('if (err.contains("没有存档文件夹")) break;', b, 'a Commit during the copy is tried again')
 
 
 @unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')
@@ -90,23 +90,22 @@ class BackupBesideACommit(unittest.TestCase):
 class Menus(unittest.TestCase):
     def test_the_rail(self):
         mp = (LAUNCHER / 'ModsPanel.java').read_text(encoding='utf-8')
-        order = re.findall(r'names\.add\((\w+|"\w+")\)', mp)
-        self.assertEqual(order, ['CHEATS', 'MODS', 'PLAYERS', '"Controls"', '"General"'], 'Performance, Display, then Cheats, Mods, Players, Controls, the settings at the bottom')
+        order = re.findall(r'names\.add\((\w+|"[^"]+")\)', mp)
+        self.assertEqual(order, ['CHEATS', 'MODS', 'PLAYERS', '"控制"', '"通用"'], 'Performance, Display, then Cheats, Mods, Players, Controls, the settings at the bottom')
         rail = (INGAME / 'Rail.java').read_text(encoding='utf-8')
-        for tab, ic in (('Performance', 'bolt'), ('Display', 'display'), ('Cheats', 'cheats'), ('Mods', 'mods'), ('Players', 'players'), ('Controls', 'controller')):
+        for tab, ic in (('性能', 'bolt'), ('显示', 'display'), ('金手指', 'cheats'), ('模组', 'mods'), ('玩家', 'players'), ('控制', 'controller')):
             self.assertIn(f'case "{tab}": return "{ic}";', rail, f'{tab} has the solid {ic}')
-        self.assertIn('"General".equals(tab) ? "Menu settings"', rail, "General is the menu's own settings")
+        self.assertIn('"通用".equals(tab) ? "菜单设置"', rail, "General is the menu's own settings")
 
     def test_the_game_menu(self):
         b = (LAUNCHER / 'InGamePanel.java').read_text(encoding='utf-8')
         rows = re.findall(r'new GameMenu\.Item\("([\w-]+)", "([^"]+)"', b)
-        # Companion only on a device without a second screen of its own, for a game with one (#1013)
-        self.assertEqual([t for _, t in rows], ['Back to the game', 'Pause the game', 'Companion', 'Arrange screens', 'Quick menu', 'Back up the save', 'Button mapping', 'Share log', 'Stop the game'])
+        self.assertEqual([t for _, t in rows], ['返回游戏', '暂停游戏', '副屏伴侣', '排列屏幕', '快捷菜单', '备份存档', '按键映射', '分享日志', '停止游戏'])
         self.assertIn('if (dev.peanuts.Companion.inMenu(a)) {', b)
         for icon, _ in rows:
             self.assertTrue((RES / 'drawable' / f'pis_{icon.replace("-", "_")}.xml').is_file(), f'the solid icon {icon}')
         gm = (INGAME / 'GameMenu.java').read_text(encoding='utf-8')
-        self.assertIn('"Keep playing"', gm, 'Stop asks once, the safe choice first')
+        self.assertIn('"继续游玩"', gm, 'Stop asks once, the safe choice first')
         self.assertIn('c.getDrawable(dev.nxnative.android.R.drawable.ic_chevron)', gm, "a row that opens a page shows the launcher's chevron")
         self.assertNotIn('"chevron-right"', gm, "there is no pi_chevron_right: Icons.get gave null, an empty space at the row's end")
         tab = (APP / 'main/java/dev/peanuts/mods/ModsTab.java').read_text(encoding='utf-8')
@@ -139,7 +138,7 @@ class Feel(unittest.TestCase):
         self.assertIn('public static boolean sounds(Context c) { return Sounds.on(c); }', f, "Menu sounds is the app's Sounds switch (test_ui_sounds: off by default)")
         self.assertIn('Haptics.buzz(v, Haptics.Word.TICK)', f, "the launcher's haptics: its gaps and the system's setting")
         b = (LAUNCHER / 'InGamePanel.java').read_text(encoding='utf-8')
-        for line in ('"Vibrate on each step"', '"Menu sounds"', 'MenuFeel.move(now)', 'MenuFeel.open(sheet)', 'MenuFeel.tab(box)'):
+        for line in ('"步进震动反馈"', '"菜单音效"', 'MenuFeel.move(now)', 'MenuFeel.open(sheet)', 'MenuFeel.tab(box)'):
             self.assertIn(line, b)
         gm = (INGAME / 'GameMenu.java').read_text(encoding='utf-8')
         for line in ('MenuFeel.move(this)', 'MenuFeel.select(this)', 'MenuFeel.open(this)', 'MenuFeel.back(this)'):
@@ -149,7 +148,7 @@ class Feel(unittest.TestCase):
         stop = (RES / 'drawable/pis_stop.xml').read_text(encoding='utf-8')
         self.assertIn('M7.1 6.9a7.6 7.6 0 1 0 9.8 0', stop, 'Stop the game has the power sign')
         tab = (APP / 'main/java/dev/peanuts/mods/ModsTab.java').read_text(encoding='utf-8')
-        self.assertIn('host.action("X", "All off"', tab, 'All off in the header with its button')
+        self.assertIn('host.action("X", "全部关闭"', tab, 'All off in the header with its button')
         pp = (APP / 'main/java/dev/peanuts/ui/PanelPolish.java').read_text(encoding='utf-8')
         self.assertIn('private static void inset(View v, float dp)', pp, 'the focus frame keeps clear of the first letter')
         self.assertIn('b.setMaxLines(1);', pp, 'a short choice: one line without the scroll that hides the frame')
@@ -210,7 +209,7 @@ class Bottom(unittest.TestCase):
         self.assertIn('new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)', q, 'side by side, the cards are one size')
         self.assertIn('Math.round(PICTURE_DP * dp)', q, 'every picture in a box of one height, so the names line up')
         self.assertNotIn('setAdjustViewBounds', q, "no picture sets its card's height")
-        self.assertIn('private static final String[] NAMES = {"Two menus", "One menu at the right", "Bottom screen"};', q, "the question's names fit a line of their card each")
+        self.assertIn('private static final String[] NAMES = {"双菜单", "右侧单菜单", "副屏菜单"};', q, "the question's names fit a line of their card each")
         self.assertIn('box.post(() -> LayoutChoice.offer(a));', (APP / 'main/java/dev/peanuts/ui/Library.java').read_text(encoding='utf-8'), "Home's list asks")
         for name in ('two', 'right', 'bottom'):
             x = (RES / f'drawable/pil_layout_{name}.xml').read_text(encoding='utf-8')
@@ -235,7 +234,7 @@ class Bottom(unittest.TestCase):
         self.assertIn('if (cachedRightMode(a)) vis = View.GONE;', b, "the left edge is the game's")
         self.assertIn('rightRows = gameRows(a, () -> rightPanel);', b, 'Game first on its rail, its rows closing it')
         self.assertIn('{ openRight(a, onGame, pad); return; }', b, 'the bottom screen gone: the one at the right')
-        self.assertIn('String[] names = {"Two menus", "One menu at the right", "Bottom screen"};', b, "Layout's choices have the question's names")
+        self.assertIn('String[] names = {"双菜单", "右侧单菜单", "副屏菜单"};', b, "Layout's choices have the question's names")
         rows = (INGAME / 'GameRows.java').read_text(encoding='utf-8')
         self.assertIn('c.getDrawable(dev.nxnative.android.R.drawable.ic_chevron)', rows, "Game's rows that open a page show the launcher's chevron")
         self.assertIn('if (i == dev.peanuts.PeanutsPrefs.LAYOUT_BOTTOM && !second) continue;', b, 'the bottom screen only with a second display')
@@ -343,14 +342,14 @@ class ReviewFixes(unittest.TestCase):
     def test_help_and_wiki_describe_two_menus(self):
         h = (APP / 'main/java/dev/peanuts/ui/SettingsHelp.java').read_text(encoding='utf-8')
         self.assertNotIn("in-game panel's Mods tab", h)
-        self.assertIn('pressed, the game menu; held, the quick menu', h)
-        self.assertIn("The quick menu's Cheats and Mods tabs", h)
+        self.assertIn('短按呼出游戏菜单，长按呼出快捷菜单', h)
+        self.assertIn("控制快捷菜单中是否显示该游戏可用的金手指和模组标签页", h)
         side = (REPO / 'wiki/Side-Panel-In-Game.md').read_text(encoding='utf-8')
         for s in ('# The in-game menus', '## The game menu', '### Cheats', '### Mods', '## Layout'):
             self.assertIn(s, side)
         self.assertIn('tab **Cheats**', (REPO / 'wiki/Cheats.md').read_text(encoding='utf-8'))
         self.assertIn('## Quick menu button', (REPO / 'wiki/Settings-Controls.md').read_text(encoding='utf-8'))
-        self.assertIn('an extra button on the back of the controller', (APP / 'main/java/dev/peanuts/ui/QuickButton.java').read_text(encoding='utf-8'))
+        self.assertIn('如手柄背键', (APP / 'main/java/dev/peanuts/ui/QuickButton.java').read_text(encoding='utf-8'))
 
 
 class QuickMenuButton(unittest.TestCase):
@@ -365,8 +364,8 @@ class QuickMenuButton(unittest.TestCase):
         self.assertNotIn('QuickButton', (APP / 'main/java/dev/peanuts/ui/Library.java').read_text(encoding='utf-8'), "Home's list asks nothing about it")
         prefs = (APP / 'main/java/dev/peanuts/PeanutsPrefs.java').read_text(encoding='utf-8')
         self.assertIn('getInt("quick_key", 0)', prefs, 'none by default')
-        self.assertIn('r("Quick menu button", "menu")', (APP / 'main/java/dev/peanuts/ui/SettingsSections.java').read_text(encoding='utf-8'))
-        self.assertIn('"Quick menu button"', (APP / 'main/java/dev/peanuts/ui/SettingsHelp.java').read_text(encoding='utf-8'))
+        self.assertIn('r("快捷菜单按键", "menu")', (APP / 'main/java/dev/peanuts/ui/SettingsSections.java').read_text(encoding='utf-8'))
+        self.assertIn('"快捷菜单按键"', (APP / 'main/java/dev/peanuts/ui/SettingsHelp.java').read_text(encoding='utf-8'))
 
     def test_it_opens_the_quick_menu(self):
         g = (LAUNCHER / 'GameActivity.java').read_text(encoding='utf-8')

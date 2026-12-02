@@ -129,9 +129,9 @@ public final class GameListJvmTest {
                 } else if (folder == updOnly) {
                     check(vs.equals(List.of(65537L)) && Pack.isDump(d), tag + ": update only " + vs);
                     // said plainly (no build IDs in the main text: they are in detail, for Details), and Try anyway can take it
-                    check(f.error != null && f.version < 0 && f.otherBuild && f.error.contains("not been tested with. It is tested with 1.8.0.") && f.detail.contains("update 65537")   // PEANUTS: build text in the player's words (0.1.8)
+                    check(f.error != null && f.version < 0 && f.otherBuild && f.error.contains("尚未经过测试。已测试的版本为 1.8.0。") && f.detail.contains("update 65537")   // PEANUTS: build text in the player's words (0.1.8)
                             && !f.error.contains(id(12).substring(0, 16)) && f.detail.contains("update 65537 (main " + id(12).substring(0, 16))
-                            && f.detail.contains("1.8.0 (the base game, version 0, main " + id(11).substring(0, 16)), tag + ": another version, said plainly: " + f.error + " | " + f.detail);
+                            && f.detail.contains("1.8.0（基础版，版本 0，main " + id(11).substring(0, 16)), tag + ": another version, said plainly: " + f.error + " | " + f.detail);
                     DumpLayout.Found any = DumpLayout.find(d, true);
                     check(any.error == null && any.untested && any.version == 65537 && any.build < 0 && any.buildIds.get("main").startsWith(id(12)),
                             tag + ": Try anyway takes the newest version, untested: " + any.error);
@@ -159,10 +159,10 @@ public final class GameListJvmTest {
         // not a dump: an empty folder, a one-version folder
         File empty = new File(root, "empty");
         empty.mkdirs();
-        check(DumpLayout.find(empty).error.contains("cannot find a game in") && !Pack.isDump(empty), "empty folder");   // PEANUTS: build text in the player's words (0.1.8)
+        check(DumpLayout.find(empty).error.contains("无法在") && !Pack.isDump(empty), "empty folder");   // PEANUTS: build text in the player's words (0.1.8)
         File one = new File(root, "one-version");
         version(one, FIX2, 11, true);
-        check(DumpLayout.find(one).error.contains("holds one version's files") && !Pack.isDump(one), "one-version folder: " + DumpLayout.find(one).error);
+        check(DumpLayout.find(one).error.contains("仅包含单个版本的文件") && !Pack.isDump(one), "one-version folder: " + DumpLayout.find(one).error);
         // OunceCake's unflattened layout: each version's package at program/0/ (code-in-update's case); a Switch 2 Edition's program/1 is not read
         File ounce = new File(root, "ouncecake");
         version(new File(ounce, "base/program/0"), FIX2, 10, true);
@@ -218,7 +218,7 @@ public final class GameListJvmTest {
                 BuildCheck.Result r = BuildCheck.build(v0, d);
                 check(!r.ok() && (r.kind == BuildCheck.Kind.OTHER_BUILD || r.kind == BuildCheck.Kind.MISSING), tag + ": refused: " + r.kind + " " + r.detail);
                 DumpLayout.Found f = DumpLayout.find(d);
-                check(f.error != null && f.error.contains("has not been tested with") && f.version < 0, tag + ": Prepare refuses: " + f.error);   // PEANUTS: build text in the player's words (0.1.8)
+                check(f.error != null && f.error.contains("尚未经过测试") && f.version < 0, tag + ": Prepare refuses: " + f.error);   // PEANUTS: build text in the player's words (0.1.8)
             }
         }
         // the same main under another number but another sdk: another build, refused
@@ -271,13 +271,13 @@ public final class GameListJvmTest {
                     check(f.error == null && f.version == 65536, tag + ": patched data passes: " + f.error);
                     check(r.ok(), tag + ": card: " + r.kind + " " + r.detail);
                 } else {
-                    check(f.error != null && f.error.startsWith("The game data in these game files is not ") && !f.error.contains("RomFS")   // PEANUTS: build text in the player's words (0.1.8)
+                    check(f.error != null && f.error.startsWith("这些游戏文件中的游戏数据与") && !f.error.contains("RomFS")   // PEANUTS: build text in the player's words (0.1.8)
                             && f.detail.startsWith("System/RegionLangMask.txt: ") && f.detail.contains("version 65536's full update RomFS")
                             && f.detail.contains("expected main's build ID " + id(2).substring(0, 16)), tag + ": Prepare: " + f.error + " | " + f.detail);
                     check(c[0].equals("missing") ? f.detail.contains(": missing,") : f.detail.contains("line 4 is \"" + mask(1, "").substring(mask(1, "").lastIndexOf('\n') + 1) + "\""),
                             tag + ": says what it found: " + f.detail);
-                    check(f.error.endsWith(Nup.isNup(d) ? "with its game data patched in." : "with its game data patched in, or use a .nup file."), tag + ": what to do: " + f.error);
-                    check(r.kind == BuildCheck.Kind.ROMFS && "Game data of another version".equals(r.label()) && r.detail.startsWith("System/RegionLangMask.txt"), tag + ": card: " + r.kind + " " + r.detail);
+                    check(f.error.endsWith(Nup.isNup(d) ? "并合并游戏数据。" : "并合并游戏数据，或改用 .nup 文件。"), tag + ": what to do: " + f.error);
+                    check(r.kind == BuildCheck.Kind.ROMFS && "游戏数据属于其他版本".equals(r.label()) && r.detail.startsWith("System/RegionLangMask.txt"), tag + ": card: " + r.kind + " " + r.detail);
                 }
             }
         }
@@ -342,7 +342,7 @@ public final class GameListJvmTest {
         // Another build: the kind, the label, and every module that differs with both IDs in the detail
         r = BuildCheck.build(p, n2);
         check(r.kind == BuildCheck.Kind.OTHER_BUILD, "other build: " + r.kind);
-        check("Pack is for another build".equals(r.label()), r.label());
+        check("构建包对应其他版本游戏".equals(r.label()), r.label());
         check(r.detail.contains("main: pack " + id(2).substring(0, 16)) && r.detail.contains("game " + id(9).substring(0, 16)) && !r.detail.contains("sdk"), r.detail);
         check(r.message.contains("Build IDs that differ: main"), r.message);
         Pack both = pack(new File(run, "pack2"), FIX_TID, "65536", "main=" + id(4), "sdk=" + id(5));

@@ -34,10 +34,7 @@ import dev.peanuts.ingame.Look;
 import dev.peanuts.mods.ModsTab;
 
 /**
- * The quick menu's amiibo tab (dev.nxnative.android.ModsPanel puts it between Mods and Controls for a game that uses amiibo):
- * what the stand has (the game looking, an amiibo ready or on it), a search over every amiibo, the player's own that fit the game and every one that fits it,
- * and "When a game looks for an amiibo". A pick while the game looks places it at once with the show; otherwise it is ready for the game's next search.
- * X Take off in the header clears the stand. The rail lights this tab while the game looks (AmiiboWatch, InGamePanel).
+ * 快捷菜单的 amiibo 标签页（ModsPanel）。
  */
 public final class AmiiboTab {
     private AmiiboTab() {}
@@ -45,19 +42,15 @@ public final class AmiiboTab {
     public static final String NAME = "amiibo";
     private static String forced;
     private static String query = "";
-    private static Runnable takeOff;   // the header's X Take off while this tab shows it; ModsPanel.padKey runs it for the controller's X
+    private static Runnable takeOff;
     private static java.lang.ref.WeakReference<View> takeOffOn = new java.lang.ref.WeakReference<>(null);
 
-    /** Whether the game gets the tab: AmiiboAPI lists it, it was seen looking for one, or its nfp is up now */
     public static boolean wanted(Activity a, String titleId) { return AmiiboSwitch.on(a, titleId) && (AmiiboStand.usesAmiibo(a, titleId) || AmiiboWatch.status().lib); }
 
-    /** The card's Choose: the quick menu's next opening is on this tab */
     public static void openOnNext() { forced = NAME; }
 
-    /** ModsPanel.opening: the tab to open on (the one asked for by the card, else want) */
     public static String openOn(String want) { String f = forced; forced = null; return f != null ? f : want; }
 
-    /** ModsPanel.padKey: the controller's X (the Switch's X by the game's A / B, as the Cheats tab's All off) takes the amiibo off while this tab shows */
     public static boolean padKey(int k, int confirm) {
         Runnable r = takeOff;
         View on = takeOffOn.get();
@@ -78,7 +71,7 @@ public final class AmiiboTab {
 
         EditText search = new EditText(a);
         search.setSingleLine(true);
-        search.setHint("Search all amiibo");
+        search.setHint("搜索全部 amiibo");
         search.setText(query);
         search.setTextSize(15);
         search.setTextColor(Look.TEXT);
@@ -89,8 +82,8 @@ public final class AmiiboTab {
         if (mag != null) { mag.setBounds(0, 0, Look.dp(a, 18), Look.dp(a, 18)); search.setCompoundDrawablesRelative(mag, null, null, null); search.setCompoundDrawablePadding(Look.dp(a, 8)); }
         search.setDefaultFocusHighlightEnabled(false);
         search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        search.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);   // as the Cheats tab's search: the keyboard beside the list
-        search.setOnEditorActionListener((v, id, ev) -> {   // the keyboard's search key: the keyboard goes, the amiibo show
+        search.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        search.setOnEditorActionListener((v, id, ev) -> {
             boolean enter = ev != null && ev.getKeyCode() == KeyEvent.KEYCODE_ENTER && ev.getAction() == KeyEvent.ACTION_DOWN;
             if (id != EditorInfo.IME_ACTION_SEARCH && !enter) return false;
             InputMethodManager im = a.getSystemService(InputMethodManager.class);
@@ -100,8 +93,6 @@ public final class AmiiboTab {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         sl.topMargin = Look.dp(a, 10);
         box.addView(search, sl);
-        // A controller's first focus on the tab (the first focusable, the search up here) goes on to the first amiibo, as on the Cheats tab: focused, the search
-        // opened the keyboard over the tab. D-pad up still reaches it
         boolean[] passed = {false};
         search.setOnFocusChangeListener((v, has) -> {
             if (!has || v.isInTouchMode() || passed[0]) return;
@@ -113,9 +104,9 @@ public final class AmiiboTab {
         list.setOrientation(LinearLayout.VERTICAL);
         box.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        box.addView(head(a, "When a game looks for an amiibo"));
+        box.addView(head(a, "当游戏请求读取 amiibo 时"));
         RadioGroup when = new RadioGroup(a);
-        String[] words = {"Suggest one of mine", "Only light up this tab", "Place my last one at once"};
+        String[] words = {"弹出推荐我的 amiibo", "仅高亮提示此标签页", "直接放置上次使用的 amiibo"};
         int now = PeanutsPrefs.amiiboWhen(a);
         for (int i = 0; i < words.length; i++) {
             RadioButton r = new RadioButton(a);
@@ -129,7 +120,7 @@ public final class AmiiboTab {
             if (i == now) when.check(r.getId());
         }
         box.addView(when);
-        TextView note = note(a, "Suggest shows a small card over the game after it has looked for a moment. The game keeps looking until you place one or it stops.");
+        TextView note = note(a, "选为弹出推荐时，游戏搜索片刻后会在屏幕上显示小型悬浮卡片。在放置或游戏退出感应前搜索会持续保持。");
         box.addView(note);
         host.style(when);
         host.style(note);
@@ -151,8 +142,6 @@ public final class AmiiboTab {
         fillList.run();
     }
 
-    // ---- what the stand has ----
-
     private static void status(Activity a, LinearLayout s, ModsTab.Host host) {
         s.removeAllViews();
         AmiiboStand.Status st = AmiiboWatch.status();
@@ -161,11 +150,11 @@ public final class AmiiboTab {
         AmiiboStore.Own o = key.isEmpty() ? null : AmiiboStore.find(a.getFilesDir(), key);
         String title, line;
         boolean lit = st.searching();
-        if (lit) { title = "The game is looking for an amiibo"; line = "Pick one to place it"; }
-        else if (o != null && st.onStand()) { title = db.get(o.id).title() + " is on the stand"; line = "The game is reading it"; }
-        else if (o != null) { title = db.get(o.id).title() + " is ready"; line = "The game gets it the next time it looks"; }
-        else if (!st.lib) { title = "The game has not asked for an amiibo yet"; line = "Pick one to have it ready"; }
-        else { title = "Pick one to have it ready"; line = "The game gets it the next time it looks"; }
+        if (lit) { title = "游戏正在等待放置 amiibo"; line = "请选择一个进行感应"; }
+        else if (o != null && st.onStand()) { title = db.get(o.id).title() + " 已放置在感应台"; line = "游戏正在读取数据"; }
+        else if (o != null) { title = db.get(o.id).title() + " 已就绪"; line = "游戏下次扫描时将自动读取"; }
+        else if (!st.lib) { title = "游戏尚未请求读取 amiibo"; line = "提前选好一个以便就绪"; }
+        else { title = "请选择一个 amiibo 准备就绪"; line = "游戏下次扫描时将自动读取"; }
         s.setBackground(Look.round(lit ? 0xFF2E2717 : Look.ROW, Look.dp(a, 14)));
         View pic;
         if (o != null && !lit) pic = tile(a, o.id, 40, false);
@@ -188,12 +177,10 @@ public final class AmiiboTab {
         col.addView(text(a, line, 12.5f, Look.QUIET, false));
         boolean any = st.onStand() || !st.ready.isEmpty();
         Runnable run = any ? () -> { AmiiboWatch.takeOff(); s.postDelayed(() -> status(a, s, host), 200); } : null;
-        host.action("X", any ? "Take off" : null, run);
+        host.action("X", any ? "移开" : null, run);
         takeOff = run;
         takeOffOn = new java.lang.ref.WeakReference<>(s);
     }
-
-    // ---- the amiibo ----
 
     private static void list(Activity a, LinearLayout list, String titleId, ModsTab.Host host) {
         list.removeAllViews();
@@ -206,25 +193,25 @@ public final class AmiiboTab {
             List<Object> found = new ArrayList<>();
             for (AmiiboStore.Own o : all) if (AmiiboPage.matches(db, db.get(o.id), q)) found.add(o);
             for (AmiiboDb.Amiibo x : db.all()) if (AmiiboPage.matches(db, x, q)) found.add(x);
-            list.addView(head(a, found.isEmpty() ? "No amiibo found" : found.size() == 1 ? "1 amiibo" : found.size() + " amiibo"));
+            list.addView(head(a, found.isEmpty() ? "未找到匹配的 amiibo" : "找到 " + found.size() + " 个 amiibo"));
             grid(a, list, found.subList(0, Math.min(found.size(), 48)), db);
             return;
         }
         List<AmiiboStore.Own> mine = AmiiboStore.forGame(all, titleId, fits);
-        list.addView(head(a, "Yours"));
-        if (mine.isEmpty()) list.addView(note(a, all.isEmpty() ? "None yet. Pick one below: it becomes yours, with its data for each game." : "None of yours fits this game. Pick one below or search."));
+        list.addView(head(a, "我的 amiibo"));
+        if (mine.isEmpty()) list.addView(note(a, all.isEmpty() ? "暂无自用 amiibo。点击下方任意款即可生成你的专属存档副本。" : "你已有的 amiibo 不支持当前游戏，请在下方挑选或搜索。"));
         else grid(a, list, new ArrayList<>(mine), db);
         Set<String> own = new HashSet<>();
         for (AmiiboStore.Own o : mine) own.add(o.id);
         List<Object> rest = new ArrayList<>();
         for (AmiiboDb.Amiibo x : fit) if (!own.contains(x.id)) rest.add(x);
-        if (!rest.isEmpty()) { list.addView(head(a, "Fit this game")); grid(a, list, rest, db); }
-        else if (fit.isEmpty()) {   // a game AmiiboAPI does not list: every amiibo, the search narrows it
-            list.addView(head(a, "All amiibo"));
+        if (!rest.isEmpty()) { list.addView(head(a, "支持本游戏")); grid(a, list, rest, db); }
+        else if (fit.isEmpty()) {
+            list.addView(head(a, "全部 amiibo"));
             List<Object> l = new ArrayList<>();
             for (AmiiboDb.Amiibo x : db.all()) { l.add(x); if (l.size() == 24) break; }
             grid(a, list, l, db);
-            list.addView(note(a, "Search for the one you want."));
+            list.addView(note(a, "输入名称搜索所需的 amiibo。"));
         }
         host.style(list);
     }
@@ -248,7 +235,7 @@ public final class AmiiboTab {
             FrameLayout t = tile(a, x.id, 0, true);
             t.setFocusable(true);
             t.setClickable(true);
-            t.setContentDescription(x.title() + (o != null ? ", yours" : ""));
+            t.setContentDescription(x.title() + (o != null ? "（已有副本）" : ""));
             t.setOnClickListener(v -> pick(a, o, x));
             cell.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             TextView n = text(a, x.title(), 11.5f, Look.QUIET, false);
@@ -268,23 +255,19 @@ public final class AmiiboTab {
         }
     }
 
-    /** A pick: placed at once with the show while the game looks, else ready for its next search. One of the list becomes the player's own copy */
     private static void pick(Activity a, AmiiboStore.Own o, AmiiboDb.Amiibo x) {
         AmiiboStore.Own own = o != null ? o : AmiiboWatch.ownCopy(x.id);
         if (own == null) return;
         dev.peanuts.ui.MenuFeel.select(a.getWindow().getDecorView().findFocus());
         if (AmiiboWatch.status().searching()) AmiiboWatch.place(own);
-        else if (!AmiiboWatch.placeAhead(own)) android.widget.Toast.makeText(a, "This game's build has no amiibo stand yet.", android.widget.Toast.LENGTH_LONG).show();
+        else if (!AmiiboWatch.placeAhead(own)) android.widget.Toast.makeText(a, "该游戏的构建尚不支持 amiibo 感应台。", android.widget.Toast.LENGTH_LONG).show();
     }
 
-    // ---- views in the panel's look ----
-
-    /** A square tile with the picture (Peanuts' own card until it comes); sizeDp 0: as wide as its cell */
     private static FrameLayout tile(Activity a, String id, int sizeDp, boolean square) {
         FrameLayout f = square ? new Square(a) : new FrameLayout(a);
         f.setBackground(Look.round(Look.ROW, Look.dp(a, 12)));
         int pad = Look.dp(a, 6);
-        f.setPadding(pad, pad, pad, pad);   // also keeps PanelPolish's inset away (it pads a focusable with less than 6 dp)
+        f.setPadding(pad, pad, pad, pad);
         f.setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View v, Outline ol) { ol.setRoundRect(0, 0, v.getWidth(), v.getHeight(), Look.dp(a, 12)); }
         });

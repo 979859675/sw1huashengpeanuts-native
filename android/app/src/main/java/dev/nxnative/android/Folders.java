@@ -89,10 +89,10 @@ final class Folders {
 
     /** The picked save folder that is gone: the app's own save from now on (the picked one is forgotten), or the folder picker */
     static void saveGoneDialog(MainActivity a, Game g, File gone) {
-        Ui.explain(a, "Save folder gone", GameFile.saveGoneText(gone.getName()), gone.getPath())
-                .setPositiveButton("Use the app's save", (x, w) -> { Prefs.folder(a, "save_" + g.titleId, null); a.refresh(); })
-                .setNeutralButton("Pick the folder", (x, w) -> { current = g; a.pickFolder(PICK_SAVE, "Pick the folder for " + g.name + "'s save"); })
-                .setNegativeButton("Cancel", null).show();
+        Ui.explain(a, "存档文件夹丢失", GameFile.saveGoneText(gone.getName()), gone.getPath())
+                .setPositiveButton("使用应用内部存档", (x, w) -> { Prefs.folder(a, "save_" + g.titleId, null); a.refresh(); })
+                .setNeutralButton("重新选择文件夹", (x, w) -> { current = g; a.pickFolder(PICK_SAVE, "请选择 " + g.name + " 的存档文件夹"); })
+                .setNegativeButton("取消", null).show();
     }
 
     /** The default pack folder (the Folders "Default" button): packFor without the picked folder */
@@ -140,22 +140,22 @@ final class Folders {
     /** The default save folder's state in words: in app storage (and copied there from where), or still beside the game until the next start copies it */
     static String saveState(Context a, Game g, File save) {
         File app = AppStorage.save(a, g.titleId);
-        if (!SaveStore.same(save, app)) return " (default: your save from an earlier version, beside the game. The game's next start copies it into the app's storage, "
-                + app + ", and plays it from there; this folder is never changed)";
+        if (!SaveStore.same(save, app)) return "（默认：保留在游戏旁的旧版存档。下次启动游戏时将自动复制到应用内部存储 "
+                + app + " 并从该位置读取；原文件夹不会被修改）";
         String from = Prefs.migratedFrom(a, g.titleId);
-        return " (default: in the app's storage" + (from != null ? "; copied from " + from + ", which is kept as it was" : "")
-                + ")." + (SaveUi.exports(a, g) ? " Back up saves makes a .zip in a place you pick, so it stays when the app is uninstalled."
-                : " Back up saves puts copies in " + SaveUi.backups(g) + ", on shared storage: they stay when the app is uninstalled.");
+        return "（默认：保存在应用内部存储" + (from != null ? "；已从 " + from + " 复制而来，原目录保持不变" : "")
+                + "）。" + (SaveUi.exports(a, g) ? "“备份存档”会将存档打包为 .zip 压缩包保存到你指定的位置，卸载应用后依然保留。"
+                : "“备份存档”会将副本保存在共享存储 " + SaveUi.backups(g) + "，卸载应用后依然保留。");
     }
 
     /** Settings › Folders: the only game's folders, else the user picks the game first */
     static void dialog(MainActivity a) {
         List<Game> list = Game.load(a);
-        if (list.isEmpty()) { a.error("No games yet: + Add game first. Each game has its own folders (tap its tile, then Storage › Folders…)."); return; }
+        if (list.isEmpty()) { a.error("暂无游戏：请先添加游戏。每个游戏均有独立的文件目录设置。"); return; }
         if (list.size() == 1) { dialog(a, list.get(0)); return; }
         String[] names = new String[list.size()];
         for (int i = 0; i < names.length; i++) names[i] = list.get(i).name + "  (" + list.get(i).titleId + ")";
-        new PadFocus.Builder(a).setTitle("Folders of which game?").setItems(names, (d, w) -> dialog(a, list.get(w))).setNegativeButton("Cancel", null).show();
+        new PadFocus.Builder(a).setTitle("查看哪个游戏的文件目录？").setItems(names, (d, w) -> dialog(a, list.get(w))).setNegativeButton("取消", null).show();
     }
 
     static void dialog(MainActivity a, Game g) {
@@ -166,15 +166,15 @@ final class Folders {
 
         String pack = pickedPack(a, g.titleId);
         String lp = Pack.libraryProblem(new File(g.packDir), g.titleId);
-        String packState = "\n" + (lp == null ? "Shader library " + BuildConfig.NX_DMSH_VK_CHAIN + ": present." : lp);
+        String packState = "\n" + (lp == null ? "着色器库 " + BuildConfig.NX_DMSH_VK_CHAIN + "：已就绪。" : lp);
         File save = save(a, g);
         String saveKey = "save_" + g.titleId;
 
-        row(a, box, Nup.isNup(new File(g.gameDir)) ? "Game (.nup file)" : "Game folder", g.gameDir, "Pick…", v -> { d[0].dismiss(); a.addGame(); }, null, null);
+        row(a, box, Nup.isNup(new File(g.gameDir)) ? "游戏文件（.nup）" : "游戏文件夹", g.gameDir, "选择…", v -> { d[0].dismiss(); a.addGame(); }, null, null);
         boolean inApp = SaveStore.inside(new File(g.packDir), AppStorage.packs(a));
-        row(a, box, "Pack and shader folder (pack.tsv, shaders/)", g.packDir + (pack != null ? " (picked)" : inApp ? " (default: in the app's storage)" : " (default: beside the game)") + packState,
-                "Pick…", v -> { d[0].dismiss(); a.pickFolder(PICK_PACK, "Pick the pack folder (the one with pack.tsv and shaders/)"); },
-                pack == null ? null : "Default", v -> {
+        row(a, box, "构建包与着色器目录（pack.tsv、shaders/）", g.packDir + (pack != null ? "（已手动指定）" : inApp ? "（默认：应用内部存储）" : "（默认：位于游戏旁）") + packState,
+                "选择…", v -> { d[0].dismiss(); a.pickFolder(PICK_PACK, "请选择构建包目录（内含 pack.tsv 与 shaders/）"); },
+                pack == null ? null : "恢复默认", v -> {
                     d[0].dismiss();
                     pickedPack(a, g.titleId, null);
                     if (pack.equals(Prefs.folder(a, "pack"))) Prefs.folder(a, "pack", null);   // the older single-game key, when it was this game's
@@ -183,11 +183,11 @@ final class Folders {
                     dialog(a, g);
                 });
         boolean savePicked = Prefs.folder(a, saveKey) != null;
-        row(a, box, "Save folder", save.getPath() + (savePicked ? " (picked)" : saveState(a, g, save)),
-                "Pick…", v -> { d[0].dismiss(); a.pickFolder(PICK_SAVE, "Pick the folder for " + g.name + "'s save"); },
-                savePicked ? "Default" : null, v -> { d[0].dismiss(); Prefs.folder(a, saveKey, null); dialog(a, g); });
-        Ui.add(box, Ui.small(a, "These are kept when the app is updated. Picking a folder never moves, copies or deletes anything without asking."), 16);
-        d[0] = Ui.sheet(a, "Folders · " + g.name, box).setPositiveButton("Done", null).show();
+        row(a, box, "存档文件夹", save.getPath() + (savePicked ? "（已手动指定）" : saveState(a, g, save)),
+                "选择…", v -> { d[0].dismiss(); a.pickFolder(PICK_SAVE, "请选择 " + g.name + " 的存档文件夹"); },
+                savePicked ? "恢复默认" : null, v -> { d[0].dismiss(); Prefs.folder(a, saveKey, null); dialog(a, g); });
+        Ui.add(box, Ui.small(a, "更新应用后这些路径设置仍会保留。重新选择文件夹前如涉及迁移会先询问，不会擅自移动、复制或删除任何文件。"), 16);
+        d[0] = Ui.sheet(a, "文件目录 · " + g.name, box).setPositiveButton("完成", null).show();
     }
 
     /** One folder: a soft card with its name, its path (selectable) and its buttons */
@@ -222,7 +222,7 @@ final class Folders {
     /** Pick a pack folder for whichever game it holds (Prepare's "Pick another pack folder"), not for the game the dialog showed last */
     static void pickPack(MainActivity a) {
         current = null;
-        a.pickFolder(PICK_PACK, "Pick the pack folder (the one with pack.tsv and shaders/)");
+        a.pickFolder(PICK_PACK, "请选择构建包目录（内含 pack.tsv 与 shaders/）");
     }
 
     static boolean activityResult(MainActivity a, int request, File dir) {
@@ -236,20 +236,20 @@ final class Folders {
         try {
             p = Pack.read(dir);
         } catch (IOException e) {
-            a.error("Not a pack folder: " + e.getMessage());
+            a.error("不是有效的构建包目录：" + e.getMessage());
             return;
         }
         String why = Profile.missing(p.titleId, p.name);
         if (why != null) { a.error(why); return; }
         Game g = current;
-        if (g != null && !p.titleId.equals(g.titleId)) { a.error("That pack is for " + p.titleId + ", not " + g.name + " (" + g.titleId + ")."); return; }
+        if (g != null && !p.titleId.equals(g.titleId)) { a.error("该构建包适用于 " + p.titleId + "，而非 " + g.name + "（" + g.titleId + "）。"); return; }
         pickedPack(a, p.titleId, dir.getPath());
         setPack(a, p.titleId, dir);
         String lp = Pack.libraryProblem(dir, p.titleId);
         // PEANUTS: plain words first (build-text-style.md); the folder and the technical sentence behind Details
-        Ui.explain(a, "Build folder set", lp == null ? "It has this app version's shaders. The game is ready to play." : Pack.libraryText(dir, p.titleId),
-                "Build folder: " + dir + (lp == null ? "\nShaders: v-" + BuildConfig.NX_DMSH_VK_CHAIN : "\n" + lp))
-                .setPositiveButton("OK", (x, w) -> { if (g != null) dialog(a, g); }).show();
+        Ui.explain(a, "已设置构建包目录", lp == null ? "包含适配当前应用版本的着色器，游戏已可启动游玩。" : Pack.libraryText(dir, p.titleId),
+                "构建包目录：" + dir + (lp == null ? "\n着色器：v-" + BuildConfig.NX_DMSH_VK_CHAIN : "\n" + lp))
+                .setPositiveButton("确定", (x, w) -> { if (g != null) dialog(a, g); }).show();
     }
 
     private static void savePicked(MainActivity a, File dir) {
@@ -259,9 +259,9 @@ final class Folders {
         File old = save(a, g);
         if (old != null && old.getAbsolutePath().equals(dir.getAbsolutePath())) { dialog(a, g); return; }
         if (isEmpty(dir) && old != null && !isEmpty(old)) {
-            new PadFocus.Builder(a).setTitle("Copy the save?")
-                    .setMessage("The folder you picked is empty. Your current save is in " + old + ".\n\nCopy it into " + dir + "? The current folder stays as it is: nothing is deleted.")
-                    .setPositiveButton("Copy and use", (x, w) -> new Thread(() -> {
+            new PadFocus.Builder(a).setTitle("复制当前存档？")
+                    .setMessage("你选择的目录为空，当前存档位于 " + old + "。\n\n要将其复制到 " + dir + " 吗？原目录会保持原样，不会删除任何文件。")
+                    .setPositiveButton("复制并使用", (x, w) -> new Thread(() -> {
                         String err = null;
                         try {
                             copyTree(old, dir);
@@ -270,13 +270,13 @@ final class Folders {
                         }
                         String fe = err;
                         a.runOnUiThread(() -> {
-                            if (fe != null) { a.error("The copy failed (" + fe + "); the save folder was not changed."); return; }
+                            if (fe != null) { a.error("复制失败（" + fe + "），存档目录未变更。"); return; }
                             Prefs.folder(a, key, dir.getPath());
                             dialog(a, g);
                         });
                     }, "nx-save-copy").start())
-                    .setNeutralButton("Use it empty", (x, w) -> { Prefs.folder(a, key, dir.getPath()); dialog(a, g); })
-                    .setNegativeButton("Cancel", null).show();
+                    .setNeutralButton("直接使用空目录", (x, w) -> { Prefs.folder(a, key, dir.getPath()); dialog(a, g); })
+                    .setNegativeButton("取消", null).show();
             return;
         }
         Prefs.folder(a, key, dir.getPath());

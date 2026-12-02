@@ -29,7 +29,7 @@ def body(src, sig):
 class Wiring(unittest.TestCase):
     def test_the_button_on_a_ready_games_card(self):
         lib = read(UI / 'Library.java')
-        self.assertIn('k.second = hold; k.secondLabel = "Game page"; k.together = together(r, () -> bottom(r, tap, hold));', lib, 'Y stays Game page')
+        self.assertIn('k.second = hold; k.secondLabel = "游戏详情"; k.together = together(r, () -> bottom(r, tap, hold));', lib, 'Y stays Game page')
         t = body(lib, 'private Runnable together(Row r, Runnable again)')
         self.assertIn('dev.peanuts.local.PlayTogether.offered(r.id(), e.packDir,', t, 'the game page\'s check (LdnGames), read off the main thread')
         self.assertIn('if (BottomScreen.shows(r.id())) again.run();', t, 'the card made again only while its cover has the focus')

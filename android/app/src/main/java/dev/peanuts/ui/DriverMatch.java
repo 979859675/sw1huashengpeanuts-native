@@ -73,9 +73,9 @@ final class DriverMatch {
     static String words(TreeSet<String> families) {
         List<String> l = new java.util.ArrayList<>(families);
         if (l.isEmpty()) return "";
-        if (families.contains(MALI)) return "Mali and Immortalis";
+        if (families.contains(MALI)) return "Mali 与 Immortalis";
         if (l.size() == 1) return "Adreno " + l.get(0);
-        return "Adreno " + String.join(", ", l.subList(0, l.size() - 1)) + " and " + l.get(l.size() - 1);
+        return "Adreno " + String.join("、", l.subList(0, l.size() - 1)) + " 和 " + l.get(l.size() - 1);
     }
 
     /** Whether a file claims families and this phone's is not one of them */

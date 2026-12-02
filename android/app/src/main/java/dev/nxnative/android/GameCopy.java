@@ -59,13 +59,13 @@ final class GameCopy {
     private static final class Item { final Uri uri; final String rel; final long size; Item(Uri u, String r, long s) { uri = u; rel = r; size = s; } }
 
     private static void start(MainActivity a, Uri u, boolean tree) {
-        if (running) { a.error("A copy is already running."); return; }
+        if (running) { a.error("已有复制任务正在进行中。"); return; }
         ContentResolver cr = a.getContentResolver();
         File games = CopyPlan.games(AppStorage.root(a));
-        TextView t = Ui.small(a, "Reading the list of files…");
+        TextView t = Ui.small(a, "正在读取文件列表…");
         t.setTextSize(15);
         boolean[] cancel = {false};
-        AlertDialog d = Ui.sheet(a, "Copy into the app", t).setNegativeButton("Stop", (x, w) -> cancel[0] = true).setCancelable(false).show();
+        AlertDialog d = Ui.sheet(a, "复制到应用内", t).setNegativeButton("停止", (x, w) -> cancel[0] = true).setCancelable(false).show();
         a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         running = true;
         new Thread(() -> {
@@ -122,15 +122,15 @@ final class GameCopy {
                 if (a.isDestroyed()) return;
                 d.dismiss();
                 if (game != null) a.copied(game);
-                else a.error("Not copied: " + why + ". Nothing of the copy is kept.");
+                else a.error("复制失败：" + why + "。未保留任何已复制文件。");
             });
         }, "game-copy").start();
     }
 
     private static String progress(String name, long copied, long total, String rel) {
         int pct = total > 0 ? (int) (copied * 100 / total) : 0;
-        return "Copying " + name + ": " + CopyPlan.gib(copied) + " of " + CopyPlan.gib(total) + " GiB (" + pct + " %)\n" + rel
-                + "\n\nKeep the app open. The copy goes to the app's own storage, so it needs no All files access.";
+        return "正在复制 " + name + "：" + CopyPlan.gib(copied) + " / " + CopyPlan.gib(total) + " GiB (" + pct + "%)\n" + rel
+                + "\n\n请保持应用打开。文件将复制到应用专属存储中，无需“所有文件访问权限”。";
     }
 
     /** The tree's files below doc, with their paths relative to the tree's root */
