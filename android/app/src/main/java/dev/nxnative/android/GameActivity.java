@@ -1809,7 +1809,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         super.onStart();
         if (started && (!Auth.hasSession(this) || Integrity.problem(this) != null)) {
             finishAffinity();
-            Process.killProcess(Process.myPid());
+            android.os.Process.killProcess(android.os.Process.myPid());
             return;
         }
         if (!started) return;
