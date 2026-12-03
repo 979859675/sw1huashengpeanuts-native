@@ -1,6 +1,5 @@
 package dev.peanuts.saveedit.totk;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -8,7 +7,6 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -85,7 +83,7 @@ public final class TotkSaveJvmTest {
         }
     }
 
-    private static void testSaveRoundTripAndEdits(TotkCatalog cat) {
+    private static void testSaveRoundTripAndEdits(TotkCatalog cat) throws Exception {
         byte[] raw = buildSyntheticProgressSave();
         TotkSave s1 = TotkSave.parse(raw);
         check("v1.1.x - v1.2.x".equals(s1.versionLabel), "detected version");
