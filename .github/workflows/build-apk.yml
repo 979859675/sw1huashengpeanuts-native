@@ -89,7 +89,9 @@ jobs:
         run: python3 -m pip install fonttools
 
       - name: TOTK save editor assets & JVM tests
-        run: python3 peanuts/tests/test_totk_save_editor.py
+        run: |
+          set -o pipefail
+          python3 peanuts/tests/test_totk_save_editor.py 2>&1 | tee "$LOGDIR/totk.log"
 
       # The stage holds the phone's packer (CPython 3.14 for Android, Capstone, lz4, the translator, SPIRV-Tools, the C helpers): it is the same for
       # every APK built from the same sources, so it is kept between runs; its key is every source it is built from.
@@ -230,7 +232,7 @@ jobs:
           {
             echo "The APK build failed (run $GITHUB_RUN_ID): sdk=${{ steps.sdk.outcome }}, stage=${{ steps.stage.outcome }}, gradle=${{ steps.gradle.outcome }}, apk=${{ steps.apk.outcome }}."
             echo
-            for f in sdk stage gradle; do
+            for f in sdk stage gradle totk; do
               [ -f "$LOGDIR/$f.log" ] || continue
               echo "<details><summary>$f.log (last 20,000 bytes)</summary>"
               echo

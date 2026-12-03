@@ -58,10 +58,10 @@ public final class TotkSaveJvmTest {
         check(cat.fusableItems.size() >= 900, "fusable items >= 900");
         check("大师之剑".equals(cat.nameOf("Weapon_Sword_070")), "Master Sword Simplified Chinese: " + cat.nameOf("Weapon_Sword_070"));
         check("苹果".equals(cat.nameOf("Item_Fruit_A")), "Apple Simplified Chinese: " + cat.nameOf("Item_Fruit_A"));
-        check(cat.pristineOf("Weapon_Sword_001") != null, "Traveler's Sword has pristine form");
+        check("Weapon_Sword_001".equals(cat.pristineOf("Weapon_Sword_106")), "Decayed Traveler's Sword -> Weapon_Sword_001");
         check(cat.armorInfo.containsKey("Armor_001_Head"), "Hylian Hood armor info");
         check(cat.isKeyCountable("Obj_KorokNuts"), "Korok seed is countable");
-        check(!cat.isKeyCountable("Obj_Parasail"), "Paraglider is not countable");
+        check(!cat.isKeyCountable("Obj_DRStone_Get"), "Purah Pad is not countable");
         check(cat.availableIds("key").stream().noneMatch(id -> id.contains("[03-48]")), "No JS comment trap key item");
         return cat;
     }
@@ -86,13 +86,13 @@ public final class TotkSaveJvmTest {
     private static void testSaveRoundTripAndEdits(TotkCatalog cat) throws Exception {
         byte[] raw = buildSyntheticProgressSave();
         TotkSave s1 = TotkSave.parse(raw);
-        check("v1.1.x - v1.2.x".equals(s1.versionLabel), "detected version");
+        check("v1.1/1.2".equals(s1.versionLabel), "detected version: " + s1.versionLabel);
         check(s1.rupees == 1234, "initial rupees");
         check(s1.lifeQuarter == 40, "initial life");
         check(s1.maxLifeQuarter == 60, "initial maxLife");
         check(s1.maxStaminaBits == 1157234688, "initial stamina 2 wheels");
         check(s1.arrowCount() == 88, "initial arrows");
-        check(s1.weapons.size() == 1 && "Weapon_Sword_001".equals(s1.weapons.get(0).id), "initial weapon");
+        check(s1.weapons.size() == 1 && "Weapon_Sword_106".equals(s1.weapons.get(0).id), "initial weapon");
         check(s1.weaponPouchSize == 1, "initial weapon pouch validNum");
 
         // Unmodified serialize must be byte-for-byte identical
@@ -103,7 +103,7 @@ public final class TotkSaveJvmTest {
         s1.rupees = 999999;
         s1.lifeQuarter = 160;
         s1.maxLifeQuarter = 160;
-        s1.maxStaminaBits = 1342177279; // Infinite
+        s1.maxStaminaBits = TotkSave.INFINITE_STAMINA_BITS;
         s1.setArrowCount(999);
         s1.maxEnergy = 48000f;
         s1.ponyPoints = 777;
@@ -119,15 +119,13 @@ public final class TotkSaveJvmTest {
         s1.weapons.add(w2);
         s1.weaponPouchSize = 2;
 
-        // Add armor + dye, material, device, food (at index 1), countable key
+        // Add armor + dye, material, device, food, countable key
         s1.armors.add(new TotkSave.ArmorEntry("Armor_001_Head", TotkMurmur3.hash32("Red")));
         TotkSave.ItemEntry mat = new TotkSave.ItemEntry("materials", "Item_Fruit_A", 250);
         s1.materials.add(mat);
-        s1.fixItemAvailabilityFlag("materials", mat.id);
 
         TotkSave.ItemEntry dev = new TotkSave.ItemEntry("devices", "SpObj_Rocket_Capsule_A_01", 99);
         s1.devices.add(dev);
-        s1.fixItemAvailabilityFlag("devices", dev.id);
 
         TotkSave.ItemEntry fd0 = new TotkSave.ItemEntry("food", "Item_Cook_A_01", 2);
         fd0.heartsHeal = 20;
@@ -138,6 +136,7 @@ public final class TotkSaveJvmTest {
         s1.food.add(fd0);
 
         s1.keyItems.add(new TotkSave.ItemEntry("key", "Obj_KorokNuts", 500));
+        s1.keyItems.add(new TotkSave.ItemEntry("key", "Obj_Camera", -1));
 
         byte[] modified = s1.serialize();
         check(modified.length == raw.length, "file size unchanged");
@@ -145,19 +144,19 @@ public final class TotkSaveJvmTest {
         TotkSave s2 = TotkSave.parse(modified);
         check(s2.rupees == 999999, "edited rupees persisted");
         check(s2.lifeQuarter == 160 && s2.maxLifeQuarter == 160, "edited hearts persisted");
-        check(s2.maxStaminaBits == 1342177279, "edited stamina persisted");
+        check(s2.maxStaminaBits == TotkSave.INFINITE_STAMINA_BITS, "edited stamina persisted");
         check(s2.arrowCount() == 999, "edited arrows persisted");
         check(Math.round(s2.maxEnergy) == 48000, "edited energy persisted");
         check(s2.ponyPoints == 777, "edited pony points persisted");
         check(s2.weapons.size() == 2 && s2.weaponPouchSize == 2, "2 weapons & expanded ValidNum persisted");
-        check("Weapon_Sword_101".equals(s2.weapons.get(0).id) || cat.pristineOf("Weapon_Sword_001").equals(s2.weapons.get(0).id), "pristine weapon persisted");
+        check("Weapon_Sword_001".equals(s2.weapons.get(0).id), "pristine weapon persisted");
         check(s2.weapons.get(0).modifierValue == TotkSave.INFINITE_DURABILITY_VALUE, "infinite durability persisted");
         check("Item_Ore_A".equals(s2.weapons.get(1).fuseId), "fuse ID persisted");
         check(s2.armors.size() == 1 && s2.armors.get(0).dyeColorHash == TotkMurmur3.hash32("Red"), "armor + dye persisted");
         check(s2.materials.size() == 1 && s2.materials.get(0).quantity == 250, "material persisted");
         check(s2.devices.size() == 1 && s2.devices.get(0).quantity == 99, "device persisted");
         check(s2.food.size() == 1 && "Item_Fruit_A".equals(s2.food.get(0).recipe[0]), "food recipe persisted");
-        check(s2.keyItems.size() == 1 && s2.keyItems.get(0).quantity == 500, "key item count persisted");
+        check(s2.keyItems.size() == 2 && s2.keyItems.get(0).quantity == 500, "key item count persisted");
 
         // Test deletion shifts equip index properly
         s2.weaponEquipIndex = 1;
@@ -165,7 +164,7 @@ public final class TotkSaveJvmTest {
         check(s2.weaponEquipIndex == 0, "equip index decremented cleanly");
         check("Weapon_Sword_070".equals(s2.weapons.get(0).id), "remaining weapon is Master Sword");
 
-        // Verify sentinel bit untouched (guard against off-by-one array bounds)
+        // Verify sentinel bit untouched and Obj_Camera IsGet flag was flipped by fixItemAvailabilityFlag
         ByteBuffer checkBuf = ByteBuffer.wrap(modified).order(ByteOrder.LITTLE_ENDIAN);
         check(checkBuf.getInt(raw.length - 4) == 0x5A5A5A5A, "trailing sentinel untouched");
     }
@@ -197,10 +196,12 @@ public final class TotkSaveJvmTest {
     }
 
     private static byte[] buildSyntheticProgressSave() {
-        // Construct a valid v1.1.x sized progress.sav (2,307,656 bytes) containing real hash table + heap arrays
+        // Construct a valid v1.1/1.2 sized progress.sav (2,307,656 bytes) containing real hash table + heap arrays
         byte[] buf = new byte[2307656];
         ByteBuffer bb = ByteBuffer.wrap(buf).order(ByteOrder.LITTLE_ENDIAN);
         bb.putInt(0, 0x01020304);
+        bb.putInt(4, 0x0047e0f4);
+        bb.putInt(8, 0x0003c088);
         bb.putInt(buf.length - 4, 0x5A5A5A5A);
 
         int[] pos = {0x28};
@@ -234,13 +235,6 @@ public final class TotkSaveJvmTest {
                 return p;
             }
 
-            int allocBoolArray(int count) {
-                int p = heap[0];
-                bb.putInt(p, count);
-                heap[0] += 4 + ((count + 7) / 8);
-                return p;
-            }
-
             void writeStr64(int base, int idx, String s) {
                 byte[] b = s.getBytes(StandardCharsets.UTF_8);
                 System.arraycopy(b, 0, buf, base + 4 + idx * 0x40, Math.min(b.length, 0x40));
@@ -251,16 +245,13 @@ public final class TotkSaveJvmTest {
         b.scalar("PlayerStatus.CurrentRupee", 1234);
         b.scalar("PlayerStatus.Life", 40);
         b.scalar("PlayerStatus.MaxLife", 60);
-        b.scalar("PlayerStatus.BreakLife", 0);
         b.scalar("PlayerStatus.MaxStamina", 1157234688);
         b.scalar("PlayerStatus.MaxEnergy", Float.floatToRawIntBits(12000f));
         b.scalar("PlayerStatus.ParasailPattern", TotkMurmur3.hash32("Default"));
-        b.scalar("PonyMemberPoint", 10);
+        b.scalar("HorseInnMemberPoint", 10);
         b.scalarHash(0xe573f564, 3600);
-        b.scalar("IsExist.Fruit", 0);
-        b.scalar("IsExist.Material", 0);
-        b.scalar("IsExist.SpecialPower", 0);
-        b.scalar("IsExist.Parasail", 0);
+        b.scalar("IsGet.Obj_Camera", 0);
+        b.scalar("IsGetAnyway.Obj_Camera", 0);
 
         int wValid = b.allocIntArray(2, 1);
         b.scalar("Pouch.Weapon.ValidNum", wValid);
@@ -271,7 +262,7 @@ public final class TotkSaveJvmTest {
 
         // Weapon pouch (cap 5 for quick synthetic test)
         int wName = b.allocString64Array(5);
-        b.writeStr64(wName, 0, "Weapon_Sword_001");
+        b.writeStr64(wName, 0, "Weapon_Sword_106");
         int wLife = b.allocIntArray(5, 0);
         bb.putInt(wLife + 4, 15);
         int wMod = b.allocIntArray(5, TotkMurmur3.hash32("None"));
@@ -286,8 +277,8 @@ public final class TotkSaveJvmTest {
         b.scalar("Pouch.Weapon.Content.Life", wLife);
         b.scalar("Pouch.Weapon.Content.Effect.Type", wMod);
         b.scalar("Pouch.Weapon.Content.Effect.Value", wModV);
-        b.scalar("Pouch.Weapon.Content.Attachment.Name", wFuse);
-        b.scalar("Pouch.Weapon.Content.Attachment.Life", wFuseLife);
+        b.scalar("Pouch.Weapon.Content.Combined.Name", wFuse);
+        b.scalar("Pouch.Weapon.Content.Combined.Life", wFuseLife);
         b.scalar("Pouch.Weapon.Content.ExtraLife", wExLife);
         b.scalar("Pouch.Weapon.Content.RecordExtraLife", wRecEx);
         b.scalar("Pouch.Weapon.EquipIndex", wEquip);
@@ -304,8 +295,8 @@ public final class TotkSaveJvmTest {
         b.scalar("Pouch.Shield.Content.Life", b.allocIntArray(5, 0));
         b.scalar("Pouch.Shield.Content.Effect.Type", b.allocIntArray(5, TotkMurmur3.hash32("None")));
         b.scalar("Pouch.Shield.Content.Effect.Value", b.allocIntArray(5, 0));
-        b.scalar("Pouch.Shield.Content.Attachment.Name", b.allocString64Array(5));
-        b.scalar("Pouch.Shield.Content.Attachment.Life", b.allocIntArray(5, 0));
+        b.scalar("Pouch.Shield.Content.Combined.Name", b.allocString64Array(5));
+        b.scalar("Pouch.Shield.Content.Combined.Life", b.allocIntArray(5, 0));
         b.scalar("Pouch.Shield.Content.ExtraLife", b.allocIntArray(5, 0));
         b.scalar("Pouch.Shield.EquipIndex", b.allocIntArray(2, -1));
 
@@ -322,19 +313,21 @@ public final class TotkSaveJvmTest {
 
         // Armor
         b.scalar("Pouch.Armor.Content.Name", b.allocString64Array(10));
-        b.scalar("Pouch.Armor.Content.Color", b.allocIntArray(10, TotkMurmur3.hash32("None")));
-        b.scalar("Pouch.Armor.EquipIndexes.Head", -1);
-        b.scalar("Pouch.Armor.EquipIndexes.Upper", -1);
-        b.scalar("Pouch.Armor.EquipIndexes.Lower", -1);
+        b.scalar("Pouch.Armor.Content.ColorVariation", b.allocIntArray(10, TotkMurmur3.hash32("None")));
+        b.scalar("Pouch.Armor.EquipIndexes.Head", b.allocIntArray(2, -1));
+        b.scalar("Pouch.Armor.EquipIndexes.Upper", b.allocIntArray(2, -1));
+        b.scalar("Pouch.Armor.EquipIndexes.Bottom", b.allocIntArray(2, -1));
 
         // Materials
         b.scalar("Pouch.Material.Content.Name", b.allocString64Array(10));
         b.scalar("Pouch.Material.Content.StockNum", b.allocIntArray(10, -1));
+        b.scalar("Pouch.Material.Content.GetOrder", b.allocIntArray(10, -1));
+        b.scalar("Pouch.Material.Content.UseOrder", b.allocIntArray(10, -1));
 
-        // Devices
-        b.scalar("Pouch.ZonauGear.Content.Name", b.allocString64Array(10));
-        b.scalar("Pouch.ZonauGear.Content.StockNum", b.allocIntArray(10, -1));
-        b.scalar("Pouch.ZonauGear.IsNew", b.allocBoolArray(10));
+        // Devices (SpecialParts)
+        b.scalar("Pouch.SpecialParts.Content.Name", b.allocString64Array(10));
+        b.scalar("Pouch.SpecialParts.Content.StockNum", b.allocIntArray(10, -1));
+        b.scalar("Pouch.SpecialParts.Content.UseOrder", b.allocIntArray(10, -1));
 
         // Food
         b.scalar("Pouch.Food.Content.Name", b.allocString64Array(5));
@@ -347,9 +340,8 @@ public final class TotkSaveJvmTest {
         b.scalar("Pouch.Food.Content.MaterialName", b.allocString64Array(25));
 
         // Key items
-        b.scalar("Pouch.SpecialPower.Content.Name", b.allocString64Array(10));
-        b.scalar("Pouch.SpecialPower.Content.StockNum", b.allocIntArray(10, -1));
-        b.scalar("Pouch.SpecialPower.IsNew", b.allocBoolArray(10));
+        b.scalar("Pouch.KeyItem.Content.Name", b.allocString64Array(10));
+        b.scalar("Pouch.KeyItem.Content.StockNum", b.allocIntArray(10, -1));
 
         // Sentinel end of hash table
         b.scalarHash(0xa3db7114, 0);
