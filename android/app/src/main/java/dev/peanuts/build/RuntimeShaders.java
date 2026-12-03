@@ -108,6 +108,9 @@ final class RuntimeShaders {
         File save = new File(work, "shader-capture-save");
         Files.deleteIfExists(ShaderCapture.error(dir).toPath());
         try {
+            if (!dev.nxnative.android.AuthBridgeProvider.ensureBackgroundSession(c)) {
+                throw new IOException("登录已失效或无法联网校验，请打开应用重新登录后再试。");
+            }
             p.on(0, "Finishing graphics setup");
             Intent i = ShaderCapture.intent(c, titleId, game, pack, dir, save, captureKeys(c, titleId));
             try {

@@ -1372,7 +1372,18 @@ public final class PackService extends Service {
         PackEngine.setenv("DM_UE_HOST", pyLib == null ? "" : "/system/bin/linker64 " + new File(PackNative.repo().getParentFile(), "python/bin/nxpack_worker").getPath());
         // PEANUTS: -PnxGenericHost=true ships one libnxhost.so for every title, not libnxhost_<title ID>.so; the worker process
         // (DM_UE_HOST) goes through the same host_preload() that loads the profile, so it needs DM_PROFILE_PATH/DM_PROFILE_SEED too, inherited from this process' env
-        PackEngine.setenv("DM_UE_HOST_LIB", BuildConfig.NX_GENERIC_HOST ? "libnxhost.so" : "libnxhost_" + j.titleId() + ".so");
+        String ueHostLib = BuildConfig.NX_GENERIC_HOST ? "libnxhost.so" : "libnxhost_" + j.titleId() + ".so";
+        if (s.equals("split") && !engine.simulated() && LibKey.encrypted(this)) {
+            if (AuthBridgeProvider.ensureBackgroundSession(this)) {
+                String key = AuthBridgeProvider.fetchKey(this);
+                if (key != null && LibKey.set(key)) {
+                    try { ueHostLib = LibKey.decryptFile(this, ueHostLib).getPath(); }
+                    catch (IOException e) { Log.w(TAG, "ue host decrypt failed: " + e); ueHostLib = ""; }
+                    finally { LibKey.forget(); }
+                } else ueHostLib = "";
+            } else ueHostLib = "";
+        }
+        PackEngine.setenv("DM_UE_HOST_LIB", ueHostLib);
         for (String kv : dev.peanuts.build.GenericProfile.envLines(this, j.titleId())) {
             int eq = kv.indexOf('='); PackEngine.setenv(kv.substring(0, eq), kv.substring(eq + 1));
         }

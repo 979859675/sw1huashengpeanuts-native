@@ -32,8 +32,12 @@ def nxRelease = providers.gradleProperty('nxRelease').getOrElse('false') == 'tru
 if (nxRelease && nxApp != 'peanuts') throw new GradleException('nxRelease builds the Peanuts Native release: give -PnxApp=peanuts')
 def nxVersion = providers.gradleProperty('nxVersion').getOrElse('0.1-bringup')
 def nxVersionCode = providers.gradleProperty('nxVersionCode').getOrElse('1') as int
-def signStore = System.getenv('NX_SIGN_STORE'), signAlias = System.getenv('NX_SIGN_ALIAS'), signPass = System.getenv('NX_SIGN_PASS')
-if ((nxLive || nxRelease) && !(signStore && signAlias && signPass && new File(signStore).isFile()))   // PEANUTS: nxRelease too
+def signStore = System.getenv('NX_SIGN_STORE') ?: System.getenv('ANDROID_RELEASE_STORE_FILE')
+def signAlias = System.getenv('NX_SIGN_ALIAS') ?: System.getenv('ANDROID_RELEASE_KEY_ALIAS')
+def signStorePass = System.getenv('NX_SIGN_PASS') ?: System.getenv('ANDROID_RELEASE_STORE_PASSWORD')
+def signKeyPass = System.getenv('ANDROID_RELEASE_KEY_PASSWORD') ?: signStorePass
+def hasCustomSign = (signStore && signAlias && signStorePass && new File(signStore).isFile())
+if ((nxLive || nxRelease) && !hasCustomSign)   // PEANUTS: nxRelease too
     throw new GradleException('nxLive and nxRelease need the release key: NX_SIGN_STORE (an existing keystore), NX_SIGN_ALIAS and NX_SIGN_PASS')   // PEANUTS: nxRelease too
 // PEANUTS begin: Android 12 support (upstream v0.3.41's -PnxMinSdk switch, groundwork there): the APK's minSdk is 31 (Android 12/12L) by default here, where
 // upstream keeps 33. -PnxMinSdk=32 or 33 raises it again; only 31..33 are accepted. The launcher runs on 31/32 (every API 33 call has a SDK_INT guard, lint's
@@ -44,6 +48,18 @@ if (nxMinSdk < 31 || nxMinSdk > 33) throw new GradleException("nxMinSdk must be 
 def nxLabel = providers.gradleProperty('nxLabel').getOrElse(nxApp ? "Banana Native $nxApp" : '')
 def nxAppId = providers.gradleProperty('nxAppId').getOrElse(nxApp)   // PEANUTS: -PnxAppId=<suffix> (with -PnxApp=peanuts) installs a development build beside the Peanuts Native app, with its own data
 if (nxAppId && !(nxAppId ==~ /[a-z][a-z0-9]*/)) throw new GradleException("nxAppId must be lower-case letters and digits, not $nxAppId")   // PEANUTS
+def peanutsHardened = (nxApp == 'peanuts' && nxAppId == 'peanuts') || nxLive || nxRelease
+def libKeyHex = (providers.environmentVariable('ANDROID_LIB_KEY').orElse(providers.gradleProperty('nxLibKey')).getOrElse('')).trim().toLowerCase(Locale.ROOT)
+if (libKeyHex && !(libKeyHex ==~ /[0-9a-f]{64}/)) throw new GradleException('ANDROID_LIB_KEY / nxLibKey must be 64 hex characters')
+def certSha256 = { File ksFile, String storePw, String alias ->
+    if (!ksFile?.isFile()) return ''
+    try {
+        def ks = java.security.KeyStore.getInstance(ksFile, storePw.toCharArray())
+        def useAlias = alias ?: ks.aliases().toList().find { ks.isKeyEntry(it) }
+        def cert = useAlias ? ks.getCertificate(useAlias) : null
+        cert != null ? java.security.MessageDigest.getInstance('SHA-256').digest(cert.encoded).encodeHex().toString() : ''
+    } catch (Exception ignored) { '' }
+}
 // The build tag the launcher shows over the game and in its main screen, and writes as the first line of each game log: branch@commit[+dirty] (no build time: the commit and the signer identify a build)
 def gitOut = { List<String> a -> try { providers.exec { commandLine(['git'] + a); ignoreExitValue = true }.standardOutput.asText.get().trim() } catch (Exception e) { '' } }
 def commit = gitOut(['rev-parse', '--short=12', 'HEAD'])
@@ -427,6 +443,7 @@ android {
         buildConfigField 'String', 'NX_KITS', "\"$nxKits\""   // PEANUTS: bundled or remote (dev.peanuts.build.Kits)
         buildConfigField 'String', 'NX_KITS_KEY', "\"$nxKitsKey\""   // PEANUTS: the releases' public key (Kits.signed); empty: a bundled APK that fetches no kits
         buildConfigField 'boolean', 'NX_MOD_KITS', "$nxModKits"   // PEANUTS: whether a newer mod kit may come from the releases (dev.peanuts.build.ModKits)
+        buildConfigField 'boolean', 'NX_INTEGRITY_ENFORCE', "${peanutsHardened}"
         externalNativeBuild {
             cmake {
                 // PEANUTS: -PnxGenericHost=true builds one libnxhost.so/libnxlaunch.so that loads any of nxGames' profiles at
@@ -452,18 +469,23 @@ android {
         }
         if (nxApp == 'peanuts') { release { res.srcDirs += 'src/peanuts/res' }; debug { res.srcDirs += 'src/peanuts/res' } }   // PEANUTS: peanut icon/background overlay (a build type's res overrides main's by name)
         // The service and its permissions, merged over the main manifest (a build type's manifest is an overlay)
-        release { manifest.srcFile 'src/ondevice/AndroidManifest.xml' }
+        release {
+            manifest.srcFile 'src/ondevice/AndroidManifest.xml'
+            assets.srcDir(layout.buildDirectory.dir('generated/nxlibassets/assets'))
+        }
         debug { manifest.srcFile 'src/ondevice/AndroidManifest.xml' }
     }
     signingConfigs {
-        if (nxLive || nxRelease) live { storeFile file(signStore); storePassword signPass; keyAlias signAlias; keyPassword signPass }   // PEANUTS: nxRelease too
+        if (hasCustomSign) live { storeFile file(signStore); storePassword signStorePass; keyAlias signAlias; keyPassword signKeyPass }   // PEANUTS: custom release or CI keystore
     }
     buildTypes {
         debug { jniDebuggable true }
         release {
-            minifyEnabled false
-            debuggable !(nxLive || nxRelease)       // bring-up builds: run-as and the app's files stay reachable over adb; the release is not debuggable (PEANUTS: nxRelease too)
-            signingConfig nxLive || nxRelease ? signingConfigs.live : signingConfigs.debug
+            minifyEnabled peanutsHardened
+            shrinkResources false
+            if (peanutsHardened) proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            debuggable !peanutsHardened       // bring-up builds: run-as and the app's files stay reachable over adb; the release is not debuggable (PEANUTS: hardened builds too)
+            signingConfig hasCustomSign ? signingConfigs.live : signingConfigs.debug
         }
     }
     externalNativeBuild {
@@ -477,6 +499,114 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     lint { abortOnError false; checkReleaseBuilds false }
+}
+
+android.androidResources.noCompress.add('bin')
+
+androidComponents {
+    finalizeDsl { ext ->
+        def expectedCert = ''
+        if (peanutsHardened) {
+            def sc = ext.buildTypes.getByName('release').signingConfig
+            if (sc?.storeFile == null) throw new GradleException('release build has no signingConfig storeFile')
+            def store = sc.storeFile
+            def storePw = sc.storePassword ?: 'android'
+            def alias = sc.keyAlias ?: 'androiddebugkey'
+            def keyPw = sc.keyPassword ?: storePw
+            if (!store.isFile()) {
+                store.parentFile.mkdirs()
+                def kt = new File(System.getProperty('java.home'), 'bin/keytool')
+                def exe = kt.isFile() ? kt.path : 'keytool'
+                def p = new ProcessBuilder(exe, '-genkeypair', '-keystore', store.path, '-storepass', storePw, '-keypass', keyPw,
+                    '-alias', alias, '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000',
+                    '-dname', 'CN=Android Debug,O=Android,C=US').redirectErrorStream(true).start()
+                def ktOut = p.inputStream.text
+                if (p.waitFor() != 0 || !store.isFile()) throw new GradleException("keytool failed for $store:\n$ktOut")
+            }
+            expectedCert = certSha256(store, storePw, alias)
+            if (!expectedCert) throw new GradleException("no signing certificate in $store (alias $alias)")
+        }
+        ext.defaultConfig.buildConfigField 'String', 'EXPECTED_CERT_SHA256', "\"$expectedCert\""
+    }
+    onVariants(selector().withBuildType('release')) { variant ->
+        if (libKeyHex) {
+            variant.packaging.jniLibs.excludes.addAll(['**/libnxhost*.so', '**/libnxlaunch*.so'])
+        }
+    }
+}
+
+def libAssetsRoot = layout.buildDirectory.dir('generated/nxlibassets/assets')
+def encryptReleaseLibs = tasks.register('encryptReleaseLibs') {
+    def ndkPrebuiltDir = new File(android.sdkDirectory, "ndk/${android.ndkVersion}/toolchains/llvm/prebuilt")
+    inputs.property('hasLibKey', !libKeyHex.isEmpty())
+    inputs.property('libKeySha', libKeyHex ? java.security.MessageDigest.getInstance('SHA-256').digest(libKeyHex.bytes).encodeHex().toString() : '')
+    inputs.property('genericHost', nxGenericHost)
+    inputs.property('games', nxGames)
+    outputs.dir(libAssetsRoot)
+    outputs.upToDateWhen { !libKeyHex }
+    doLast {
+        def root = libAssetsRoot.get().asFile
+        project.delete(root)
+        if (!libKeyHex) return
+        def expected = nxGenericHost ? ['libnxhost.so', 'libnxlaunch.so']
+            : nxGames.collectMany { ["libnxhost_${it}.so".toString(), "libnxlaunch_${it}.so".toString()] }
+        def byName = [:]
+        layout.buildDirectory.get().asFile.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+            if (f.name in expected && f.parentFile?.name == 'arm64-v8a'
+                    && f.path.contains("${File.separator}cxx${File.separator}")
+                    && !f.path.contains("${File.separator}Debug${File.separator}")) {
+                def prev = byName[f.name]
+                if (prev == null || f.lastModified() > prev.lastModified()) byName[f.name] = f
+            }
+        }
+        def missing = expected.findAll { !byName.containsKey(it) }
+        if (!missing.isEmpty()) {
+            throw new GradleException("encryptReleaseLibs: missing arm64-v8a release libraries: ${missing.join(', ')}")
+        }
+        def stripBin = ndkPrebuiltDir.listFiles()?.collect { new File(it, 'bin/llvm-strip') }?.find { it.isFile() }
+        if (stripBin == null) throw new GradleException("encryptReleaseLibs: llvm-strip not found under $ndkPrebuiltDir")
+        def keyBytes = new byte[32]
+        for (int i = 0; i < 32; i++) keyBytes[i] = (byte) Integer.parseInt(libKeyHex.substring(2 * i, 2 * i + 2), 16)
+        def outDir = new File(root, 'nxlibs')
+        outDir.mkdirs()
+        def rng = new java.security.SecureRandom()
+        expected.each { name ->
+            def src = byName[name]
+            def tmp = new File(temporaryDir, name)
+            java.nio.file.Files.copy(src.toPath(), tmp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            def sp = new ProcessBuilder(stripBin.path, '--strip-unneeded', tmp.path).redirectErrorStream(true).start()
+            def sout = sp.inputStream.text
+            if (sp.waitFor() != 0) throw new GradleException("encryptReleaseLibs: llvm-strip failed for $name:\n$sout")
+            def plain = tmp.bytes
+            tmp.delete()
+            def iv = new byte[12]
+            rng.nextBytes(iv)
+            def cipher = javax.crypto.Cipher.getInstance('AES/GCM/NoPadding')
+            cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, new javax.crypto.spec.SecretKeySpec(keyBytes, 'AES'),
+                new javax.crypto.spec.GCMParameterSpec(128, iv))
+            def enc = cipher.doFinal(plain)
+            def out = new File(outDir, name + '.bin')
+            out.withOutputStream { raw ->
+                raw.write('TLB1'.getBytes('US-ASCII'))
+                raw.write(iv)
+                raw.write(enc)
+            }
+            logger.lifecycle("encryptReleaseLibs: ${name}.bin (${out.length()} bytes from ${plain.length} stripped)")
+        }
+    }
+}
+
+afterEvaluate {
+    if (libKeyHex) {
+        encryptReleaseLibs.configure {
+            dependsOn(tasks.matching { t ->
+                t.name == 'externalNativeBuildRelease' || (t.name.contains('Release') && t.name.startsWith('buildCMake')) || t.name.startsWith('buildCMakeRelWithDebInfo')
+            })
+        }
+    }
+    tasks.matching { it.name in ['mergeReleaseAssets', 'compressReleaseAssets', 'generateReleaseAssets'] }.configureEach {
+        dependsOn(encryptReleaseLibs)
+    }
 }
 
 // The log digest's tables (ExitWatch's notice, LogDigest.java): dm/tools/log_rules.tsv and log_noise.tsv, the files dm/tools/log_digest.py reads, copied at every build

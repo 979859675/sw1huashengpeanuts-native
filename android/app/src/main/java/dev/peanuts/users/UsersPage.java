@@ -104,6 +104,17 @@ public final class UsersPage {
         if (find(focused) == null) focused = users.get(0).uid;
         while (col.getChildCount() > start) col.removeViewAt(start);
         cards.clear();
+        String account = dev.nxnative.android.Auth.username(a);
+        LinearLayout acctCard = PUi.add(col, PUi.card(a), 12);
+        LinearLayout acctRow = PUi.row(a);
+        LinearLayout acctText = new LinearLayout(a);
+        acctText.setOrientation(LinearLayout.VERTICAL);
+        acctText.addView(PUi.small(a, "当前登录账号"));
+        PUi.add(acctText, PUi.text(a, account.isEmpty() ? "未登录" : account, 16, R.color.bn_text, 700), 2);
+        PUi.add(acctText, PUi.small(a, "QQ 群：" + dev.nxnative.android.Auth.GROUP), 2);
+        acctRow.addView(acctText, PUi.weight());
+        acctRow.addView(PUi.button(a, "退出登录", PUi.Kind.DANGER, v -> confirmLogout(a)), PUi.wrap());
+        acctCard.addView(acctRow);
         int cols = wide ? 4 : 2;
         LinearLayout row = null;
         View focus = null;
@@ -373,5 +384,9 @@ public final class UsersPage {
                 .setNegativeButton("取消", null).create();
         Feel.dialog(d);
         d.show();
+    }
+
+    private static void confirmLogout(Activity a) {
+        PUi.confirmDanger(a, "退出登录？", "退出后需要重新联网登录才能使用应用。", "退出登录", () -> dev.nxnative.android.Auth.performLogout(a));
     }
 }

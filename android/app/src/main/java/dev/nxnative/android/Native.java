@@ -1,6 +1,11 @@
 package dev.nxnative.android;
 
+import android.content.Context;
+import android.system.Os;
 import android.view.Surface;
+
+import java.io.File;
+import java.io.IOException;
 
 /**
  * libnxlaunch.so (src/main/cpp/nxlaunch.c), which forwards to the C interface of libnxhost.so (dm/host/android/input_android.h, dm/gfx/vk_android/vk_android.h).
@@ -14,16 +19,42 @@ final class Native {
     private Native() {}
 
     /** Loads the host of a game this APK runs (Profile). Throws IllegalStateException with a sentence for the user when it has none, or another game's is loaded */
-    static synchronized void load(String titleId) {
+    static synchronized void load(String titleId) { load(NxApp.context(), titleId); }
+
+    static synchronized void load(Context ctx, String titleId) {
         if (titleId.equals(loaded)) return;
         if (loaded != null) throw new IllegalStateException("this process runs the host of " + loaded + ", not " + titleId);
         String why = Profile.missing(titleId, null);
         if (why != null) throw new IllegalStateException(why);
+        if (ctx == null) throw new IllegalStateException("缺少应用上下文，无法加载宿主");
+        String prob = Integrity.problem(ctx);
+        if (prob != null) throw new IllegalStateException("应用校验未通过（" + prob + "）");
+        if (!Auth.isVerified(ctx)) throw new IllegalStateException("请先联网登录账号");
+        String hostShort = BuildConfig.NX_GENERIC_HOST ? "nxhost" : "nxhost_" + titleId;
+        String launchShort = BuildConfig.NX_GENERIC_HOST ? "nxlaunch" : "nxlaunch_" + titleId;
         try {
-            // PEANUTS: -PnxGenericHost=true builds one libnxhost.so/libnxlaunch.so for every title instead of a pair per title;
-            // the title's own data comes from its profile.bin at start (DM_PROFILE_PATH, dm/host/main.c host_preload), not from which library got loaded.
-            if (BuildConfig.NX_GENERIC_HOST) { System.loadLibrary("nxhost"); System.loadLibrary("nxlaunch"); }
-            else { System.loadLibrary("nxhost_" + titleId); System.loadLibrary("nxlaunch_" + titleId); }
+            if (LibKey.encrypted(ctx)) {
+                try { Os.setenv("DM_VK_HOOKDIR", LibKey.hookDir(ctx), false); } catch (Exception ignored) {}
+                if (!LibKey.hasKey()) {
+                    String hex = AuthBridgeProvider.fetchKey(ctx);
+                    if (hex == null || !LibKey.set(hex)) throw new IllegalStateException("未获取到有效运行密钥，请重新联网登录");
+                }
+                try {
+                    File hostSo = LibKey.decryptFile(ctx, "lib" + hostShort + ".so");
+                    File launchSo = LibKey.decryptFile(ctx, "lib" + launchShort + ".so");
+                    System.load(hostSo.getPath());
+                    System.load(launchSo.getPath());
+                } catch (IOException e) {
+                    throw new IllegalStateException("The host of " + titleId + " cannot be decrypted: " + e.getMessage());
+                } finally {
+                    LibKey.forget();
+                }
+            } else {
+                // PEANUTS: -PnxGenericHost=true builds one libnxhost.so/libnxlaunch.so for every title instead of a pair per title;
+                // the title's own data comes from its profile.bin at start (DM_PROFILE_PATH, dm/host/main.c host_preload), not from which library got loaded.
+                System.loadLibrary(hostShort);
+                System.loadLibrary(launchShort);
+            }
         } catch (UnsatisfiedLinkError e) {
             throw new IllegalStateException("The host of " + titleId + " cannot be loaded: " + e.getMessage());
         }

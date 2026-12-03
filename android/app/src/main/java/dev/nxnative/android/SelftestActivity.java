@@ -33,9 +33,10 @@ public final class SelftestActivity extends Activity implements SurfaceHolder.Ca
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        if (Auth.requireGate(this, getIntent())) { finish(); return; }
         dev.peanuts.StartupLog.log("selftest", "onCreate");
         try {
-            Native.load(Profile.first().titleId);   // any game's host has the selftest: the APK's first game's
+            Native.load(this, Profile.first().titleId);   // any game's host has the selftest: the APK's first game's
         } catch (RuntimeException e) {
             dev.peanuts.StartupLog.log("selftest", "Native.load failed", e);
             dev.peanuts.StartupLog.syncNow();
@@ -80,7 +81,10 @@ public final class SelftestActivity extends Activity implements SurfaceHolder.Ca
             // driver picked (GitHub #15: Adreno 650 with Turnip)
             GpuDriver.Info drv = GpuDriver.selected(SelftestActivity.this);
             Native.note("graphics selftest: GPU driver: " + (drv == null ? "system" : drv.label() + " (" + drv.dir + ")"));
-            Native.selftestEnv(drv == null ? new String[0] : new String[] {"DM_VK_DRIVER=" + drv.dir.getPath()});
+            java.util.ArrayList<String> senv = new java.util.ArrayList<>();
+            if (drv != null) senv.add("DM_VK_DRIVER=" + drv.dir.getPath());
+            if (LibKey.encrypted(SelftestActivity.this)) senv.add("DM_VK_HOOKDIR=" + LibKey.hookDir(SelftestActivity.this));
+            Native.selftestEnv(senv.toArray(new String[0]));
             int rc = Native.selftest(h.getSurface(), FRAMES);
             dev.peanuts.StartupLog.log("selftest", "selftest finished rc=" + rc);
             dev.peanuts.StartupLog.syncNow();

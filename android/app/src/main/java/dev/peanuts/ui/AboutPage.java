@@ -110,6 +110,17 @@ final class AboutPage {
         buttons.addView(PUi.button(a, "GitHub", PUi.Kind.TONAL, v -> open(a, AboutData.REPO)));
         buttons.addView(PUi.button(a, "常见问题", PUi.Kind.TONAL, v -> faq.run()));
         PUi.add(info, buttons, 14);
+        String account = dev.nxnative.android.Auth.username(a);
+        LinearLayout acct = PUi.add(info, PUi.card(a), 14);
+        LinearLayout acctRow = PUi.row(a);
+        LinearLayout acctText = new LinearLayout(a);
+        acctText.setOrientation(LinearLayout.VERTICAL);
+        acctText.addView(PUi.small(a, "当前登录账号"));
+        PUi.add(acctText, PUi.text(a, account.isEmpty() ? "未登录" : account, 16, R.color.bn_text, 700), 2);
+        PUi.add(acctText, PUi.small(a, "QQ 群：" + dev.nxnative.android.Auth.GROUP), 2);
+        acctRow.addView(acctText, PUi.weight());
+        acctRow.addView(PUi.button(a, "退出登录", PUi.Kind.DANGER, v -> confirmLogout(a)), PUi.wrap());
+        acct.addView(acctRow);
         View cracked = crackedCard(a, wide);
         if (wide) {
             LinearLayout row = PUi.row(a);
@@ -417,6 +428,10 @@ final class AboutPage {
     static void open(Activity a, String url) {
         try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
         catch (android.content.ActivityNotFoundException e) { Toast.makeText(a, "没有可打开 " + url + " 的浏览器", Toast.LENGTH_LONG).show(); }
+    }
+
+    private static void confirmLogout(Activity a) {
+        PUi.confirmDanger(a, "退出登录？", "退出后需要重新联网登录才能使用应用。", "退出登录", () -> dev.nxnative.android.Auth.performLogout(a));
     }
 
     /** Views side by side, wrapping to the next line when one does not fit (AdvancedPage's chips do the same) */

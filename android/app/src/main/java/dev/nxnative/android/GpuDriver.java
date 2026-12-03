@@ -98,6 +98,7 @@ final class GpuDriver {
 
     /** The host's switch for a run of a game (before env.txt, whose lines win) and a line for the log */
     static String env(Context c, String titleId, List<String> env) {
+        if (LibKey.encrypted(c)) env.add("DM_VK_HOOKDIR=" + LibKey.hookDir(c));
         Info i = selected(c, titleId);
         if (i == null) return "GPU driver: system";
         env.add("DM_VK_DRIVER=" + i.dir.getPath());

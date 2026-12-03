@@ -117,15 +117,55 @@ jobs:
       - name: Build the APK
         id: gradle
         working-directory: android/app
+        env:
+          ANDROID_LIB_KEY: ${{ secrets.ANDROID_LIB_KEY }}
+          ANDROID_RELEASE_KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_B64 }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         run: |
           set -o pipefail
+          trap 'rm -f "$RUNNER_TEMP/release.jks"' EXIT
+          if [ -n "$ANDROID_RELEASE_KEYSTORE_B64" ]; then
+            printf '%s' "$ANDROID_RELEASE_KEYSTORE_B64" | tr -d '\r\n' | base64 -d > "$RUNNER_TEMP/release.jks"
+            export ANDROID_RELEASE_STORE_FILE="$RUNNER_TEMP/release.jks"
+            echo "signed_mode=release" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed_mode=debug" >> "$GITHUB_OUTPUT"
+          fi
           ./gradlew --no-daemon --stacktrace -PnxApp=peanuts -PnxLabel="Peanuts Native 中文" -PnxPackStage="$STAGE_WORK/stage" apk 2>&1 | tee "$LOGDIR/gradle.log"
 
       - name: The APK
         id: apk
+        env:
+          ANDROID_LIB_KEY: ${{ secrets.ANDROID_LIB_KEY }}
         run: |
           apk=android/app/out/nxnative-android-peanuts.apk
           test -s "$apk"
+          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          certs=$("$apksigner" verify --print-certs "$apk")
+          echo "$certs"
+          actual_sha=$(printf '%s\n' "$certs" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n1)
+          test -n "$actual_sha"
+          bc="android/app/build/generated/source/buildConfig/release/dev/nxnative/android/BuildConfig.java"
+          test -f "$bc"
+          expected_sha=$(sed -n 's/.*EXPECTED_CERT_SHA256 = "\([^"]*\)".*/\1/p' "$bc" | head -n1)
+          echo "APK cert SHA-256: $actual_sha (BuildConfig: $expected_sha)"
+          test "$actual_sha" = "$expected_sha"
+          entries=$(unzip -Z1 "$apk")
+          printf '%s\n' "$entries" | grep -qx 'lib/arm64-v8a/libnximport.so'
+          printf '%s\n' "$entries" | grep -qx 'lib/arm64-v8a/libnxadreno.so'
+          printf '%s\n' "$entries" | grep -qx 'lib/arm64-v8a/libhook_impl.so'
+          printf '%s\n' "$entries" | grep -qx 'lib/arm64-v8a/libmain_hook.so'
+          if [ -n "$ANDROID_LIB_KEY" ]; then
+            printf '%s\n' "$entries" | grep -qx 'assets/nxlibs/libnxhost.so.bin'
+            printf '%s\n' "$entries" | grep -qx 'assets/nxlibs/libnxlaunch.so.bin'
+            if printf '%s\n' "$entries" | grep -qE '^lib/arm64-v8a/libnx(host|launch).*\.so$'; then
+              echo "ERROR: unencrypted host/launch library remained in APK!" >&2
+              exit 1
+            fi
+          fi
+          rm -f "$RUNNER_TEMP/release.jks"
           version=$(cat peanuts/VERSION)
           out="$RUNNER_TEMP/PeanutsNative-${version}-zh-cn.apk"
           cp "$apk" "$out"
@@ -158,11 +198,11 @@ jobs:
           Peanuts Native ${version} 的简体中文版（非官方构建，由 GitHub Actions 从本仓库源码构建）。
 
           - 包名：\`dev.nxnative.android.peanuts\`
-          - 签名：debug 调试签名（开发版；若设备已安装官方正式签名版，需先卸载官方版再安装）
+          - 签名：$([ "${{ steps.gradle.outputs.signed_mode }}" = "release" ] && echo "正式发布签名（已开启签名校验与加固）" || echo "debug 调试签名（开发版；若设备已安装正式签名版，需先卸载再安装）")
           - 提交：\`${GITHUB_SHA:0:12}\`
           - SHA-256：\`${sha}\`
 
-          安装：下载 APK 后，允许"安装未知来源应用"即可。
+          安装：下载 APK 后，允许"安装未知来源应用"即可；首次使用需联网注册或登录账号。
           EOF
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "${{ steps.apk.outputs.path }}" --clobber

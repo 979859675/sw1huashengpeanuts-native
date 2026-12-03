@@ -55,16 +55,23 @@
             android:noHistory="true"
             android:theme="@android:style/Theme.NoDisplay" />
         <activity
-            android:name=".MainActivity"
+            android:name=".LoginActivity"
             android:theme="@style/Theme.Banana"
-            android:launchMode="singleTask"
+            android:launchMode="singleTop"
             android:exported="true"
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".MainActivity"
+            android:theme="@style/Theme.Banana"
+            android:launchMode="singleTask"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
         <!-- 模拟器前端入口（FRONTENDS.md）：仅通过导出的别名 <application ID>.Launch（dev.bananative.android/.Launch）进入；自身不绘制界面 -->
         <activity
             android:name=".FrontendLaunch"
@@ -124,6 +131,10 @@
             android:process=":readiness"
             android:theme="@style/Theme.Banana"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
+        <provider
+            android:name=".AuthBridgeProvider"
+            android:authorities="${applicationId}.authbridge"
+            android:exported="false" />
         <provider
             android:name=".LogProvider"
             android:authorities="${applicationId}.logs"
