@@ -167,12 +167,14 @@ public final class TotkSaveJvmTest {
         // Verify sentinel bit untouched and Obj_Camera IsGet flag was flipped by fixItemAvailabilityFlag
         ByteBuffer checkBuf = ByteBuffer.wrap(modified).order(ByteOrder.LITTLE_ENDIAN);
         check(checkBuf.getInt(raw.length - 4) == 0x5A5A5A5A, "trailing sentinel untouched");
+        check(checkBuf.getInt(0x6c) == 1 && checkBuf.getInt(0x74) == 1, "Obj_Camera IsGet flags unlocked");
     }
 
     private static void writeCaption(File slotDir, int y, int m, int d, int h, int min, boolean auto, byte[] jpeg, int progressSize) throws Exception {
         slotDir.mkdirs();
         byte[] cap = new byte[512];
         ByteBuffer bb = ByteBuffer.wrap(cap).order(ByteOrder.LITTLE_ENDIAN);
+        bb.putInt(0, 0x01020304);
         int off = 0x28;
         int[][] scalars = {
                 {0x9811A3F7, y},
