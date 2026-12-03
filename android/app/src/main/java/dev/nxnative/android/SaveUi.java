@@ -83,7 +83,7 @@ final class SaveUi {
         if (save != null && !CopyPlan.inApp(AppStorage.root(a), save.getPath()) && a.needAccess()) return false;   // a save folder on shared storage (picked in Folders)
         if (busy(g.titleId)) { a.error(g.name + " 正在进行存档备份或还原，请稍候。"); return false; }
         if (gameRunning(a, g)) {
-            String act = what.equals("restore") ? "还原" : what.equals("import") ? "导入" : what.equals("back up") ? "备份" : what.equals("delete the save") ? "删除存档" : what.equals("copy the save") ? "复制存档" : what;
+            String act = what.equals("restore") ? "还原" : what.equals("import") ? "导入" : what.equals("back up") ? "备份" : what.equals("delete the save") ? "删除存档" : what.equals("copy the save") ? "复制存档" : what.equals("edit") ? "修改存档" : what;
             a.error(g.name + " 正在运行中（正占用存档目录）。请先停止游戏（游戏内面板 › 停止游戏），然后再" + act + "，避免存档写入冲突。");
             return false;
         }
@@ -105,6 +105,7 @@ final class SaveUi {
                 w.dismiss();
                 done.done(fr, fe);
                 UserSaves.changed(a, g);   // PEANUTS: the Saves tab's user cards again (their sizes)
+                TotkSaveBridge.notifySaveChanged(g.titleId);
             });
         }, "nx-save").start();
     }

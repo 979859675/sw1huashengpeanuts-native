@@ -50,7 +50,7 @@ import java.util.TreeMap;
  * </ul>
  */
 final class SaveStore {
-    static final String MANIFEST = ".manifest.tsv", PARTIAL = ".partial-", BEFORE_RESTORE = "-before-restore", RESTORE_SUFFIX = ".restore", DEVICE_SUFFIX = "_device",
+    static final String MANIFEST = ".manifest.tsv", PARTIAL = ".partial-", BEFORE_RESTORE = "-before-restore", BEFORE_EDIT = "-before-edit", RESTORE_SUFFIX = ".restore", DEVICE_SUFFIX = "_device",
             SET_SUFFIX = ".restore-set", LOCK_SUFFIX = ".lock";
     static final String MAIN = "main", DEVICE = "device";
     /** b's siblings a marker may name (plat_android.c swap_marker_ok) */
@@ -702,7 +702,7 @@ final class SaveStore {
         }
     }
 
-    private static void writeSynced(File f, byte[] data) throws IOException {
+    static void writeSynced(File f, byte[] data) throws IOException {
         try (FileOutputStream out = new FileOutputStream(f)) {
             out.write(data);
             out.getFD().sync();
@@ -742,7 +742,7 @@ final class SaveStore {
     static String when(String name) {
         if (!name.matches("\\d{8}-\\d{6}.*")) return name;
         String d = name.substring(0, 4) + "-" + name.substring(4, 6) + "-" + name.substring(6, 8) + " " + name.substring(9, 11) + ":" + name.substring(11, 13) + ":" + name.substring(13, 15);
-        return d + (name.contains(BEFORE_RESTORE) ? "（恢复前自动备份）" : name.contains(BEFORE_UPDATE) ? "（新版本首次启动前自动备份）" : "");   // PEANUTS: BEFORE_UPDATE
+        return d + (name.contains(BEFORE_RESTORE) ? "（恢复前自动备份）" : name.contains(BEFORE_UPDATE) ? "（新版本首次启动前自动备份）" : name.contains(BEFORE_EDIT) ? "（修改前自动备份）" : "");   // PEANUTS: BEFORE_UPDATE, BEFORE_EDIT
     }
 
     // PEANUTS begin: a backup before the first start of a new build (issue #514). After an app update a game whose code mods' build was not made again started

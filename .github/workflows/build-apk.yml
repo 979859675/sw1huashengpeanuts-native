@@ -88,6 +88,9 @@ jobs:
       - name: Python packages the build's tools import
         run: python3 -m pip install fonttools
 
+      - name: TOTK save editor assets & JVM tests
+        run: python3 peanuts/tests/test_totk_save_editor.py
+
       # The stage holds the phone's packer (CPython 3.14 for Android, Capstone, lz4, the translator, SPIRV-Tools, the C helpers): it is the same for
       # every APK built from the same sources, so it is kept between runs; its key is every source it is built from.
       - name: Cache the on-device packer stage
@@ -157,6 +160,9 @@ jobs:
           printf '%s\n' "$entries" | grep -qx 'lib/arm64-v8a/libnxadreno.so'
           printf '%s\n' "$entries" | grep -qx 'lib/arm64-v8a/libhook_impl.so'
           printf '%s\n' "$entries" | grep -qx 'lib/arm64-v8a/libmain_hook.so'
+          printf '%s\n' "$entries" | grep -qx 'assets/totk/totk_data.tsv'
+          printf '%s\n' "$entries" | grep -qx 'assets/totk/totk_icons.bin'
+          unzip -lv "$apk" | grep 'assets/totk/totk_icons.bin' | grep -q 'Stored'
           if [ -n "$ANDROID_LIB_KEY" ]; then
             printf '%s\n' "$entries" | grep -qx 'assets/nxlibs/libnxhost.so.bin'
             printf '%s\n' "$entries" | grep -qx 'assets/nxlibs/libnxlaunch.so.bin'

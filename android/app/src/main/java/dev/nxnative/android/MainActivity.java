@@ -896,6 +896,7 @@ public final class MainActivity extends Activity {
         String noProfile = Profile.missing(g.titleId, g.name);
         if (savesTab) {
             UserSaves.picker(this, content, g);
+            TotkSaveBridge.attach(this, content, g);
             LinearLayout saves = Ui.add(content, Ui.listCard(this), 16);
             saves.addView(new Ui.Setting(this, "💾", "备份存档", v -> SaveUi.backup(this, g)).value(SaveUi.backupLine(this, g)).chevron(this).view);
             saves.addView(new Ui.Setting(this, "♻️", "还原存档", v -> SaveUi.restoreList(this, g)).value("从历史备份恢复，恢复前会自动备份当前存档").chevron(this).view);
