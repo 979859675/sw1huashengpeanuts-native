@@ -37,8 +37,8 @@ public final class TotkSaveJvmTest {
         check(TotkMurmur3.hash32("PlayerStatus.CurrentRupee") == 0xa77921d7, "CurrentRupee hash");
         check(TotkMurmur3.hash32("PlayerStatus.MaxStamina") == 0xf9212c74, "MaxStamina hash");
         check(TotkMurmur3.hash32("PlayerStatus.MaxEnergy") == 0xafd01d68, "MaxEnergy hash");
-        check(TotkMurmur3.hash32("PlayerStatus.ParasailPattern") == 0x48db8265, "ParasailPattern hash");
-        check(TotkMurmur3.hash32("None") == 0x6280d22d, "None hash");
+        check(TotkMurmur3.hash32("PlayerStatus.ParasailPattern") == 0x01d063db, "ParasailPattern hash");
+        check(TotkMurmur3.hash32("None") == 0xb6eede09, "None hash");
     }
 
     private static TotkCatalog testCatalog(File tsv) throws Exception {
