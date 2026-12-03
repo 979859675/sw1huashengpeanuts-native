@@ -1,0 +1,1765 @@
+diff --git a/.github/workflows/build-apk.yml b/.github/workflows/build-apk.yml
+index c4ea785..1501473 100644
+--- a/.github/workflows/build-apk.yml
++++ b/.github/workflows/build-apk.yml
+@@ -1,4 +1,4 @@
+-# Builds the release APK (arm64-v8a) on GitHub's runner and uploads it as the "totkdroid-release-apk" artifact.
++# Builds the release APK (arm64-v8a, R8 on; signed with the same key as before) on GitHub's runner and uploads it as the "totkdroid-release-apk" artifact.
+ # The APK includes the GPL-3.0-or-later LSFG folder (the default; see NOTICE.md). The game's files
+ # are not in the APK: they are pushed to the phone separately (README: push_game.sh).
+ name: Build debug APK
+@@ -79,9 +79,37 @@ jobs:
+             exit "$status"
+           fi
+ 
++      # The release signing key, from the repository secrets (ANDROID_RELEASE_*): the same key for every build, so an installed
++      # copy can be updated over. Without the secrets the build falls back to the runner's debug key (a different key per run).
++      - name: Set up the release signing key
++        env:
++          KS_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
++          KS_PASS: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
++          KS_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
++          KS_KEY_PASS: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
++        run: |
++          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ] || [ -z "$KS_ALIAS" ]; then
++            echo "::warning title=signing::no release signing key in the secrets; this APK is signed with the runner's debug key"
++            exit 0
++          fi
++          DIR="$HOME/.totkrecompandroid"
++          mkdir -p "$DIR"
++          printf '%s' "$KS_B64" | base64 -d > "$DIR/release.jks"
++          {
++            echo "storeFile=$DIR/release.jks"
++            echo "storePassword=$KS_PASS"
++            echo "keyAlias=$KS_ALIAS"
++            echo "keyPassword=${KS_KEY_PASS:-$KS_PASS}"
++          } > "$DIR/keystore.properties"
++          chmod 600 "$DIR/release.jks" "$DIR/keystore.properties"
++          echo "release signing key: set up from the secrets"
++
+       - name: Build the APK
+         id: gradle
+         working-directory: android/totkrecompandroid
++        env:
++          # the game library's key (the server's lib_key must be the same): encrypts libmain.so; empty = plain (as before)
++          TOTK_LIB_KEY: ${{ secrets.ANDROID_LIB_KEY }}
+         run: |
+           LOG="$RUNNER_TEMP/gradle.log"
+           set +e
+@@ -96,6 +124,23 @@ jobs:
+             exit "$status"
+           fi
+ 
++      # The anti-tamper check (Integrity.java) passes only if the APK is signed with the certificate built into it. Check here,
++      # so a mismatch fails the build instead of showing up on the phone.
++      - name: Check the APK's certificate against the built-in one
++        run: |
++          APK=$(ls android/totkrecompandroid/app/build/outputs/apk/release/*.apk | head -n 1)
++          BC=$(find android/totkrecompandroid/app/build/generated -name BuildConfig.java -path '*release*' | head -n 1)
++          EXP=$(grep -o 'EXPECTED_CERT_SHA256 = "[0-9a-f]*"' "$BC" | grep -o '[0-9a-f]\{64\}' || true)
++          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
++          GOT=$("$APKSIGNER" verify --print-certs "$APK" | awk '/SHA-256 digest/{print $NF; exit}' | tr -d ': ' | tr 'A-F' 'a-f')
++          EXP=$(echo "$EXP" | tr -d ': ' | tr 'A-F' 'a-f')
++          echo "built-in: $EXP"
++          echo "signed:   $GOT"
++          if [ -z "$EXP" ] || [ "$EXP" != "$GOT" ]; then
++            echo "::error title=signature::built-in=[$EXP] signed=[$GOT]"
++            exit 1
++          fi
++
+       - name: Keep the Gradle log
+         if: always()
+         run: cp "$RUNNER_TEMP/gradle.log" "$RUNNER_TEMP/gradle-log.txt" 2>/dev/null || true
+diff --git a/.gitignore b/.gitignore
+index ae6bb3e..ab51e8d 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -24,3 +24,6 @@ __pycache__/
+ 
+ # test captures (screenshots, videos from testers)
+ testes/
++
++# account server: the real config (database password, admin hash) lives only on the server
++server/config.php
+diff --git a/android/totkrecompandroid/app/build.gradle.kts b/android/totkrecompandroid/app/build.gradle.kts
+index d19fda6..4381014 100644
+--- a/android/totkrecompandroid/app/build.gradle.kts
++++ b/android/totkrecompandroid/app/build.gradle.kts
+@@ -1,4 +1,10 @@
+ import java.util.Properties
++import java.security.KeyStore
++import java.security.SecureRandom
++import javax.crypto.Cipher
++import javax.crypto.CipherOutputStream
++import javax.crypto.spec.GCMParameterSpec
++import javax.crypto.spec.SecretKeySpec
+ import java.security.MessageDigest
+ 
+ plugins {
+@@ -11,15 +17,40 @@ val deps: File = repo.resolve("android/deps/out")  // android/deps/build_deps.sh
+ val ffmpeg: File = repo.resolve("android/deps/ffmpeg").let { if (it.resolve("lib/libswresample.so").exists()) it else deps }
+ fun depLib(name: String): File = (if (name.startsWith("libav") || name.startsWith("libsw")) ffmpeg else deps).resolve("lib/$name")
+ val gen = layout.buildDirectory.dir("generated/totkrecompandroid")
++// The game's native library, encrypted with the key of the account server (B): TOTK_LIB_KEY (64 hex characters, the
++// build's ANDROID_LIB_KEY secret). Without it the library ships plain, as before. Release builds only (encryptMainLib).
++val libKeyHex: String? = System.getenv("TOTK_LIB_KEY")?.trim()?.ifEmpty { null }
++if (libKeyHex != null && !libKeyHex.matches(Regex("[0-9a-fA-F]{64}"))) throw GradleException("TOTK_LIB_KEY must be 64 hex characters")
++val libAssets = layout.buildDirectory.dir("generated/totkrecompandroid/libassets")
++val ASSET_NAME = "libmain.bin"  // (LibKey.java)
+ // The release key: outside the repository, in ~/.totkrecompandroid/keystore.properties (storeFile, storePassword, keyAlias,
+ // keyPassword); without it, release builds are signed with the debug key
+ val releaseKey: File = File(System.getProperty("user.home"), ".totkrecompandroid/keystore.properties")
+ 
++// The certificate the release build is signed with (the debug key unless keystore.properties exists). Its SHA-256 goes into
++// the app (BuildConfig.EXPECTED_CERT_SHA256); Integrity.java checks that the running APK is signed with it.
++fun certSha256(store: File, password: String, alias: String): String? {
++    for (type in listOf("PKCS12", "JKS")) {
++        try {
++            val ks = KeyStore.getInstance(type)
++            store.inputStream().use { ks.load(it, password.toCharArray()) }
++            val cert = ks.getCertificate(alias) ?: continue
++            return MessageDigest.getInstance("SHA-256").digest(cert.encoded).joinToString("") { "%02x".format(it) }
++        } catch (e: Exception) {
++            // (not this store type: the next one)
++        }
++    }
++    return null
++}
+ android {
+     namespace = "com.totkrecompandroid"
+     compileSdk = 36
+     ndkVersion = "30.0.16248370"
+ 
++    buildFeatures {
++        buildConfig = true  // BuildConfig.EXPECTED_CERT_SHA256 (Integrity.java)
++    }
++
+     defaultConfig {
+         applicationId = "com.totkrecompandroid"
+         minSdk = 30
+@@ -51,7 +82,7 @@ android {
+         getByName("main") {
+             java.srcDirs("src/main/java", deps.resolve("java"))  // (SDL's Java side, the same version as libSDL3.so)
+             jniLibs.srcDirs(gen.get().asFile.resolve("jniLibs"))
+-            assets.srcDirs(gen.get().asFile.resolve("assets"))
++            assets.srcDirs(gen.get().asFile.resolve("assets"), libAssets.get().asFile)
+             res.srcDirs("src/main/res", gen.get().asFile.resolve("res"))
+         }
+     }
+@@ -66,6 +97,7 @@ android {
+             useLegacyPackaging = true  // adrenotools loads its hooks from nativeLibraryDir
+             pickFirsts += listOf("**/libSDL3.so", "**/libshaderc_shared.so", "**/libavcodec.so", "**/libavformat.so",
+                                  "**/libavutil.so", "**/libswscale.so", "**/libswresample.so")
++            if (libKeyHex != null) excludes += "**/libmain.so"  // (the encrypted copy is in the assets: LibKey.java)
+         }
+     }
+ 
+@@ -81,7 +113,10 @@ android {
+ 
+     buildTypes {
+         getByName("release") {
+-            isMinifyEnabled = false
++            // R8: the Java side shrunk and renamed (proguard-rules.pro keeps what the native code and the manifest name).
++            // proguard-android.txt (shrink and rename only, no optimization): fewer surprises at runtime.
++            isMinifyEnabled = true
++            proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
+             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+         }
+     }
+@@ -197,3 +232,72 @@ tasks.named("preBuild") { dependsOn(prepareTotkRecompAndroid) }
+ tasks.matching { it.name.startsWith("configureCMake") || it.name.startsWith("buildCMake") }.configureEach {
+     dependsOn(prepareTotkRecompAndroid)
+ }
++
++// Encrypts the game's native library (stripped, as packaged) into assets/libmain.bin: "TLB1" + IV + AES-256-GCM.
++val encryptMainLib = tasks.register("encryptMainLib") {
++    onlyIf { libKeyHex != null }
++    doLast {
++        val keyBytes = ByteArray(32) { libKeyHex!!.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
++        // the CMake output (not yet merged or stripped by AGP), else whatever the build has of it
++        val found = layout.buildDirectory.get().asFile.walkTopDown()
++            .filter { it.name == "libmain.so" && it.parentFile.name == "arm64-v8a" }.toList()
++        val built = found.filter { it.path.contains("${File.separator}cxx${File.separator}") }.maxByOrNull { it.lastModified() }
++            ?: found.maxByOrNull { it.lastModified() }
++            ?: throw GradleException("libmain.so of the release build not found under ${layout.buildDirectory.get().asFile}")
++        // stripped the way the packaging strips it (llvm-strip of the NDK); without it, the unstripped one (larger)
++        val sdk = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: ""
++        val strip = File(sdk, "ndk/30.0.16248370/toolchains/llvm/prebuilt").listFiles()
++            ?.map { it.resolve("bin/llvm-strip") }?.firstOrNull { it.exists() }
++        val lib = File(temporaryDir, "libmain.so")
++        built.copyTo(lib, overwrite = true)
++        if (strip != null) {
++            ProcessBuilder(strip.path, "--strip-unneeded", lib.path).inheritIO().start().waitFor()
++        } else {
++            logger.warn("encryptMainLib: no llvm-strip in the NDK; the encrypted library is not stripped")
++        }
++        val out = libAssets.get().asFile.resolve(ASSET_NAME)
++        out.parentFile.mkdirs()
++        out.delete()
++        val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
++        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
++        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"),
++            GCMParameterSpec(128, iv))
++        out.outputStream().use { raw ->
++            raw.write("TLB1".toByteArray(Charsets.US_ASCII))
++            raw.write(iv)
++            CipherOutputStream(raw, cipher).use { enc -> lib.inputStream().use { it.copyTo(enc) } }
++        }
++        lib.delete()
++        logger.lifecycle("encryptMainLib: ${out.length()} bytes from ${built.length()}")
++    }
++}
++afterEvaluate {
++    // after the native build: the CMake tasks (their names differ between AGP versions) and the native libs merge
++    encryptMainLib.configure {
++        dependsOn(tasks.matching { t ->
++            t.name == "mergeReleaseNativeLibs" ||
++                (t.name.contains("Release") && (t.name.startsWith("buildCMake") || t.name.startsWith("externalNativeBuild")))
++        })
++    }
++    tasks.matching { it.name == "mergeReleaseAssets" }.configureEach { dependsOn(encryptMainLib) }
++}
++
++// The certificate the release APK is actually signed with: AGP's own signing config for the release type (the keystore.properties
++// one, or else the debug key at the place AGP keeps it, which can differ from ~/.android). Set here, after the DSL is read.
++afterEvaluate {
++    val sc = android.buildTypes.getByName("release").signingConfig
++        ?: throw GradleException("release build has no signing config")
++    val store: File = sc.storeFile ?: throw GradleException("release signing config has no storeFile")
++    val storePw: String = sc.storePassword ?: throw GradleException("release signing config has no storePassword")
++    val alias: String = sc.keyAlias ?: throw GradleException("release signing config has no keyAlias")
++    val keyPw: String = sc.keyPassword ?: storePw
++    if (!store.exists()) {  // the build tools make the debug key on first use; make it here, so this and the signing read the same one
++        store.parentFile.mkdirs()
++        ProcessBuilder("keytool", "-genkeypair", "-keystore", store.path, "-storepass", storePw, "-keypass", keyPw,
++            "-alias", alias, "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
++            "-dname", "CN=Android Debug,O=Android,C=US").inheritIO().start().waitFor()
++    }
++    val expectedCert: String = certSha256(store, storePw, alias)
++        ?: throw GradleException("no signing certificate in $store (alias $alias)")
++    android.defaultConfig.buildConfigField("String", "EXPECTED_CERT_SHA256", "\"$expectedCert\"")
++}
+diff --git a/android/totkrecompandroid/app/proguard-rules.pro b/android/totkrecompandroid/app/proguard-rules.pro
+new file mode 100644
+index 0000000..8745a6d
+--- /dev/null
++++ b/android/totkrecompandroid/app/proguard-rules.pro
+@@ -0,0 +1,28 @@
++# R8 (release builds). The native code (libmain.so, SDL's libSDL3.so) calls Java by name through JNI, and the manifest
++# names the activities: those keep their names and members. The rest of our Java is renamed and shrunk.
++
++# SDL's Java side: the native code finds and calls its classes and methods by name
++-keep class org.libsdl.app.** { *; }
++
++# any class that declares a native method keeps those method names (JNI binds them by name)
++-keepclasseswithmembernames,includedescriptorclasses class * {
++    native <methods>;
++}
++
++# the Java methods the native code calls by name (GetStaticMethodID / GetMethodID / android_call in runtime/ui/launcher.mm,
++# runtime/platform/android.c, runtime/hle/input.c, runtime/ui/mods_tab.mm): the file pickers and imports, the driver, the
++# log, the rumble, the progress of the build service. Without these names the calls find nothing and do nothing: the
++# game folder button did nothing in the release build.
++-keepclassmembers class com.totkrecompandroid.TOTKRecompAndroidActivity {
++    public static *;
++    private int openRomfsFile(int);
++}
++
++# the activities, services and receivers the manifest starts (R8 keeps those already; listed for clarity)
++-keep public class com.totkrecompandroid.TOTKRecompAndroidActivity
++-keep public class com.totkrecompandroid.LoginActivity
++-keep public class com.totkrecompandroid.DriverPickActivity
++-keep public class com.totkrecompandroid.BuildService
++
++# the attributes the libraries read at runtime
++-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable
+diff --git a/android/totkrecompandroid/app/src/main/AndroidManifest.xml b/android/totkrecompandroid/app/src/main/AndroidManifest.xml
+index 68bcc0c..0aa6bdf 100644
+--- a/android/totkrecompandroid/app/src/main/AndroidManifest.xml
++++ b/android/totkrecompandroid/app/src/main/AndroidManifest.xml
+@@ -38,6 +38,7 @@
+         <!-- simpleperf over adb on release builds (CPU profiles: docs/las/ANDROID-PORT.md); nothing else changes -->
+         <profileable android:shell="true" />
+ 
++        <!-- The game. Not exported: the app is entered through LoginActivity (the account check), which starts it. -->
+         <activity
+             android:name=".TOTKRecompAndroidActivity"
+             android:alwaysRetainTaskState="true"
+@@ -45,6 +46,15 @@
+             android:screenOrientation="sensorLandscape"
+             android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
+             android:preferMinimalPostProcessing="true"
++            android:exported="false" />
++        <!-- The launcher and the shortcuts: the login (ly.xzcqgzs.cn, server/): checks the login at every launch, and
++             starts the game only after it. Offline without a valid login: the login form. -->
++        <activity
++            android:name=".LoginActivity"
++            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
++            android:screenOrientation="sensorLandscape"
++            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
++            android:windowSoftInputMode="adjustResize"
+             android:exported="true">
+             <intent-filter>
+                 <action android:name="android.intent.action.MAIN" />
+diff --git a/android/totkrecompandroid/app/src/main/java/com/totkrecompandroid/Auth.java b/android/totkrecompandroid/app/src/main/java/com/totkrecompandroid/Auth.java
+new file mode 100644
+index 0000000..f1d2254
+--- /dev/null
++++ b/android/totkrecompandroid/app/src/main/java/com/totkrecompandroid/Auth.java
+@@ -0,0 +1,155 @@
++package com.totkrecompandroid;
++
++import android.content.Context;
++import android.content.SharedPreferences;
++import android.provider.Settings;
++
++import org.json.JSONException;
++import org.json.JSONObject;
++
++import java.io.ByteArrayOutputStream;
++import java.io.IOException;
++import java.io.InputStream;
++import java.io.OutputStream;
++import java.net.HttpURLConnection;
++import java.net.URL;
++import java.nio.charset.StandardCharsets;
++import java.security.MessageDigest;
++import java.security.NoSuchAlgorithmException;
++import java.util.UUID;
++
++/** The account server (ly.xzcqgzs.cn, server/api.php): login, and the check at every launch. Network calls: never on the
++ *  main thread. */
++final class Auth {
++    static final String SERVER = "https://ly.xzcqgzs.cn/api.php?action=";
++    static final String GROUP = "1135442077";
++    private static final String PREFS = "auth";
++
++    /** An answer from the server; code -1 when there was no answer (no network, timeout). */
++    static final class Result {
++        final int code;
++        final JSONObject body;
++
++        Result(int code, JSONObject body) {
++            this.code = code;
++            this.body = body;
++        }
++
++        boolean ok() { return code == 200; }
++
++        String error() { return body == null ? "" : body.optString("error", ""); }
++    }
++
++    private Auth() {}
++
++    /** This phone's id: a random UUID with the Android ID, hashed (64 hex characters; the server takes 16-64). */
++    static String deviceId(Context c) {
++        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
++        String id = p.getString("device", null);
++        if (id == null) {
++            String androidId = Settings.Secure.getString(c.getContentResolver(), Settings.Secure.ANDROID_ID);
++            id = sha256(String.valueOf(androidId) + ":" + UUID.randomUUID());
++            p.edit().putString("device", id).apply();
++        }
++        return id;
++    }
++
++    static String token(Context c) {
++        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("token", null);
++    }
++
++    static String username(Context c) {
++        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("username", "");
++    }
++
++    static void saveSession(Context c, String user, String token) {
++        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
++                .putString("username", user).putString("token", token).apply();
++    }
++
++    static void clearSession(Context c) {
++        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("token").remove("username").apply();
++    }
++
++    /** Register with the registration passphrase the server admin set. */
++    static Result register(String user, String password, String passphrase) {
++        return post("register", obj("username", user, "password", password, "passphrase", passphrase));
++    }
++
++    /** Log in on this phone; on success the session is kept for the next launches. */
++    static Result login(Context c, String user, String password) {
++        Result r = post("login", obj("username", user, "password", password, "device_id", deviceId(c)));
++        if (r.ok()) saveSession(c, user, r.body.optString("token", ""));
++        return r;
++    }
++
++    /** The launch check: is this phone's session still valid on the server (needs the network). */
++    static Result check(Context c) {
++        String token = token(c);
++        if (token == null) return new Result(401, null);
++        return post("check", obj("device_id", deviceId(c), "token", token));
++    }
++
++    /** The game library's key, with a valid session (LibKey.java); the answer's "key" is 64 hex characters. */
++    static Result libKey(Context c) {
++        String token = token(c);
++        if (token == null) return new Result(401, null);
++        return post("libkey", obj("device_id", deviceId(c), "token", token));
++    }
++
++    private static JSONObject obj(String... kv) {
++        JSONObject o = new JSONObject();
++        try {
++            for (int i = 0; i + 1 < kv.length; i += 2) o.put(kv[i], kv[i + 1]);
++        } catch (JSONException e) {
++            // (string values only: cannot happen)
++        }
++        return o;
++    }
++
++    private static Result post(String action, JSONObject body) {
++        HttpURLConnection conn = null;
++        try {
++            conn = (HttpURLConnection) new URL(SERVER + action).openConnection();
++            conn.setRequestMethod("POST");
++            conn.setConnectTimeout(8000);
++            conn.setReadTimeout(10000);
++            conn.setDoOutput(true);
++            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
++            byte[] data = body.toString().getBytes(StandardCharsets.UTF_8);
++            try (OutputStream out = conn.getOutputStream()) {
++                out.write(data);
++            }
++            int code = conn.getResponseCode();
++            InputStream in = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
++            String text = in == null ? "" : readText(in);
++            JSONObject json = text.startsWith("{") ? new JSONObject(text) : new JSONObject();
++            return new Result(code, json);
++        } catch (IOException | JSONException e) {
++            return new Result(-1, null);
++        } finally {
++            if (conn != null) conn.disconnect();
++        }
++    }
++
++    private static String readText(InputStream in) throws IOException {
++        try (InputStream src = in) {
++            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
++            byte[] buf = new byte[1024];
++            int n;
++            while (bytes.size() < 8192 && (n = src.read(buf)) > 0) bytes.write(buf, 0, n);
++            return bytes.toString(StandardCharsets.UTF_8.name());
++        }
++    }
++
++    private static String sha256(String s) {
++        try {
++            byte[] d = MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
++            StringBuilder sb = new StringBuilder();
++            for (byte b : d) sb.append(String.format("%02x", b & 0xff));
++            return sb.toString();
++        } catch (NoSuchAlgorithmException e) {
++            throw new IllegalStateException(e);  // (every Android has SHA-256)
++        }
++    }
++}
+diff --git a/android/totkrecompandroid/app/src/main/java/com/totkrecompandroid/Integrity.java b/android/totkrecompandroid/app/src/main/java/com/totkrecompandroid/Integrity.java
+new file mode 100644
+index 0000000..8286877
+--- /dev/null
++++ b/android/totkrecompandroid/app/src/main/java/com/totkrecompandroid/Integrity.java
+@@ -0,0 +1,61 @@
++package com.totkrecompandroid;
++
++import android.content.Context;
++import android.content.pm.ApplicationInfo;
++import android.content.pm.PackageManager;
++import android.content.pm.Signature;
++import android.content.pm.SigningInfo;
++import android.os.Debug;
++
++import java.io.BufferedReader;
++import java.io.FileReader;
++import java.io.IOException;
++import java.security.MessageDigest;
++
++/** The anti-tamper check of the release build: the app must be a release build, with no debugger or tracer attached,
++ *  signed with the certificate it was built with (BuildConfig.EXPECTED_CERT_SHA256, from build.gradle.kts). A check on
++ *  the phone: it stops the usual repackaging and debugging, not a determined person with time. Debug builds skip it. */
++final class Integrity {
++    private Integrity() {}
++
++    /** null when the app passes; otherwise a short code for the user to report. */
++    static String problem(Context c) {
++        if (BuildConfig.DEBUG) return null;
++        if ((c.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) return "debuggable";
++        if (Debug.isDebuggerConnected()) return "debugger";
++        if (tracerAttached()) return "tracer";
++        String cert = signerSha256(c);
++        if (!BuildConfig.EXPECTED_CERT_SHA256.equalsIgnoreCase(cert)) return "signature";
++        return null;
++    }
++
++    // /proc/self/status: TracerPid is not 0 while something (gdb, strace, ptrace) is attached to this process
++    private static boolean tracerAttached() {
++        try (BufferedReader r = new BufferedReader(new FileReader("/proc/self/status"))) {
++            String line;
++            while ((line = r.readLine()) != null) {
++                if (line.startsWith("TracerPid:")) return Integer.parseInt(line.substring(10).trim()) != 0;
++            }
++        } catch (IOException | NumberFormatException e) {
++            // (cannot read it: no evidence of a tracer)
++        }
++        return false;
++    }
++
++    // SHA-256 of the certificate that signed the installed APK (the same bytes the build hashed); "" if unknown
++    private static String signerSha256(Context c) {
++        try {
++            PackageManager pm = c.getPackageManager();
++            SigningInfo info = pm.getPackageInfo(c.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES).signingInfo;
++            if (info == null) return "";
++            Signature[] signers = info.getApkContentsSigners();
++            if (signers == null || signers.length == 0) return "";
++            byte[] d = MessageDigest.getInstance("SHA-256").digest(signers[0].toByteArray());
++            StringBuilder sb = new StringBuilder();
++            for (byte b : d) sb.append(String.format("%02x", b & 0xff));
++            return sb.toString();
++        } catch (Exception e) {
++            return "";
++        }
++    }
++}
+diff --git a/android/totkrecompandroid/app/src/main/java/com/totkrecompandroid/LibKey.java b/android/totkrecompandroid/app/src/main/java/com/totkrecompandroid/LibKey.java
+new file mode 100644
+index 0000000..ec8eb78
+--- /dev/null
++++ b/android/totkrecompandroid/app/src/main/java/com/totkrecompandroid/LibKey.java
+@@ -0,0 +1,98 @@
++package com.totkrecompandroid;
++
++import android.content.Context;
++
++import java.io.BufferedInputStream;
++import java.io.File;
++import java.io.FileOutputStream;
++import java.io.IOException;
++import java.io.InputStream;
++import java.io.OutputStream;
++import java.util.Arrays;
++
++import javax.crypto.Cipher;
++import javax.crypto.CipherInputStream;
++import javax.crypto.spec.GCMParameterSpec;
++import javax.crypto.spec.SecretKeySpec;
++
++/** The game's native library (libmain.so), encrypted at build time when the build has the key (build.gradle.kts,
++ *  encryptMainLib): assets/libmain.bin = "TLB1" + a 12-byte IV + AES-256-GCM of the library. The key comes from the
++ *  account server with a valid session, at the launch (LoginActivity.enterGame), and is kept only in memory until the
++ *  library is loaded. The library is decrypted into the app's cache folder and loaded from there (SDL loads it by that
++ *  path too). A build without the key has the plain library, and nothing here applies. */
++final class LibKey {
++    static final String ASSET = "libmain.bin";
++    private static final byte[] MAGIC = {'T', 'L', 'B', '1'};
++
++    private static byte[] key;             // 32 bytes, in memory only
++    private static volatile String loadedPath;
++
++    private LibKey() {}
++
++    /** True when this build has the library encrypted (the asset is there). */
++    static boolean encrypted(Context c) {
++        try (InputStream in = c.getAssets().open(ASSET)) {
++            return true;
++        } catch (IOException e) {
++            return false;
++        }
++    }
++
++    /** Keeps the key from the server's answer (64 hex characters); false if it is not one. */
++    static synchronized boolean set(String hex) {
++        if (hex == null || !hex.matches("[0-9a-fA-F]{64}")) return false;
++        byte[] k = new byte[32];
++        for (int i = 0; i < 32; i++) k[i] = (byte) Integer.parseInt(hex.substring(2 * i, 2 * i + 2), 16);
++        forget();
++        key = k;
++        return true;
++    }
++
++    static synchronized void forget() {
++        if (key != null) Arrays.fill(key, (byte) 0);
++        key = null;
++    }
++
++    /** Decrypts the library into the cache folder and returns its file. Needs the key from set(). */
++    static synchronized File decryptTo(Context c) throws IOException {
++        if (key == null) throw new IOException("the game's key is missing: start the game from the login page");
++        File out = new File(c.getCodeCacheDir(), "libmain.so");
++        try (InputStream raw = new BufferedInputStream(c.getAssets().open(ASSET))) {
++            byte[] head = readFully(raw, 16);
++            if (!Arrays.equals(Arrays.copyOf(head, 4), MAGIC)) throw new IOException("the game's library file is not valid");
++            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
++            cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"),
++                    new GCMParameterSpec(128, Arrays.copyOfRange(head, 4, 16)));
++            try (InputStream in = new CipherInputStream(raw, cipher); OutputStream o = new FileOutputStream(out)) {
++                byte[] buf = new byte[1 << 16];
++                int n;
++                while ((n = in.read(buf)) > 0) o.write(buf, 0, n);  // (GCM checks the tag at the end: a wrong key fails here)
++            }
++        } catch (IOException | RuntimeException e) {
++            out.delete();
++            throw e;
++        } catch (Exception e) {
++            out.delete();
++            throw new IOException("cannot decrypt the game's library: " + e.getClass().getSimpleName());
++        }
++        out.setReadable(true, true);
++        out.setExecutable(true, true);
++        return out;
++    }
++
++    static void setLoadedPath(String path) { loadedPath = path; }
++
++    /** The decrypted library's path once it is loaded (null for a plain build). */
++    static String loadedPath() { return loadedPath; }
++
++    private static byte[] readFully(InputStream in, int n) throws IOException {
++        byte[] b = new byte[n];
++        int off = 0;
++        while (off < n) {
++            int r = in.read(b, off, n - off);
++            if (r < 0) throw new IOException("the game's library file is too short");
++            off += r;
++        }
++        return b;
++    }
++}
+diff --git a/android/totkrecompandroid/app/src/main/java/com/totkrecompandroid/LoginActivity.java b/android/totkrecompandroid/app/src/main/java/com/totkrecompandroid/LoginActivity.java
+new file mode 100644
+index 0000000..4314a9a
+--- /dev/null
++++ b/android/totkrecompandroid/app/src/main/java/com/totkrecompandroid/LoginActivity.java
+@@ -0,0 +1,322 @@
++package com.totkrecompandroid;
++
++import android.app.Activity;
++import android.content.Intent;
++import android.graphics.Bitmap;
++import android.graphics.BitmapFactory;
++import android.graphics.Color;
++import android.graphics.Typeface;
++import android.graphics.drawable.GradientDrawable;
++import android.os.Bundle;
++import android.os.Handler;
++import android.os.Looper;
++import android.text.InputType;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.Button;
++import android.widget.EditText;
++import android.widget.FrameLayout;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.ScrollView;
++import android.widget.TextView;
++
++import java.io.IOException;
++import java.io.InputStream;
++
++/** The first screen of the app (the launcher, and the target of the shortcuts): landscape, the game's background and a
++ *  login window in the middle. It checks the login with the account server, and only then starts the game
++ *  (TOTKRecompAndroidActivity, not exported). Without a valid login - or without the network to check it - the login
++ *  window stays. */
++public class LoginActivity extends Activity {
++    // the start screen's look: gold on the dark sky
++    private static final int GOLD = 0xFFD9B26A, PANEL = 0xE6101418, FIELD = 0xFF1E2227, EDGE = 0xFF4A5159,
++            MUTED = 0xFFB8BEC6, WARN = 0xFFFFAA6E, INK = 0xFF101418;
++    private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT, WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
++
++    private final Handler ui = new Handler(Looper.getMainLooper());
++    private EditText user, pass, phrase;
++    private TextView status;
++    private Button primary, toggle;
++    private boolean registerMode, busy;
++
++    @Override
++    protected void onCreate(Bundle state) {
++        super.onCreate(state);
++        String problem = Integrity.problem(this);
++        if (problem != null) {  // not the app that was built (Integrity.java): no login, no game
++            setContentView(blockedScreen(problem));
++            return;
++        }
++        setContentView(buildScreen());
++        if (Auth.token(this) != null) {
++            setBusy(true, "正在校验登录…");
++            new Thread(() -> {
++                Auth.Result r = Auth.check(this);
++                ui.post(() -> {
++                    if (r.ok()) {
++                        enterGame();
++                        return;
++                    }
++                    setBusy(false, "");
++                    if (r.code == 401 || r.code == 403) {  // the session ended, or the account is off
++                        Auth.clearSession(this);
++                        showStatus(r.code == 403 ? "账号已被禁用，请联系管理员" : "登录已过期，请重新登录");
++                    } else {
++                        showStatus("无法连接登录服务器，请检查网络后重新打开（需要联网登录）");
++                    }
++                });
++            }).start();
++        }
++    }
++
++    private View blockedScreen(String code) {
++        TextView t = text("应用校验未通过，无法启动。\n请从官方渠道重新安装。\n（代码 " + code + "）", 16, WARN, false);
++        t.setBackgroundColor(Color.BLACK);
++        t.setPadding(dp(24), dp(24), dp(24), dp(24));
++        return t;
++    }
++
++    // The game's background (assets/res, from the repository's artwork) under a dark shade, the window in the middle.
++    // In a ScrollView, so the window scrolls up when the keyboard covers it.
++    private View buildScreen() {
++        FrameLayout root = new FrameLayout(this);
++        root.setBackgroundColor(Color.BLACK);
++        Bitmap art = background();
++        if (art != null) {
++            ImageView bg = new ImageView(this);
++            bg.setImageBitmap(art);
++            bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
++            root.addView(bg, new FrameLayout.LayoutParams(MATCH, MATCH));
++        }
++        View shade = new View(this);
++        shade.setBackgroundColor(0x99000000);
++        root.addView(shade, new FrameLayout.LayoutParams(MATCH, MATCH));
++
++        ScrollView scroll = new ScrollView(this);
++        scroll.setFillViewport(true);
++        LinearLayout column = new LinearLayout(this);
++        column.setOrientation(LinearLayout.VERTICAL);
++        column.setGravity(Gravity.CENTER);
++        column.setPadding(dp(16), dp(12), dp(16), dp(12));
++        column.addView(panel(), new LinearLayout.LayoutParams(panelWidth(), WRAP));
++        scroll.addView(column, new FrameLayout.LayoutParams(MATCH, MATCH));
++        root.addView(scroll, new FrameLayout.LayoutParams(MATCH, MATCH));
++        return root;
++    }
++
++    private LinearLayout panel() {
++        LinearLayout p = new LinearLayout(this);
++        p.setOrientation(LinearLayout.VERTICAL);
++        p.setGravity(Gravity.CENTER_HORIZONTAL);
++        p.setPadding(dp(24), dp(18), dp(24), dp(20));
++        p.setBackground(box(PANEL, GOLD, 14));
++
++        p.addView(text("TOTKDroid", 26, GOLD, true), margin(0));
++        p.addView(text("账号登录", 15, MUTED, false), margin(2));
++        p.addView(text("QQ 群：" + Auth.GROUP, 13, MUTED, false), margin(2));
++
++        user = field("用户名（字母、数字、下划线，3-20 位）", false);
++        pass = field("密码（6-72 位）", true);
++        phrase = field("注册口令（由管理员提供）", false);
++        phrase.setVisibility(View.GONE);
++        p.addView(user, margin(14));
++        p.addView(pass, margin(10));
++        p.addView(phrase, margin(10));
++
++        status = text("", 13, WARN, false);
++        p.addView(status, margin(8));
++
++        primary = new Button(this);
++        primary.setText("登录");
++        primary.setAllCaps(false);
++        primary.setTextSize(16);
++        primary.setTextColor(INK);
++        primary.setBackground(box(GOLD, GOLD, 10));
++        primary.setOnClickListener(v -> submit());
++        p.addView(primary, margin(10));
++
++        toggle = new Button(this);
++        toggle.setText("没有账号？注册");
++        toggle.setAllCaps(false);
++        toggle.setTextSize(14);
++        toggle.setTextColor(GOLD);
++        toggle.setBackground(box(0x00000000, 0x00000000, 10));
++        toggle.setOnClickListener(v -> {
++            registerMode = !registerMode;
++            phrase.setVisibility(registerMode ? View.VISIBLE : View.GONE);
++            primary.setText(registerMode ? "注册" : "登录");
++            toggle.setText(registerMode ? "已有账号？登录" : "没有账号？注册");
++            showStatus("");
++        });
++        p.addView(toggle, margin(4));
++        return p;
++    }
++
++    private void submit() {
++        if (busy) return;
++        String u = user.getText().toString().trim(), p = pass.getText().toString();
++        if (u.isEmpty() || p.isEmpty()) {
++            showStatus("请填写用户名和密码");
++            return;
++        }
++        if (registerMode) {
++            String ph = phrase.getText().toString().trim();
++            if (ph.isEmpty()) {
++                showStatus("请填写注册口令");
++                return;
++            }
++            setBusy(true, "正在注册…");
++            new Thread(() -> {
++                Auth.Result r = Auth.register(u, p, ph);
++                ui.post(() -> {
++                    setBusy(false, "");
++                    if (r.ok()) {
++                        registerMode = false;
++                        phrase.setVisibility(View.GONE);
++                        primary.setText("登录");
++                        toggle.setText("没有账号？注册");
++                        pass.setText("");
++                        showStatus("注册成功，请登录");
++                    } else {
++                        showStatus(registerError(r));
++                    }
++                });
++            }).start();
++        } else {
++            setBusy(true, "正在登录…");
++            new Thread(() -> {
++                Auth.Result r = Auth.login(this, u, p);
++                ui.post(() -> {
++                    if (r.ok()) {
++                        enterGame();
++                        return;
++                    }
++                    setBusy(false, "");
++                    showStatus(loginError(r));
++                });
++            }).start();
++        }
++    }
++
++    // The game needs the key of its library when this build has it encrypted (LibKey): fetched now, with the session,
++    // and kept in memory for the game activity. Without the key the login page stays.
++    private void enterGame() {
++        if (!LibKey.encrypted(this)) {
++            launchGame();
++            return;
++        }
++        setBusy(true, "正在获取游戏密钥…");
++        new Thread(() -> {
++            Auth.Result r = Auth.libKey(this);
++            ui.post(() -> {
++                if (r.ok() && LibKey.set(r.body.optString("key", ""))) {
++                    launchGame();
++                    return;
++                }
++                setBusy(false, "");
++                showStatus(r.code == -1 ? "无法获取游戏密钥，请检查网络"
++                        : r.code == 503 ? "服务器未设置游戏密钥，请联系管理员"
++                        : "无法获取游戏密钥，请重新登录");
++            });
++        }).start();
++    }
++
++    private void launchGame() {
++        // the game's own activity (not exported) with what this one got: the shortcut's action, the launch extras
++        Intent game = new Intent(this, TOTKRecompAndroidActivity.class);
++        game.setAction(getIntent().getAction());
++        game.putExtras(getIntent());
++        startActivity(game);
++        finish();
++    }
++
++    private static String loginError(Auth.Result r) {
++        if (r.code == -1) return "无法连接登录服务器，请检查网络";
++        if (r.code == 401) return "用户名或密码错误";
++        if (r.code == 403 && "disabled".equals(r.error())) return "账号已被禁用，请联系管理员";
++        if (r.code == 403 && "device limit".equals(r.error())) return "这个账号已绑定 2 台设备，请联系管理员清空设备";
++        if (r.code == 400) return "用户名或密码格式不对";
++        return "登录失败（" + r.code + "）";
++    }
++
++    private static String registerError(Auth.Result r) {
++        if (r.code == -1) return "无法连接登录服务器，请检查网络";
++        if (r.code == 401) return "注册口令错误";
++        if (r.code == 503) return "注册暂未开放";
++        if (r.code == 409) return "这个用户名已被占用";
++        if (r.code == 400) return "用户名需 3-20 位（字母、数字、下划线），密码需 6-72 位";
++        return "注册失败（" + r.code + "）";
++    }
++
++    private void setBusy(boolean b, String message) {
++        busy = b;
++        primary.setEnabled(!b);
++        toggle.setEnabled(!b);
++        showStatus(message);
++    }
++
++    private void showStatus(String s) {
++        status.setText(s);
++    }
++
++    private Bitmap background() {
++        try (InputStream in = getAssets().open("res/launcher-background.png")) {
++            BitmapFactory.Options o = new BitmapFactory.Options();
++            o.inSampleSize = 2;  // (a login screen does not need the full picture in memory)
++            return BitmapFactory.decodeStream(in, null, o);
++        } catch (IOException e) {
++            return null;  // (no picture: the black background)
++        }
++    }
++
++    // the window's width: 400 dp, or the screen less a margin on each side
++    private int panelWidth() {
++        int screen = getResources().getDisplayMetrics().widthPixels;
++        return Math.min(dp(400), screen - dp(32));
++    }
++
++    private GradientDrawable box(int fill, int stroke, int radiusDp) {
++        GradientDrawable g = new GradientDrawable();
++        g.setColor(fill);
++        g.setCornerRadius(dp(radiusDp));
++        g.setStroke(dp(1), stroke);
++        return g;
++    }
++
++    private TextView text(String s, int sp, int color, boolean bold) {
++        TextView t = new TextView(this);
++        t.setText(s);
++        t.setTextSize(sp);
++        t.setTextColor(color);
++        t.setGravity(Gravity.CENTER);
++        if (bold) t.setTypeface(null, Typeface.BOLD);
++        return t;
++    }
++
++    private EditText field(String hint, boolean password) {
++        EditText e = new EditText(this);
++        e.setHint(hint);
++        e.setSingleLine(true);
++        e.setTextSize(16);
++        e.setTextColor(Color.WHITE);
++        e.setHintTextColor(0xFF7D8590);
++        e.setBackground(box(FIELD, EDGE, 10));
++        e.setPadding(dp(12), dp(10), dp(12), dp(10));
++        e.setInputType(password ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD
++                                : InputType.TYPE_CLASS_TEXT);
++        return e;
++    }
++
++    // a full-width child with a top margin of v dp
++    private LinearLayout.LayoutParams margin(int v) {
++        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
++        lp.topMargin = dp(v);
++        return lp;
++    }
++
++    private int dp(int v) {
++        return Math.round(v * getResources().getDisplayMetrics().density);
++    }
++}
+diff --git a/android/totkrecompandroid/app/src/main/java/com/totkrecompandroid/TOTKRecompAndroidActivity.java b/android/totkrecompandroid/app/src/main/java/com/totkrecompandroid/TOTKRecompAndroidActivity.java
+index b7d34dc..bdfffac 100644
+--- a/android/totkrecompandroid/app/src/main/java/com/totkrecompandroid/TOTKRecompAndroidActivity.java
++++ b/android/totkrecompandroid/app/src/main/java/com/totkrecompandroid/TOTKRecompAndroidActivity.java
+@@ -92,7 +92,32 @@ public class TOTKRecompAndroidActivity extends SDLActivity {
+ 
+     @Override
+     protected String[] getLibraries() {
+-        return new String[] {"SDL3", "shaderc_shared", "main"};
++        // (an encrypted build loads "main" itself, once its key is here: loadLibraries below)
++        return LibKey.encrypted(this) ? new String[] {"SDL3", "shaderc_shared"}
++                                      : new String[] {"SDL3", "shaderc_shared", "main"};
++    }
++
++    @Override
++    public void loadLibraries() {
++        super.loadLibraries();
++        if (!LibKey.encrypted(this)) return;
++        try {
++            File lib = LibKey.decryptTo(this);
++            setenv("LARECOMP_LIBMAIN", lib.getAbsolutePath());  // (the game's builder links against this copy)
++            System.load(lib.getAbsolutePath());
++            LibKey.setLoadedPath(lib.getAbsolutePath());
++        } catch (Throwable t) {
++            // SDL shows this as its "could not start" message; the game does not run without its library
++            throw new UnsatisfiedLinkError("the game's library: " + t.getMessage());
++        } finally {
++            LibKey.forget();  // the key is not needed once the library is in memory
++        }
++    }
++
++    @Override
++    protected String getMainSharedObject() {
++        String loaded = LibKey.loadedPath();  // SDL opens the main library by this path: the decrypted copy
++        return loaded != null ? loaded : super.getMainSharedObject();
+     }
+ 
+     @Override
+diff --git a/android/totkrecompandroid/app/src/main/res/xml/shortcuts.xml b/android/totkrecompandroid/app/src/main/res/xml/shortcuts.xml
+index 6817433..9798915 100644
+--- a/android/totkrecompandroid/app/src/main/res/xml/shortcuts.xml
++++ b/android/totkrecompandroid/app/src/main/res/xml/shortcuts.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <!-- Long-press the app icon: back to the system's Vulkan driver without opening the app first (a custom driver that
+-     draws garbage, or never draws, leaves Settings out of reach). TOTKRecompAndroidActivity.SYSTEM_DRIVER. And a driver
++     draws garbage, or never draws, leaves Settings out of reach). LoginActivity (which passes it on to TOTKRecompAndroidActivity). And a driver
+      package chosen before the game starts (a system driver too old for the game stops the app before the start
+      screen): DriverPickActivity. -->
+ <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+@@ -24,6 +24,6 @@
+         <intent
+             android:action="com.totkrecompandroid.action.SYSTEM_DRIVER"
+             android:targetPackage="com.totkrecompandroid"
+-            android:targetClass="com.totkrecompandroid.TOTKRecompAndroidActivity" />
++            android:targetClass="com.totkrecompandroid.LoginActivity" />
+     </shortcut>
+ </shortcuts>
+diff --git a/runtime/gamebuild.c b/runtime/gamebuild.c
+index a2cdb63..deb4a14 100644
+--- a/runtime/gamebuild.c
++++ b/runtime/gamebuild.c
+@@ -812,7 +812,10 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
+ #endif
+ #ifdef __ANDROID__
+             char lm[1200];  // (the runtime functions it calls: libmain.so as its DT_NEEDED)
+-            snprintf(lm, sizeof lm, "%s/libmain.so", getenv("LARECOMP_NATIVE_LIB_DIR"));
++            // (an encrypted build has its library decrypted to LARECOMP_LIBMAIN, the path it was loaded from)
++            const char *libmain = getenv("LARECOMP_LIBMAIN");
++            if (libmain && *libmain) snprintf(lm, sizeof lm, "%s", libmain);
++            else snprintf(lm, sizeof lm, "%s/libmain.so", getenv("LARECOMP_NATIVE_LIB_DIR"));
+             add(&a, lm);
+ #endif
+         }
+diff --git a/server/DEPLOY.md b/server/DEPLOY.md
+new file mode 100644
+index 0000000..9328720
+--- /dev/null
++++ b/server/DEPLOY.md
+@@ -0,0 +1,107 @@
++# 账号服务器部署（ly.xzcqgzs.cn，宝塔面板）
++
++这套代码是 0.4.2 登录功能的服务端：注册、登录、每次启动校验、登出，外加一个网页后台。
++**还没有在真实服务器上测试**（开发环境没有 PHP 和 MySQL），第一次部署后请按第 6 节做一遍检查。
++
++## 1. 宝塔里要有的环境
++
++- PHP **8.0 或更高**，启用扩展 `pdo_mysql`（默认一般已开）。
++- MySQL **8.0**。
++- 站点 `ly.xzcqgzs.cn`，已申请 SSL 证书，强制 HTTPS。
++
++## 2. 建数据库
++
++**已经导入过旧版 `schema.sql` 的数据库，不要再导入新的，改为执行 `server/migrate-passphrases.sql`，只执行一次。**
++
++1. 宝塔 → 数据库 → 添加数据库：名称 `totk_accounts`，用户 `totk_accounts`，设一个强密码（记下来）。字符集 `utf8mb4`。
++2. 打开 phpMyAdmin，选中这个库，导入 `server/schema.sql`。
++
++## 3. 上传代码
++
++把仓库里的 `server/` 目录放到服务器上，**网站根目录指向 `server/public/`**（不要指向 `server/`，否则配置文件会被下载）。宝塔里：网站 → 设置 → 网站目录 → 运行目录，选 `/public`，或直接把网站根目录设成 `/www/wwwroot/ly.xzcqgzs.cn/public`。之后访问地址是 `https://ly.xzcqgzs.cn/admin.php`，不是 `/public/admin.php`。
++
++```
++server/
++  src/common.php        （不要让外部访问，放在 public 外面）
++  schema.sql            （只导入一次）
++  config.example.php    （复制成 config.php 再填）
++  config.php            （只在服务器上，不进 Git）
++  public/api.php        （App 访问：/api.php?action=...）
++  public/admin.php      （网页后台：/admin.php）
++```
++
++`src/` 和 `config.php` 都在 `public/` 的**上一级**，只有 `public/` 对外可见。`public/api.php` 通过 `../src/common.php` 读取代码，`common.php` 通过 `../config.php` 读取配置，所以 `config.php` 必须正好放在 `server/config.php`。
++
++## 4. 写配置
++
++`config.php` 必须是下面这种格式：第一行是 `<?php`，中间用 `return [ ... ];` 返回配置数组。**少了 `return`，或者前面有空行、文字，都会报错。**（报错 `cfg(): Return value must be of type array, int returned` 就是这个原因。）
++
++
++复制 `config.example.php` 为 `config.php`，只需要改数据库密码：
++
++- `db.pass`：第 2 步的数据库密码。
++
++`max_devices`（每账号设备数，默认 2）和 `token_days`（登录有效天数，默认 30）可以按需改。后台的管理员不在配置文件里设置。
++
++`lib_key`（游戏核心库的解密密钥，64 位十六进制）必须和 GitHub 仓库 secret `ANDROID_LIB_KEY` 的值一模一样。改成你自己的值（不要用示例里的 `CHANGE_ME_64_HEX`）；没设好的话，应用会因为拿不到密钥而无法启动游戏。
++
++## 5. 首次设置管理员（尽快做）
++
++打开 `https://ly.xzcqgzs.cn/admin.php`。**第一次打开时，页面会让你输入一个账户和密码，输入的这个账户就是管理员。** 之后只能用这个账户和密码登录后台。
++
++- 账户 3–20 位（字母、数字、下划线），密码至少 8 位。
++- 这一步没有任何人拦截：**部署好以后马上打开一次完成设置**，避免别人先于你设置。
++- 设置完成后，后台的其他账户登录不了，只有管理员账户能进。
++
++进后台后，在“注册口令”里添加口令（8–64 位）。可以同时添加多个口令，用户注册时输入其中任意一个启用的口令即可。**没有启用的口令时，注册是关闭的。** 口令在后台明文显示，后台会统计每个口令下注册了多少人；停用或删除口令后，该口令不能再用于注册，已注册的账号不受影响。
++
++后台还可以：禁用或启用账号、清空某账号的设备绑定（用户换手机时用）。
++
++## 6. 上线前检查（curl 测试）
++
++把 `USER`、`PASS`、`PHRASE` 换成真实值，设备 id 随便一个 16 位以上的字符串：
++
++```
++# 注册（PHRASE 是后台设的注册口令）
++curl -s -X POST 'https://ly.xzcqgzs.cn/api.php?action=register' \
++  -d '{"username":"test01","password":"test123","passphrase":"PHRASE"}'
++# 期望：{"ok":true}
++
++# 登录（得到 token）
++curl -s -X POST 'https://ly.xzcqgzs.cn/api.php?action=login' \
++  -d '{"username":"test01","password":"test123","device_id":"devicetest000000001"}'
++# 期望：{"ok":true,"token":"64位十六进制","username":"test01"}
++
++# 校验（把上一步的 token 填进去）
++curl -s -X POST 'https://ly.xzcqgzs.cn/api.php?action=check' \
++  -d '{"device_id":"devicetest000000001","token":"TOKEN"}'
++# 期望：{"ok":true}
++```
++
++再用两个不同的设备 id 登录第 3 次，应得到 `{"ok":false,"error":"device limit"}`（HTTP 403）。
++
++确认 `https://ly.xzcqgzs.cn/src/common.php` 和 `https://ly.xzcqgzs.cn/config.php` 访问不到（应为 404）。
++
++测完在后台删掉测试账号。
++
++## 7. 接口说明（给客户端）
++
++所有接口都是 `POST`，请求体是 JSON。
++
++| action | 请求字段 | 成功返回 | 常见错误 |
++|---|---|---|---|
++| `register` | `username`, `password`, `passphrase` | `{"ok":true}` | 503 注册关闭，401 口令错，409 用户名已占用 |
++| `login` | `username`, `password`, `device_id` | `{"ok":true,"token","username"}` | 401 账号或密码错，403 设备数已满或账号被禁用 |
++| `check` | `device_id`, `token` | `{"ok":true}` | 401 未登录或已过期，403 被禁用 |
++| `logout` | `device_id`, `token` | `{"ok":true}` | — |
++| `libkey` | `device_id`, `token` | `{"ok":true,"key"}` | 401 未登录或已过期，403 被禁用，503 服务器没设 `lib_key` |
++
++用户名 3–20 位（字母、数字、下划线）；密码 6–72 字节；设备 id 16–64 位（字母、数字、`_`、`-`）。
++
++## 8. 安全说明
++
++- 密码和 token 都只存哈希；数据库里没有明文。
++- 登录失败会停一秒，减缓暴力尝试。这只是基础防护，不是完整的限流。
++- 后台用 Cookie（HttpOnly、Secure、SameSite=Strict）和 CSRF 令牌保护；管理员密码只以哈希保存。
++- 首次设置管理员没有额外的口令保护，部署后请立即完成设置。
++- 客户端代码是公开仓库的一部分，任何人都能读到校验流程。服务器校验能挡住“只改客户端就进去”，挡不住“有决心的人直接抓包/改代码绕过”。
+diff --git a/server/config.example.php b/server/config.example.php
+new file mode 100644
+index 0000000..e175405
+--- /dev/null
++++ b/server/config.example.php
+@@ -0,0 +1,17 @@
++<?php
++// Copy this file to server/config.php on the server (NOT in Git) and fill it in.
++// server/config.php is ignored by Git (see .gitignore).
++return [
++    'db' => [
++        'host' => '127.0.0.1',
++        'name' => 'totk_accounts',   // the database made in the BT panel
++        'user' => 'totk_accounts',
++        'pass' => 'CHANGE_ME',       // the database password from the BT panel
++    ],
++    // (the web admin's account and password: set on the first visit to admin.php, see DEPLOY.md)
++    'max_devices' => 2,   // devices per account
++    'token_days' => 30,   // a login lasts this long (the app checks online at every launch)
++    // the game library's key (64 hex characters): the same value as the GitHub secret ANDROID_LIB_KEY. Without it the
++    // app cannot start the encrypted game library (api.php?action=libkey answers 503).
++    'lib_key' => 'CHANGE_ME_64_HEX',
++];
+diff --git a/server/migrate-passphrases.sql b/server/migrate-passphrases.sql
+new file mode 100644
+index 0000000..d8ea571
+--- /dev/null
++++ b/server/migrate-passphrases.sql
+@@ -0,0 +1,16 @@
++-- Upgrade for a database that was made before the multiple passphrases. Run ONCE in phpMyAdmin
++-- (database totk_accounts). Running it again fails with "Duplicate column" - that is fine, nothing breaks.
++--
++-- The old single passphrase was kept only as a hash, so it cannot be shown or moved: after this, add the
++-- passphrases again in the admin page (注册口令).
++
++CREATE TABLE IF NOT EXISTS passphrases (
++  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
++  phrase VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
++  enabled TINYINT(1) NOT NULL DEFAULT 1,
++  created_at DATETIME NOT NULL,
++  UNIQUE KEY uq_phrase (phrase)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
++
++ALTER TABLE users ADD COLUMN passphrase_id INT UNSIGNED NULL AFTER disabled;
++ALTER TABLE users ADD CONSTRAINT fk_users_pass FOREIGN KEY (passphrase_id) REFERENCES passphrases (id) ON DELETE SET NULL;
+diff --git a/server/public/admin.php b/server/public/admin.php
+new file mode 100644
+index 0000000..206f5fb
+--- /dev/null
++++ b/server/public/admin.php
+@@ -0,0 +1,275 @@
++<?php
++// Web admin: the registration passphrases (several at once, shown here, with how many registered under each),
++// the accounts (with the passphrase each one used), disable / enable, clear the device list.
++// Open https://ly.xzcqgzs.cn/admin.php (HTTPS only; see DEPLOY.md).
++// The admin is set up on the first visit: the first account name and password entered here become the admin account.
++require __DIR__ . '/../src/common.php';
++
++ini_set('session.cookie_httponly', '1');
++ini_set('session.cookie_secure', '1');
++ini_set('session.cookie_samesite', 'Strict');
++session_start();
++header('X-Frame-Options: DENY');
++header('Content-Security-Policy: default-src \'self\' \'unsafe-inline\'; frame-ancestors \'none\'');
++header('Content-Type: text/html; charset=utf-8');
++header('Referrer-Policy: same-origin');
++
++function h(string $s): string { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); }
++
++function csrf(): string {
++    if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16));
++    return $_SESSION['csrf'];
++}
++
++function flash(string $text, bool $err = false): string {
++    return '<div class="msg' . ($err ? ' err' : '') . '">' . h($text) . '</div>';
++}
++
++// The page: one stylesheet for phones and computers (adapts to the screen width; follows the system's dark mode).
++function page(string $body, bool $login = false): void {
++    $css = <<<'CSS'
++:root{--bg:#f3f4f6;--card:#fff;--ink:#1d2129;--muted:#6b7280;--line:#e5e7eb;--accent:#b8862b;--accent-ink:#fff;--danger:#c0392b;--ok:#1e8e3e}
++@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--ink:#e8eaee;--muted:#9aa3ae;--line:#2a2f38;--accent:#d9b26a;--accent-ink:#101418}}
++*{box-sizing:border-box}
++body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
++.wrap{max-width:980px;margin:0 auto;padding:14px}
++.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
++.top h1{font-size:20px;margin:0}
++.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
++.card h2{font-size:16px;margin:0 0 10px}
++.muted{color:var(--muted);font-size:13px}
++input[type=text],input[type=password]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:inherit}
++.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
++.row input{flex:1 1 200px;min-width:0}
++.stack{display:flex;flex-direction:column;gap:10px}
++button,.btn{padding:10px 16px;border:0;border-radius:8px;background:var(--accent);color:var(--accent-ink);font:inherit;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block}
++button.ghost,.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
++button.warn{background:var(--danger);color:#fff}
++button:disabled{opacity:.5;cursor:default}
++.msg{padding:10px 12px;border-radius:8px;margin-bottom:12px;background:rgba(30,142,62,.12);color:var(--ok)}
++.msg.err{background:rgba(192,57,43,.12);color:var(--danger)}
++.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px}
++.badge.on{background:rgba(30,142,62,.15);color:var(--ok)}
++.badge.off{background:rgba(192,57,43,.15);color:var(--danger)}
++.tbl{width:100%;border-collapse:collapse}
++.tbl th,.tbl td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle;font-size:14px}
++.tbl th{color:var(--muted);font-weight:600}
++.acts{display:flex;flex-wrap:wrap;gap:6px}
++.acts form{margin:0}
++.login{max-width:380px;margin:10vh auto 0;padding:0 14px}
++.login h1{font-size:22px;margin:0 0 4px}
++@media (max-width:640px){
++ .tbl thead{display:none}
++ .tbl,.tbl tbody,.tbl tr,.tbl td{display:block;width:100%}
++ .tbl tr{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:10px;background:var(--card)}
++ .tbl td{border:0;padding:5px 0;display:flex;justify-content:space-between;align-items:center;gap:12px}
++ .tbl td::before{content:attr(data-label);color:var(--muted);flex:0 0 76px}
++ .tbl td.acts-cell{display:block}
++.tbl td.acts-cell .acts{justify-content:flex-start}
++ .tbl td.acts-cell::before{content:none}
++ .acts button{flex:1 1 auto}
++}
++.pp-input{width:150px;flex:0 1 150px}
++code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--line);padding:2px 6px;border-radius:6px;word-break:break-all}
++CSS;
++
++    $cls = $login ? 'login' : 'wrap';
++    echo '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
++        . '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
++        . '<meta name="robots" content="noindex,nofollow"><title>账号后台</title><style>' . $css . '</style></head>'
++        . '<body><div class="' . $cls . '">' . $body . '</div></body></html>';
++    exit;
++}
++
++// log out
++if (($_GET['logout'] ?? '') === '1') {
++    $_SESSION = [];
++    session_destroy();
++    header('Location: admin.php');
++    exit;
++}
++
++$has_admin = (int)db()->query('SELECT COUNT(*) AS n FROM admins')->fetch()['n'] > 0;
++
++// not logged in: the setup form (first visit) or the login form
++if (empty($_SESSION['admin'])) {
++    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
++        $u = (string)($_POST['username'] ?? '');
++        $p = (string)($_POST['password'] ?? '');
++
++        if (!$has_admin) {
++            // first visit: this account name and password become the admin account (only if none exists yet)
++            if (!valid_username($u) || strlen($p) < 8 || strlen($p) > 72) {
++                page('<div class="card">' . flash('账户需 3-20 位（字母、数字、下划线），密码需 8-72 位', true)
++                    . '<a class="btn ghost" href="admin.php">返回</a></div>', true);
++            }
++            $st = db()->prepare(
++                'INSERT INTO admins (username, pass_hash, created_at)
++                 SELECT ?, ?, ? FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM admins)'
++            );
++            $st->execute([$u, password_hash($p, PASSWORD_DEFAULT), now_utc()]);
++            if ($st->rowCount() !== 1) {
++                page('<div class="card">' . flash('管理员已设置，请用管理员账户登录。')
++                    . '<a class="btn" href="admin.php">去登录</a></div>', true);
++            }
++            session_regenerate_id(true);
++            $_SESSION['admin'] = $u;
++            header('Location: admin.php');
++            exit;
++        }
++
++        $st = db()->prepare('SELECT username, pass_hash FROM admins WHERE username = ?');
++        $st->execute([$u]);
++        $a = $st->fetch();
++        if ($a && $p !== '' && password_verify($p, $a['pass_hash'])) {
++            session_regenerate_id(true);
++            $_SESSION['admin'] = $a['username'];
++            header('Location: admin.php');
++            exit;
++        }
++        usleep(1000000);
++        page('<div class="card">' . flash('账户或密码错误', true)
++            . '<a class="btn ghost" href="admin.php">返回</a></div>', true);
++    }
++
++    if (!$has_admin) {
++        page('<div class="card"><h1>账号后台</h1><p class="muted">首次设置：输入的账户和密码将成为管理员账户，请尽快完成设置。</p>'
++            . '<form method="post" class="stack"><input type="text" name="username" placeholder="管理员账户（3-20 位）" required autocomplete="username">'
++            . '<input type="password" name="password" placeholder="管理员密码（至少 8 位）" required autocomplete="new-password">'
++            . '<button>设置管理员</button></form></div>', true);
++    }
++    page('<div class="card"><h1>账号后台</h1><p class="muted">请输入管理员账户和密码</p>'
++        . '<form method="post" class="stack"><input type="text" name="username" placeholder="管理员账户" required autocomplete="username">'
++        . '<input type="password" name="password" placeholder="密码" required autocomplete="current-password">'
++        . '<button>登录</button></form></div>', true);
++}
++
++// logged in: check the CSRF token on every change
++$msg = '';
++$msg_err = false;
++if ($_SERVER['REQUEST_METHOD'] === 'POST') {
++    if (!hash_equals(csrf(), (string)($_POST['csrf'] ?? ''))) page('<div class="card">' . flash('表单已过期，请刷新。', true) . '</div>');
++    $act = (string)($_POST['act'] ?? '');
++    $id = (int)($_POST['id'] ?? 0);
++    $db = db();
++    if ($act === 'add_pass' || $act === 'edit_pass') {
++        $phrase = trim((string)($_POST['phrase'] ?? ''));
++        if (!valid_passphrase($phrase)) {
++            $msg = '口令需 8-64 位';
++            $msg_err = true;
++        } else {
++            try {
++                if ($act === 'add_pass') {
++                    $db->prepare('INSERT INTO passphrases (phrase, enabled, created_at) VALUES (?, 1, ?)')
++                        ->execute([$phrase, now_utc()]);
++                    $msg = '口令已添加';
++                } elseif ($id > 0) {
++                    $db->prepare('UPDATE passphrases SET phrase = ? WHERE id = ?')->execute([$phrase, $id]);
++                    $msg = '口令已修改';
++                }
++            } catch (PDOException $e) {
++                if ($e->getCode() !== '23000') throw $e;
++                $msg = '这个口令已经存在';
++                $msg_err = true;
++            }
++        }
++    } elseif ($act === 'toggle_pass' && $id > 0) {
++        $db->prepare('UPDATE passphrases SET enabled = 1 - enabled WHERE id = ?')->execute([$id]);
++        $msg = '已切换口令的启用状态';
++    } elseif ($act === 'del_pass' && $id > 0) {
++        $db->prepare('DELETE FROM passphrases WHERE id = ?')->execute([$id]);
++        $msg = '口令已删除（已注册的账号不受影响）';
++    } elseif ($act === 'toggle' && $id > 0) {
++        $db->prepare('UPDATE users SET disabled = 1 - disabled WHERE id = ?')->execute([$id]);
++        $msg = '已切换账号的启用状态';
++    } elseif ($act === 'reset_devices' && $id > 0) {
++        $db->prepare('DELETE FROM devices WHERE user_id = ?')->execute([$id]);
++        $msg = '已清空设备绑定';
++    }
++}
++
++$csrf = h(csrf());
++$passes = db()->query(
++    'SELECT p.id, p.phrase, p.enabled, p.created_at, COUNT(u.id) AS n
++     FROM passphrases p LEFT JOIN users u ON u.passphrase_id = p.id
++     GROUP BY p.id, p.phrase, p.enabled, p.created_at ORDER BY p.id'
++)->fetchAll();
++$rows = db()->query(
++    'SELECT u.id, u.username, u.disabled, u.created_at, p.phrase, COUNT(d.id) AS devices
++     FROM users u
++     LEFT JOIN passphrases p ON p.id = u.passphrase_id
++     LEFT JOIN devices d ON d.user_id = u.id
++     GROUP BY u.id, u.username, u.disabled, u.created_at, p.phrase ORDER BY u.id'
++)->fetchAll();
++
++$out = '<div class="top"><div><h1>账号后台</h1><div class="muted">管理员：' . h((string)$_SESSION['admin']) . '</div></div>'
++    . '<a class="btn ghost" href="admin.php?logout=1">退出</a></div>';
++if ($msg !== '') $out .= flash($msg, $msg_err);
++
++// the registration passphrases
++$open = 0;
++foreach ($passes as $p) if ((int)$p['enabled'] === 1) $open++;
++$out .= '<div class="card"><h2>注册口令（' . count($passes) . '）</h2>'
++    . '<p class="muted">' . ($open > 0
++        ? '当前启用 ' . $open . ' 个。用户注册时输入其中任意一个启用的口令即可。'
++        : '<span class="badge off">没有启用的口令，注册已关闭</span>') . '</p>'
++    . '<form method="post" class="row"><input type="hidden" name="csrf" value="' . $csrf . '">'
++    . '<input type="hidden" name="act" value="add_pass">'
++    . '<input type="text" name="phrase" minlength="8" maxlength="64" placeholder="新口令（8-64 位）" required autocomplete="off">'
++    . '<button>添加口令</button></form>';
++if (!$passes) {
++    $out .= '<p class="muted" style="margin-top:12px">还没有口令。</p>';
++} else {
++    $out .= '<table class="tbl" style="margin-top:12px"><thead><tr><th>ID</th><th>口令</th><th>状态</th><th>注册人数</th><th>创建时间（UTC）</th><th>操作</th></tr></thead><tbody>';
++    foreach ($passes as $p) {
++        $on = (int)$p['enabled'] === 1;
++        $out .= '<tr><td data-label="ID">' . (int)$p['id'] . '</td>'
++            . '<td data-label="口令"><code>' . h($p['phrase']) . '</code></td>'
++            . '<td data-label="状态"><span class="badge ' . ($on ? 'on">启用' : 'off">停用') . '</span></td>'
++            . '<td data-label="注册人数">' . (int)$p['n'] . ' 人</td>'
++            . '<td data-label="创建时间">' . h((string)$p['created_at']) . '</td>'
++            . '<td class="acts-cell"><div class="acts">'
++            . '<form method="post" class="row"><input type="hidden" name="csrf" value="' . $csrf . '">'
++            . '<input type="hidden" name="act" value="edit_pass"><input type="hidden" name="id" value="' . (int)$p['id'] . '">'
++            . '<input type="text" class="pp-input" name="phrase" minlength="8" maxlength="64" value="' . h($p['phrase']) . '" required autocomplete="off">'
++            . '<button class="ghost">修改</button></form>'
++            . '<form method="post"><input type="hidden" name="csrf" value="' . $csrf . '">'
++            . '<input type="hidden" name="id" value="' . (int)$p['id'] . '">'
++            . '<button class="ghost" name="act" value="toggle_pass">' . ($on ? '停用' : '启用') . '</button></form>'
++            . '<form method="post" onsubmit="return confirm(\'确定删除这个口令？已注册的账号不受影响，但之后不能再用这个口令注册。\')">'
++            . '<input type="hidden" name="csrf" value="' . $csrf . '"><input type="hidden" name="id" value="' . (int)$p['id'] . '">'
++            . '<button class="warn" name="act" value="del_pass">删除</button></form>'
++            . '</div></td></tr>';
++    }
++    $out .= '</tbody></table>';
++}
++$out .= '</div>';
++
++// the accounts
++$out .= '<div class="card"><h2>账号（' . count($rows) . '）</h2>';
++if (!$rows) {
++    $out .= '<p class="muted">还没有账号。把注册口令告诉用户，让他们在 App 里注册即可。</p>';
++} else {
++    $out .= '<table class="tbl"><thead><tr><th>ID</th><th>用户名</th><th>注册口令</th><th>状态</th><th>设备数</th><th>创建时间（UTC）</th><th>操作</th></tr></thead><tbody>';
++    foreach ($rows as $r) {
++        $off = (int)$r['disabled'] === 1;
++        $out .= '<tr><td data-label="ID">' . (int)$r['id'] . '</td>'
++            . '<td data-label="用户名">' . h($r['username']) . '</td>'
++            . '<td data-label="注册口令">' . ($r['phrase'] !== null ? '<code>' . h($r['phrase']) . '</code>' : '<span class="muted">已删除的口令</span>') . '</td>'
++            . '<td data-label="状态"><span class="badge ' . ($off ? 'off">已禁用' : 'on">正常') . '</span></td>'
++            . '<td data-label="设备数">' . (int)$r['devices'] . ' / 2</td>'
++            . '<td data-label="创建时间">' . h((string)$r['created_at']) . '</td>'
++            . '<td class="acts-cell"><div class="acts">'
++            . '<form method="post"><input type="hidden" name="csrf" value="' . $csrf . '">'
++            . '<input type="hidden" name="id" value="' . (int)$r['id'] . '">'
++            . '<button class="ghost" name="act" value="toggle">' . ($off ? '启用' : '禁用') . '</button></form>'
++            . '<form method="post" onsubmit="return confirm(\'确定清空该账号的设备绑定？\')">'
++            . '<input type="hidden" name="csrf" value="' . $csrf . '">'
++            . '<input type="hidden" name="id" value="' . (int)$r['id'] . '">'
++            . '<button class="ghost" name="act" value="reset_devices">清空设备</button></form>'
++            . '</div></td></tr>';
++    }
++    $out .= '</tbody></table>';
++}
++$out .= '</div>';
++page($out);
+diff --git a/server/public/api.php b/server/public/api.php
+new file mode 100644
+index 0000000..ca80e20
+--- /dev/null
++++ b/server/public/api.php
+@@ -0,0 +1,145 @@
++<?php
++// The app's endpoints: POST api.php?action=register|login|check|logout with a JSON body.
++// Every answer is JSON {ok, error?, ...}. Errors use HTTP codes: 400 bad input, 401 wrong login or token,
++// 403 disabled or too many devices, 409 name taken, 503 registration closed.
++require __DIR__ . '/../src/common.php';
++
++if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') json_out(405, ['ok' => false, 'error' => 'method']);
++
++$action = is_string($_GET['action'] ?? null) ? $_GET['action'] : '';
++$in = read_json();
++
++switch ($action) {
++    case 'register': register($in); break;
++    case 'login':    login($in);    break;
++    case 'check':    check($in);    break;
++    case 'logout':   logout($in);   break;
++    case 'libkey':   libkey($in);   break;
++    default:         json_out(404, ['ok' => false, 'error' => 'unknown action']);
++}
++
++function register(array $in): void {
++    $passphrase = trim(str_field($in, 'passphrase'));  // one of the passphrases the admin has enabled
++    $user = str_field($in, 'username');
++    $pw = str_field($in, 'password');
++    if (!valid_username($user)) json_out(400, ['ok' => false, 'error' => 'bad username']);
++    if (!valid_password($pw)) json_out(400, ['ok' => false, 'error' => 'bad password']);
++
++    $open = (int)db()->query('SELECT COUNT(*) AS n FROM passphrases WHERE enabled = 1')->fetch()['n'];
++    if ($open === 0) json_out(503, ['ok' => false, 'error' => 'registration closed']);
++    $st = db()->prepare('SELECT id FROM passphrases WHERE phrase = ? AND enabled = 1');  // (exact match: utf8mb4_bin)
++    $st->execute([$passphrase]);
++    $pp = $st->fetch();
++    if (!$pp) {
++        usleep(800000);  // slows guessing of the passphrase
++        json_out(401, ['ok' => false, 'error' => 'wrong passphrase']);
++    }
++
++    try {
++        db()->prepare('INSERT INTO users (username, pass_hash, disabled, created_at, passphrase_id) VALUES (?, ?, 0, ?, ?)')
++            ->execute([$user, password_hash($pw, PASSWORD_DEFAULT), now_utc(), (int)$pp['id']]);
++    } catch (PDOException $e) {
++        if ($e->getCode() === '23000') json_out(409, ['ok' => false, 'error' => 'name taken']);
++        throw $e;
++    }
++    json_out(200, ['ok' => true]);
++}
++
++function login(array $in): void {
++    $user = str_field($in, 'username');
++    $pw = str_field($in, 'password');
++    $device = str_field($in, 'device_id');
++    if (!valid_username($user) || !valid_password($pw) || !valid_device($device)) {
++        json_out(400, ['ok' => false, 'error' => 'bad input']);
++    }
++
++    $st = db()->prepare('SELECT id, username, pass_hash, disabled FROM users WHERE username = ?');
++    $st->execute([$user]);
++    $u = $st->fetch();
++    // (the same check whether or not the name exists)
++    $hash = $u ? $u['pass_hash'] : '$2y$10$abcdefghijklmnopqrstuuO8fYWzwGJfdpvLOYfLSHyYVsU1xaHyK';
++    if (!password_verify($pw, $hash) || !$u) {
++        usleep(800000);
++        json_out(401, ['ok' => false, 'error' => 'wrong login']);
++    }
++    if ((int)$u['disabled'] === 1) json_out(403, ['ok' => false, 'error' => 'disabled']);
++
++    $max = (int)cfg()['max_devices'];
++    $pdo = db();
++    $pdo->beginTransaction();
++    try {
++        $st = $pdo->prepare('SELECT id FROM devices WHERE user_id = ? AND device_id = ? FOR UPDATE');
++        $st->execute([$u['id'], $device]);
++        $dev = $st->fetch();
++        if (!$dev) {
++            $cnt = $pdo->prepare('SELECT COUNT(*) AS n FROM devices WHERE user_id = ? FOR UPDATE');
++            $cnt->execute([$u['id']]);
++            if ((int)$cnt->fetch()['n'] >= $max) {
++                $pdo->rollBack();
++                json_out(403, ['ok' => false, 'error' => 'device limit']);
++            }
++            $pdo->prepare('INSERT INTO devices (user_id, device_id, created_at) VALUES (?, ?, ?)')
++                ->execute([$u['id'], $device, now_utc()]);
++            $dev_id = (int)$pdo->lastInsertId();
++        } else {
++            $dev_id = (int)$dev['id'];
++        }
++        // one token per device; a new login on the same device replaces the old token
++        $token = bin2hex(random_bytes(32));
++        $expires = gmdate('Y-m-d H:i:s', time() + 86400 * (int)cfg()['token_days']);
++        $pdo->prepare('UPDATE devices SET token_hash = ?, token_expires = ?, last_seen = ? WHERE id = ?')
++            ->execute([sha($token), $expires, now_utc(), $dev_id]);
++        $pdo->commit();
++    } catch (Throwable $e) {
++        if ($pdo->inTransaction()) $pdo->rollBack();
++        throw $e;
++    }
++    json_out(200, ['ok' => true, 'token' => $token, 'username' => $u['username']]);
++}
++
++// Called at every launch while online. Failure sends the app back to the login page.
++function check(array $in): void {
++    session_or_exit($in);
++    json_out(200, ['ok' => true]);
++}
++
++// The session (device id + token) must be valid, the account enabled and the token not expired; otherwise this
++// answers with the error and stops. Returns the device row id.
++function session_or_exit(array $in): int {
++    $device = str_field($in, 'device_id');
++    $token = str_field($in, 'token');
++    if (!valid_device($device) || strlen($token) !== 64) json_out(401, ['ok' => false, 'error' => 'no session']);
++
++    $st = db()->prepare(
++        'SELECT d.id, u.disabled, d.token_expires FROM devices d JOIN users u ON u.id = d.user_id
++         WHERE d.device_id = ? AND d.token_hash = ?'
++    );
++    $st->execute([$device, sha($token)]);
++    $r = $st->fetch();
++    if (!$r) json_out(401, ['ok' => false, 'error' => 'no session']);
++    if ((int)$r['disabled'] === 1) json_out(403, ['ok' => false, 'error' => 'disabled']);
++    if ($r['token_expires'] === null || $r['token_expires'] < now_utc()) json_out(401, ['ok' => false, 'error' => 'expired']);
++
++    db()->prepare('UPDATE devices SET last_seen = ? WHERE id = ?')->execute([now_utc(), $r['id']]);
++    return (int)$r['id'];
++}
++
++// The key that decrypts the game's native library in the app (B: the library is encrypted at build time, and the app
++// gets the key only with a valid session, at launch, in memory). Set cfg 'lib_key' (64 hex characters): the same
++// value as the build's ANDROID_LIB_KEY secret.
++function libkey(array $in): void {
++    session_or_exit($in);
++    $key = (string)(cfg()['lib_key'] ?? '');
++    if (!preg_match('/^[0-9a-f]{64}$/i', $key)) json_out(503, ['ok' => false, 'error' => 'lib key not configured']);
++    json_out(200, ['ok' => true, 'key' => strtolower($key)]);
++}
++
++function logout(array $in): void {
++    $device = str_field($in, 'device_id');
++    $token = str_field($in, 'token');
++    if (valid_device($device) && strlen($token) === 64) {
++        db()->prepare('UPDATE devices SET token_hash = NULL, token_expires = NULL WHERE device_id = ? AND token_hash = ?')
++            ->execute([$device, sha($token)]);
++    }
++    json_out(200, ['ok' => true]);
++}
+diff --git a/server/schema.sql b/server/schema.sql
+new file mode 100644
+index 0000000..b0a0365
+--- /dev/null
++++ b/server/schema.sql
+@@ -0,0 +1,49 @@
++-- Account database (MySQL 8.0). Import it into an empty database made in the BT panel (utf8mb4).
++-- A database made before passphrases existed: run server/migrate-passphrases.sql instead (once).
++
++CREATE TABLE IF NOT EXISTS admins (
++  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
++  username VARCHAR(20) NOT NULL,
++  pass_hash VARCHAR(255) NOT NULL,
++  created_at DATETIME NOT NULL,
++  UNIQUE KEY uq_admin (username)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
++
++-- registration passphrases: several can be enabled at once; the phrase is kept as typed (the admin page shows it)
++CREATE TABLE IF NOT EXISTS passphrases (
++  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
++  phrase VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
++  enabled TINYINT(1) NOT NULL DEFAULT 1,
++  created_at DATETIME NOT NULL,
++  UNIQUE KEY uq_phrase (phrase)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
++
++CREATE TABLE IF NOT EXISTS users (
++  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
++  username VARCHAR(20) NOT NULL,
++  pass_hash VARCHAR(255) NOT NULL,
++  disabled TINYINT(1) NOT NULL DEFAULT 0,
++  passphrase_id INT UNSIGNED NULL,
++  created_at DATETIME NOT NULL,
++  UNIQUE KEY uq_username (username),
++  CONSTRAINT fk_users_pass FOREIGN KEY (passphrase_id) REFERENCES passphrases (id) ON DELETE SET NULL
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
++
++-- one row per (account, device); token_hash is the SHA-256 of the device's current token (never the token itself)
++CREATE TABLE IF NOT EXISTS devices (
++  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
++  user_id INT UNSIGNED NOT NULL,
++  device_id VARCHAR(64) NOT NULL,
++  token_hash CHAR(64) NULL,
++  token_expires DATETIME NULL,
++  last_seen DATETIME NULL,
++  created_at DATETIME NOT NULL,
++  UNIQUE KEY uq_user_device (user_id, device_id),
++  KEY ix_token (token_hash),
++  CONSTRAINT fk_devices_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
++
++CREATE TABLE IF NOT EXISTS settings (
++  k VARCHAR(32) NOT NULL PRIMARY KEY,
++  v VARCHAR(255) NOT NULL
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+diff --git a/server/src/common.php b/server/src/common.php
+new file mode 100644
+index 0000000..9be6309
+--- /dev/null
++++ b/server/src/common.php
+@@ -0,0 +1,77 @@
++<?php
++// Shared helpers for the account server (PHP 8.0+, MySQL 8.0). Not web-visible: the web root is server/public/.
++declare(strict_types=1);
++date_default_timezone_set('UTC');
++
++function cfg(): array {
++    static $c = null;
++    if ($c === null) {
++        $f = __DIR__ . '/../config.php';  // the real config, next to server/ and never in Git (see config.example.php)
++        if (!is_file($f)) {
++            http_response_code(500);
++            header('Content-Type: text/plain; charset=utf-8');
++            exit('server not configured');
++        }
++        $c = require $f;
++        // (a config.php without 'return [ ... ];' makes require() give 1: say what to fix, not a TypeError)
++        if (!is_array($c) || !isset($c['db'])) {
++            http_response_code(500);
++            header('Content-Type: text/plain; charset=utf-8');
++            exit("server config error: config.php must start with <?php and end with: return [ ... ]; (see DEPLOY.md section 4)");
++        }
++    }
++    return $c;
++}
++
++function db(): PDO {
++    static $pdo = null;
++    if ($pdo === null) {
++        $d = cfg()['db'];
++        $pdo = new PDO(
++            "mysql:host={$d['host']};dbname={$d['name']};charset=utf8mb4",
++            $d['user'],
++            $d['pass'],
++            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => false]
++        );
++    }
++    return $pdo;
++}
++
++function json_out(int $code, array $body): void {
++    http_response_code($code);
++    header('Content-Type: application/json; charset=utf-8');
++    header('Cache-Control: no-store');
++    echo json_encode($body, JSON_UNESCAPED_UNICODE);
++    exit;
++}
++
++// The request body: a JSON object of at most 4 KB (anything bigger is not a login).
++function read_json(): array {
++    $raw = file_get_contents('php://input', false, null, 0, 4097);
++    if ($raw === false || strlen($raw) > 4096) return [];
++    $d = json_decode($raw, true);
++    return is_array($d) ? $d : [];
++}
++
++function str_field(array $in, string $key): string {
++    return isset($in[$key]) && is_string($in[$key]) ? $in[$key] : '';
++}
++
++function now_utc(): string { return gmdate('Y-m-d H:i:s'); }
++
++function sha(string $s): string { return hash('sha256', $s); }
++
++// Usernames: 3-20 letters, digits or underscore.
++function valid_username(string $u): bool { return preg_match('/^[A-Za-z0-9_]{3,20}$/', $u) === 1; }
++
++// Device ids come from the app (Android ID + random UUID): 16-64 safe characters.
++function valid_device(string $d): bool { return preg_match('/^[A-Za-z0-9_-]{16,64}$/', $d) === 1; }
++
++// A password: 6-72 bytes (bcrypt reads at most 72).
++function valid_password(string $p): bool { return strlen($p) >= 6 && strlen($p) <= 72; }
++
++// A registration passphrase: 8-64 characters (Chinese characters count as one).
++function valid_passphrase(string $p): bool {
++    $n = function_exists('mb_strlen') ? mb_strlen($p, 'UTF-8') : strlen($p);
++    return $n >= 8 && $n <= 64;
++}
