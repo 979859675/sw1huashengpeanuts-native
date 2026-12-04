@@ -9,6 +9,8 @@
 #include "../../host/plat/plat.h"
 #include <sys/mman.h>
 #include <unistd.h>
+extern int dm_guest_stop_all(uint64_t timeout_ns);
+extern void dm_guest_resume_all(void);
 #endif
 
 #include <inttypes.h>
