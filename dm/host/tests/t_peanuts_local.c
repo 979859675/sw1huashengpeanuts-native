@@ -78,10 +78,22 @@ int main(void) {
     for (int i = 0; i < 3; i++) R(H);
     CHECK(H->info_gen == gen && H->info_seen == seen && seen != gen, "reading the room does not mark the NetworkInfo as read by the game (a held ACCEPT stays held)");
 
+    uint8_t info_buf[0x480], upd[64], zeros[64] = {0};
+    memset(upd, 0xCC, sizeof upd);
+    CHECK(coop_ldn_network_info_ex(H, NULL, upd, 8) == COOP_LDN_INVALID_ARGUMENT && coop_ldn_network_info_ex(H, info_buf, NULL, 8) == COOP_LDN_INVALID_ARGUMENT &&
+          coop_ldn_network_info_ex(H, info_buf, upd, 0) == COOP_LDN_INVALID_ARGUMENT, "GetNetworkInfo(ex): invalid args refused");
+    assert(coop_ldn_set_advertise(H, "adv", 3) == 0);
+    CHECK(coop_ldn_network_info_ex(H, info_buf, upd, 8) == 0 && upd[0] == 1 && !memcmp(upd + 1, zeros, 63), "GetNetworkInfo(ex): host node 0 Connect after CreateNetwork + SetAdvertiseData");
+    CHECK(coop_ldn_network_info_ex(H, info_buf, upd, 8) == 0 && !memcmp(upd, zeros, 64), "GetNetworkInfo(ex): second poll clears updates");
+
     assert(coop_ldn_initialize(S) == 0 && coop_ldn_open_station(S) == 0);
+    CHECK(coop_ldn_network_info_ex(S, info_buf, upd, 8) == COOP_LDN_INVALID_STATE, "GetNetworkInfo(ex): invalid state before Connect");
     static uint8_t found_info[0x480 * 2]; int found = 0; uint8_t filter[0x60] = {0};
     CHECK(coop_ldn_scan(S, found_info, &found, 2, filter, 0) == 0 && found == 1, "the station finds the host");
     CHECK(coop_ldn_connect(S, found_info, sec, us, 1, 0) == 0 && coop_ldn_state(S) == COOP_LS_STATION_CONNECTED, "the station joins");
+    CHECK(coop_ldn_network_info_ex(H, info_buf, upd, 8) == 0 && upd[0] == 0 && upd[8] == 1 && !memcmp(upd + 9, zeros, 55), "GetNetworkInfo(ex): host sees node 1 Connect");
+    CHECK(coop_ldn_network_info_ex(S, info_buf, upd, 8) == 0 && upd[0] == 1 && upd[8] == 1 && !memcmp(upd + 16, zeros, 48), "GetNetworkInfo(ex): station sees host and self Connect");
+    CHECK(coop_ldn_network_info_ex(S, info_buf, upd, 8) == 0 && !memcmp(upd, zeros, 64), "GetNetworkInfo(ex): station second poll is zero");
     coop_ldn_ipv4(S, &ips, &mask);
     R(H); snprintf(line, sizeof line, "node=1\t169.254.%u.2\tStation", ips >> 8 & 0xFF);
     CHECK(has("count=2") && has(line), "the host lists the station");
@@ -97,6 +109,7 @@ int main(void) {
     for (int i = 0; i < 50 && coop_ldn_state(S) == COOP_LS_STATION_CONNECTED; i++) usleep(100000);
     R(S); CHECK(!strcmp(room, "v=1\nrole=station\nphase=left\nreason=5\nport=0\nmax=0\ncount=0\nself=-1\n"), "the station left, rejected (reason 5)");
     R(H); CHECK(has("count=1") && !strstr(room, "node=1"), "the host's room without it");
+    CHECK(coop_ldn_network_info_ex(H, info_buf, upd, 8) == 0 && upd[0] == 0 && upd[8] == 2 && !memcmp(upd + 9, zeros, 55), "GetNetworkInfo(ex): host sees node 1 Disconnect after kick");
 
     // A private network (a session the station knows in advance) and the accept filter
     uint8_t sp[32]; for (int i = 0; i < 32; i++) sp[i] = (uint8_t)(0xA0 + i);   // SecurityParameter: 16 bytes data, 16 bytes session id
@@ -184,10 +197,20 @@ int main(void) {
 
     coop_ldn_disconnect(S);
     for (int i = 0; i < 30 && strstr(R(H), "count=2"); i++) usleep(100000);
+    assert(coop_ldn_network_info_ex(H, info_buf, upd, 8) == 0);   // consume node 1's Connect/Disconnect from the private network check above
     assert(coop_ldn_set_accept_policy(H, 2) == 0);   // BlackList: the station's device is in the filter already
     CHECK(coop_ldn_connect_private(S, netcfg, sec, sp, us, 1, 0) == COOP_LDN_CONNECT_REJECTED, "BlackList with the station: refused");
+    CHECK(coop_ldn_clear_accept_filter(H) == 0 && coop_ldn_connect_private(S, netcfg, sec, sp, us, 1, 0) == 0, "ClearAcceptFilter clears BlackList so station can rejoin");
+    coop_ldn_disconnect(S);
+    for (int i = 0; i < 30 && strstr(R(H), "count=2"); i++) usleep(100000);
+    CHECK(coop_ldn_connect_private(S, netcfg, sec, sp, us, 1, 0) == 0, "station rejoins slot 1 before host polls");
+    CHECK(coop_ldn_network_info_ex(H, info_buf, upd, 8) == 0 && upd[8] == 3, "GetNetworkInfo(ex): host sees Disconnect | Connect (3) when node leaves and rejoins before poll");
+    CHECK(coop_ldn_set_wireless_controller_restriction(H, 1) == 0 && coop_ldn_set_wireless_controller_restriction(H, 2) == COOP_LDN_INVALID_ARGUMENT,
+          "SetWirelessControllerRestriction accepts valid values and rejects invalid ones");
 
     coop_ldn_finalize(S); coop_ldn_finalize(H);
+    CHECK(coop_ldn_set_wireless_controller_restriction(H, 0) == COOP_LDN_INVALID_STATE && coop_ldn_clear_accept_filter(H) == COOP_LDN_INVALID_STATE,
+          "ClearAcceptFilter and SetWirelessControllerRestriction require active state");
     coop_destroy(S); coop_destroy(H);
     printf("Peanuts Local room: %d checks, %d failed\n", checks, failures);
     return failures != 0;

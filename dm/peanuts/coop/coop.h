@@ -140,6 +140,9 @@ uint32_t coop_ldn_connect(coop_node *n, const void *info, const void *sec, const
 uint32_t coop_ldn_connect_private(coop_node *n, const void *netcfg, const void *sec, const void *secparam, const void *user, int version, int option);
 uint32_t coop_ldn_disconnect(coop_node *n);
 uint32_t coop_ldn_network_info(coop_node *n, void *out);
+// 3-arg GetNetworkInfo(NetworkInfo*, NodeLatestUpdate*, int): NodeLatestUpdate is 8 bytes per slot (stateChange: 1 Connect, 2 Disconnect,
+// 3 Connect | Disconnect; 7 reserved zero bytes). Writes up to min(count, 8) entries and consumes their pending state changes
+uint32_t coop_ldn_network_info_ex(coop_node *n, void *out, void *updates, int count);
 uint32_t coop_ldn_ipv4(coop_node *n, uint32_t *ip, uint32_t *mask);
 uint32_t coop_ldn_network_config(coop_node *n, void *out);
 uint32_t coop_ldn_security_parameter(coop_node *n, void *out);
@@ -147,9 +150,11 @@ int coop_ldn_disconnect_reason(coop_node *n);
 uint32_t coop_ldn_set_accept_policy(coop_node *n, int policy);
 uint32_t coop_ldn_reject(coop_node *n, uint32_t ip);
 // AddAcceptFilterEntry: a station's MAC (6 bytes) for the BlackList (2) and WhiteList (3) policies; a device is matched by the MAC's first 4 bytes,
-// which name the device in every network (node_mac). Up to COOP_FILTER_MAX entries; cleared at OpenAccessPoint
+// which name the device in every network (node_mac). Up to COOP_FILTER_MAX entries; cleared at OpenAccessPoint or ClearAcceptFilter
 #define COOP_FILTER_MAX 32
 uint32_t coop_ldn_add_accept_filter(coop_node *n, const uint8_t mac[6]);
+uint32_t coop_ldn_clear_accept_filter(coop_node *n);
+uint32_t coop_ldn_set_wireless_controller_restriction(coop_node *n, int restriction);
 
 // ---------- nn::socket on the virtual network. FreeBSD values throughout (Horizon's); results are >= 0 or -errno. Sockaddrs are BSD sockaddr_in
 // (len, family, port and address in network order). Only AF_INET datagram sockets made while the LDN is initialized are virtual: coop_vnet_socket

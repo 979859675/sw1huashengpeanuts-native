@@ -57,6 +57,10 @@ HLE_FORCE("_ZN2nn3ldn14ConnectPrivateERKNS0_13NetworkConfigERKNS0_14SecurityConf
           Result, h_ldn_ConnectP, const void *a, const void *b, const void *c, const void *d, int v, int o) { LDN_N; int64_t r_ = cn ? (int64_t)coop_ldn_connect_private(cn, a, b, c, d, v, o) : (int64_t)(RES_FAIL); dm_coop_trace(__func__, r_); return r_; }
 // PEANUTS end
 HLE_FORCE("_ZN2nn3ldn14GetNetworkInfoEPNS0_11NetworkInfoE", "local wireless: the co-op module's, else cut", Result, h_ldn_NetInfo, void *o) { LDN_N; int64_t r_ = cn ? (int64_t)coop_ldn_network_info(cn, o) : (int64_t)(RES_FAIL); dm_coop_trace(__func__, r_); return r_; }
+// PEANUTS begin: 3-arg GetNetworkInfo(NetworkInfo*, NodeLatestUpdate*, int) — DRAGON BALL: Sparking! ZERO and other SDK titles call this overload after CreateNetwork/SetAdvertiseData
+HLE_FORCE("_ZN2nn3ldn14GetNetworkInfoEPNS0_11NetworkInfoEPNS0_16NodeLatestUpdateEi", "local wireless: the co-op module's (with NodeLatestUpdate), else cut", Result, h_ldn_NetInfoUpd, void *o, void *u, int c) {
+    LDN_N; int64_t r_ = cn ? (int64_t)coop_ldn_network_info_ex(cn, o, u, c) : (int64_t)(RES_FAIL); dm_coop_trace(__func__, r_); return r_; }
+// PEANUTS end
 HLE_FORCE("_ZN2nn3ldn14GetIpv4AddressEPNS0_11Ipv4AddressEPNS0_10SubnetMaskE", "local wireless: the co-op module's, else cut", Result, h_ldn_Ip, uint32_t *a, uint32_t *m) {
     LDN_N; if (cn) return coop_ldn_ipv4(cn, a, m); if (a) *a = 0; if (m) *m = 0; return RES_FAIL; }
 HLE_FORCE("_ZN2nn3ldn20GetSecurityParameterEPNS0_17SecurityParameterE", "local wireless: the co-op module's, else cut", Result, h_ldn_SecPrm, void *o) { LDN_N; int64_t r_ = cn ? (int64_t)coop_ldn_security_parameter(cn, o) : (int64_t)(RES_FAIL); dm_coop_trace(__func__, r_); return r_; }
@@ -66,6 +70,10 @@ HLE_FORCE("_ZN2nn3ldn19GetDisconnectReasonEv", "local wireless: the co-op module
 HLE_FORCE("_ZN2nn3ldn20AddAcceptFilterEntryENS0_10MacAddressE", "local wireless: the co-op module's accept filter, else cut", Result, h_ldn_Filter, uint64_t mac) {
     LDN_N; uint8_t m[6]; for (int i = 0; i < 6; i++) m[i] = (uint8_t)(mac >> (8 * i));
     int64_t r_ = cn ? (int64_t)coop_ldn_add_accept_filter(cn, m) : (int64_t)(RES_FAIL); dm_coop_trace(__func__, r_); return r_; }
+HLE_FORCE("_ZN2nn3ldn17ClearAcceptFilterEv", "local wireless: the co-op module's accept filter clear, else cut", Result, h_ldn_ClearFilter, void) {
+    LDN_N; int64_t r_ = cn ? (int64_t)coop_ldn_clear_accept_filter(cn) : (int64_t)(RES_FAIL); dm_coop_trace(__func__, r_); return r_; }
+HLE_FORCE("_ZN2nn3ldn32SetWirelessControllerRestrictionENS0_29WirelessControllerRestrictionE", "local wireless: no-op once initialized, else cut", Result, h_ldn_CtrlRestr, int r) {
+    LDN_N; int64_t r_ = cn ? (int64_t)coop_ldn_set_wireless_controller_restriction(cn, r) : (int64_t)(RES_FAIL); dm_coop_trace(__func__, r_); return r_; }
 // PEANUTS end
 HLE_FORCE("_ZN2nn3ldn22SetStationAcceptPolicyENS0_12AcceptPolicyE", "local wireless: the co-op module's, else cut", Result, h_ldn_Policy, int p) { LDN_N; int64_t r_ = cn ? (int64_t)coop_ldn_set_accept_policy(cn, p) : (int64_t)(RES_FAIL); dm_coop_trace(__func__, r_); return r_; }
 HLE_FORCE("_ZN2nn3ldn6RejectENS0_11Ipv4AddressE", "local wireless: the co-op module's, else cut", Result, h_ldn_Reject, uint32_t a) { LDN_N; int64_t r_ = cn ? (int64_t)coop_ldn_reject(cn, a) : (int64_t)(RES_FAIL); dm_coop_trace(__func__, r_); return r_; }

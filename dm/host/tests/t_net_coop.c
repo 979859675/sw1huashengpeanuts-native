@@ -67,6 +67,9 @@ int main(int argc, char **argv) {
         CHECK(plain_h_fr_GetPHKey(key, uid, 1) == RES_FAIL && plain_h_fr_AddPlayHistory(key, NULL, NULL) == RES_FAIL &&
               plain_h_fr_PlayHist2(uid, key, NULL, NULL) == RES_FAIL, "no node: the play history key and AddPlayHistory fail as before");
         // PEANUTS(upstream-candidate) end
+        uint8_t ni[0x480], upd[64];
+        CHECK(plain_h_ldn_NetInfoUpd(ni, upd, 8) == RES_FAIL && plain_h_ldn_ClearFilter() == RES_FAIL && plain_h_ldn_CtrlRestr(1) == RES_FAIL,
+              "no node: 3-arg GetNetworkInfo, ClearAcceptFilter and SetWirelessControllerRestriction fail as before");
     } else {
         CHECK(n != NULL, "valid opt-in creates node");
         if (!n) return 1;
@@ -145,7 +148,12 @@ int main(int argc, char **argv) {
             CHECK(all, "not exactly 16 hex digits: no mods");
             unsetenv("DM_COOP_MODS");
         }   // PEANUTS(upstream-candidate) end
-        h_sk_Close(v); h_sk_Close(e); coop_ldn_finalize(n);
+        h_sk_Close(v); h_sk_Close(e);
+        uint8_t ni[0x480], upd[64];
+        CHECK(plain_h_ldn_CtrlRestr(1) == 0 && plain_h_ldn_CtrlRestr(9) == COOP_LDN_INVALID_ARGUMENT &&
+              plain_h_ldn_ClearFilter() == COOP_LDN_INVALID_STATE && plain_h_ldn_NetInfoUpd(ni, upd, 8) == COOP_LDN_INVALID_STATE,
+              "with initialized node: controller restriction succeeds, ClearAcceptFilter and 3-arg GetNetworkInfo report invalid state until AP/network");
+        coop_ldn_finalize(n);
     }
     printf("co-op host (%s): %d checks, %d failed\n", mode, checks, failures);
     return failures != 0;
