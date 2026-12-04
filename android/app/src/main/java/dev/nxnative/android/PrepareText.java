@@ -18,12 +18,37 @@ public final class PrepareText {
 
     static final String XLATE_MISMATCH_TEXT = "当前应用版本的着色器编译器与其他组件不匹配，重试无法解决此问题。请安装最新版本应用，或分享构建日志以反馈问题。";
 
+    /** What a failure the app cannot name asks of the player: the card keeps the tool's own words for Details and the build log */
     static final String RETRY_SHARE = "请点击“重试”。若仍失败，请分享构建日志以反馈问题。";
+
+    static final String ID_PROFILE_KEY = "build-profile-key", ID_TOOL_BUG = "build-tool-bug", ID_READ = "build-read-error", ID_EXCEPTION = "build-tool-error",
+            ID_XLATE = "build-xlate-mismatch", ID_DAMAGED = "build-file-damaged", ID_MEMORY = "build-memory", ID_SPACE = "build-storage-full",
+            ID_SHADERS_FAILED = "build-shaders-failed", ID_SHADERS_ABSENT = "build-shaders-absent", ID_KILLED = "build-killed", ID_STOPPED = "build-tool-stopped",
+            ID_APP = "build-app-error", ID_KILLED_AGAIN = "build-killed-repeatedly";
+
+    static final Pattern PROFILE_KEY = Pattern.compile("KeyError: '[^']*game\\.tsv has no key (\\w+)'");
+    static final Pattern BUG_EXCEPTION = Pattern.compile("^(KeyError|TypeError|AttributeError|AssertionError|NameError|UnboundLocalError|ZeroDivisionError"
+            + "|NotImplementedError|RecursionError|SyntaxError|LookupError)\\b");
+    static final Pattern READ_EXCEPTION = Pattern.compile("^(OSError|IOError|EOFError|FileNotFoundError|PermissionError|IsADirectoryError|UnicodeDecodeError|BlockingIOError)\\b");
+    private static final Pattern REPO_COPY = Pattern.compile("/data/(?:data|user/\\d+)/[\\w.]+/files/pack/[0-9a-f]+/repo/");
+
+    /** 详情开头的技术行：id、步骤、退出码与工具原因（缩短应用内部的仓库副本路径） */
+    static String tech(String id, String step, int code, String red) {
+        return id + ": " + step + ", code " + code + (red.isEmpty() ? "" : ", " + REPO_COPY.matcher(red).replaceAll(""));
+    }
+
+    private static Failure coded(String id, String step, int code, String red, Failure f) {
+        Failure c = new Failure(f.text, tech(id, step, code, red) + "\n" + f.detail, f.fix, f.cause, f.lacks, f.of);
+        c.id = id;
+        return c;
+    }
 
     static final class Failure {
         final String text, detail, fix;
         final String cause;
         final long lacks, of;
+        /** The error's stable id (ID_*, "build-..."; job.json's error_id, the first word of Details), or "" for a failure that has none yet */
+        String id = "";
 
         Failure(String text, String detail, String fix, String cause, long lacks, long of) {
             this.text = text; this.detail = detail == null ? "" : detail; this.fix = fix; this.cause = cause; this.lacks = lacks; this.of = of;
@@ -49,23 +74,32 @@ public final class PrepareText {
         String detail = step + "结束，退出码：" + code + "。" + (red.isEmpty() ? "" : "\n最后错误：" + red) + (log == null ? "" : "\n日志：" + log);
         String what = step + "已中止。";
         if (red.startsWith(XLATE_MISMATCH))
-            return new Failure(what + XLATE_MISMATCH_TEXT, detail, FIX_UPDATE);
+            return coded(ID_XLATE, step, code, red, new Failure(what + XLATE_MISMATCH_TEXT, detail, FIX_UPDATE));
         if (red.contains(DAMAGED))
-            return new Failure(what + "游戏文件已损坏：" + shown(red.substring(0, red.indexOf(DAMAGED))) + "。请重新拷贝或提取游戏文件后再次导入。",
-                    detail, FIX_NONE, CAUSE_DAMAGED, 0, 0);
+            return coded(ID_DAMAGED, step, code, red, new Failure(what + "游戏文件已损坏：" + shown(red.substring(0, red.indexOf(DAMAGED))) + "。请重新拷贝或提取游戏文件后再次导入。",
+                    detail, FIX_NONE, CAUSE_DAMAGED, 0, 0));
         if (red.contains("MemoryError") || red.contains("out of memory") || code == 137)
-            return new Failure(what + "设备内存不足。请关闭其他后台应用后点击“重试”。", detail, FIX_RETRY);
+            return coded(ID_MEMORY, step, code, red, new Failure(what + "设备内存不足。请关闭其他后台应用后点击“重试”。", detail, FIX_RETRY));
         if (red.contains("No space left") || red.contains("ENOSPC"))
-            return new Failure(what + "设备存储空间已满。请清理部分空间后点击“重试”。", detail, FIX_RETRY);
+            return coded(ID_SPACE, step, code, red, new Failure(what + "设备存储空间已满。请清理部分空间后点击“重试”。", detail, FIX_RETRY));
         if (red.contains("did not build: no library written"))
-            return new Failure(what + "部分着色器编译失败。点击“仍要构建”可跳过这些着色器继续完成，但部分特效可能无法显示。", detail, FIX_ANYWAY);
+            return coded(ID_SHADERS_FAILED, step, code, red, new Failure(what + "部分着色器编译失败。点击“仍要构建”可跳过这些着色器继续完成，但部分特效可能无法显示。", detail, FIX_ANYWAY));
         if (red.contains("are not in the package"))
-            return new Failure(what + "游戏文件中缺少当前游戏版本所需的着色器。如果你已重新提取游戏文件，请点击“重试”。", detail, FIX_RETRY);
+            return coded(ID_SHADERS_ABSENT, step, code, red, new Failure(what + "游戏文件中缺少当前游戏版本所需的着色器。如果你已重新提取游戏文件，请点击“重试”。", detail, FIX_RETRY));
         if (red.contains("Killed") || code == -9)
-            return new Failure(what + "系统强制结束了此进程。请关闭其他后台应用后点击“重试”。", detail, FIX_RETRY);
+            return coded(ID_KILLED, step, code, red, new Failure(what + "系统强制结束了此进程。请关闭其他后台应用后点击“重试”。", detail, FIX_RETRY));
+        Matcher key = PROFILE_KEY.matcher(red);
+        if (key.find())
+            return coded(ID_PROFILE_KEY, step, code, red, new Failure(step + "已中止：当前应用版本对该游戏的配置缺少 \"" + key.group(1) + "\" 项，重试仍会在此停止。请前往“设置 › 更新”检查是否有新版本，或分享构建日志反馈。", detail, FIX_UPDATE));
+        Matcher bug = BUG_EXCEPTION.matcher(red);
+        if (bug.find())
+            return coded(ID_TOOL_BUG, step, code, red, new Failure(step + "因应用工具内部错误（" + bug.group(1) + "）而中止，重试仍会在此停止。请前往“设置 › 更新”检查是否有新版本，或分享构建日志反馈。", detail, FIX_UPDATE));
+        Matcher io = READ_EXCEPTION.matcher(red);
+        if (io.find())
+            return coded(ID_READ, step, code, red, new Failure(step + "已中止：无法读写文件（" + io.group(1) + "）。" + RETRY_SHARE, detail, FIX_RETRY));
         if (StopReason.EXCEPTION.matcher(red).matches() || red.contains("Traceback") || red.contains(".py:"))
-            return new Failure(step + "因意外异常而中止。" + RETRY_SHARE, detail, FIX_RETRY);
-        return new Failure(what + RETRY_SHARE, detail, FIX_RETRY);
+            return coded(ID_EXCEPTION, step, code, red, new Failure(step + "因意外异常而中止。" + RETRY_SHARE, detail, FIX_RETRY));
+        return coded(ID_STOPPED, step, code, red, new Failure(what + RETRY_SHARE, detail, FIX_RETRY));
     }
 
     static final class StopReason {
@@ -82,12 +116,17 @@ public final class PrepareText {
     }
 
     static Failure crashed(String step, String exception) {
-        return new Failure(step + "因应用内部错误而中止。" + RETRY_SHARE, exception, FIX_RETRY);
+        Failure f = new Failure(step + "因应用内部错误而中止。" + RETRY_SHARE, ID_APP + ": " + step + ", " + exception, FIX_RETRY);
+        f.id = ID_APP;
+        return f;
     }
 
     static Failure killed(String step, int times) {
-        return new Failure("在" + step + "期间系统已连续结束构建 " + times + " 次。请关闭其他应用后点击“重试”。",
-                "如系统因内存不足结束后台任务，请关闭其他应用后再重试。若仍持续中止，请分享构建日志反馈。", FIX_RETRY);
+        Failure f = new Failure("在" + step + "期间系统已连续结束构建 " + times + " 次。请关闭其他应用后点击“重试”。",
+                ID_KILLED_AGAIN + ": " + step + ", 系统连续中止 " + times + " 次\n"
+                + "如系统因内存不足结束后台任务，请关闭其他应用后再重试。若仍持续中止，请分享构建日志反馈。", FIX_RETRY);
+        f.id = ID_KILLED_AGAIN;
+        return f;
     }
 
     static Failure shadersDiffer(String name, String version, String detail) {

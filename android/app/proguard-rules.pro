@@ -88,6 +88,8 @@
 -keep class dev.nxnative.android.LinkPlay { *; }
 -keep class dev.nxnative.android.PadFocus { *; }
 -keep class dev.nxnative.android.Ui { *; }
+-keep class dev.nxnative.android.TotkSaveBridge { *; }
+-keep class dev.peanuts.saveedit.totk.** { *; }
 -keep class dev.nxnative.android.Ui$* { *; }
 -keep class dev.nxnative.android.Users { *; }
 -keep class dev.nxnative.android.Users$* { *; }

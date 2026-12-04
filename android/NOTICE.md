@@ -144,3 +144,9 @@ It lives under `dm/host/android/` so the Mac and iPhone builds do not include it
 from Recompia revision `75dae2f2ccdada74e6b8ba12ea7de30560a84221`, whose file carries `SPDX-License-Identifier: GPL-3.0-or-later`.
 The Android adaptation keeps the game's original aspect field and corrects its completed projection. The GPL implementation lives under
 `dm/host/android/` so the Mac and iPhone host builds do not include it; the MIT files retain their own license.
+
+The built-in *The Legend of Zelda: Tears of the Kingdom* save editor (`android/app/src/main/java/dev/peanuts/saveedit/totk/` and
+`android/app/src/peanuts/assets/totk/`) converts the data tables, Chinese localization strings, item icons, and save-format field hashes from Marc Robledo's
+[savegame-editors](https://github.com/marcrobledo/savegame-editors) (`zelda-totk`), licensed under the MIT License (Copyright (c) 2017–2023 Marc Robledo,
+permission notice in [LICENSE](../LICENSE)): no JavaScript from that repository is shipped, and its save schema and icon assets were re-expressed in Java and
+indexed WebP via `peanuts/scripts/totk_assets.py`. Thanks to Marc Robledo and contributors. <!-- PEANUTS -->

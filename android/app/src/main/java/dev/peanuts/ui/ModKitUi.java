@@ -55,7 +55,7 @@ public final class ModKitUi {
         } else if (r == null) {
             for (ModKits.Mod k : ModKits.mods(c, id)) {
                 boolean raw = k.is(m.dir);
-                if (!raw && (m.hasCode() || !k.name.equals(m.name))) continue;
+                if (!raw && (m.hasCode() || !PortInstall.named(m.name, k.name))) continue;
                 s.port = k.port;
                 if (raw) s.raw = k; else s.old = k;
                 s.update = ModKits.newest(c, id, k.port, false);
@@ -83,7 +83,7 @@ public final class ModKitUi {
         if (s.raw != null || s.old != null) {
             if (s.update == null) return row.make("其模组套件需要更新版本的 Peanuts Native。", null);
             return shut(chip(a, row.make(s.raw != null ? "该模组适配游戏其他版本。使用版本 " + s.update.version + " 转换后即可运行，无需重新添加。"
-                    : "添加时尚未支持模组套件。请重新添加一次安装包以获取版本 " + s.update.version + " 及后续更新。",
+                    : "转换时未携带模组套件记录。请重新添加一次模组原始安装包，以获取版本 " + s.update.version + " 及后续更新。",
                     Haptics.on(Haptics.Word.TICK, v -> { if (s.raw != null) act.convert(s.raw); else act.again(s.old); })), s.raw != null ? "转换" : "重新添加"), enabled);
         }
         View.OnClickListener tap = Haptics.on(Haptics.Word.TICK, v -> whatsNew(a, id, m.name, s, act::change));

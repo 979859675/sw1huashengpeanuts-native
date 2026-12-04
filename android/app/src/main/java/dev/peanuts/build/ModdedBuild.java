@@ -252,7 +252,8 @@ public final class ModdedBuild {
             boolean added = name.equals("subsdk9") && (profileModules == null || !profileModules.contains(name));
             if (!added && !containsExlaunchMarker(new File(mod.exefs(), name))) continue;
             out.add(name + "（来自 " + mod.name + "）疑似 exlaunch 风格钩子模块，它会在游戏运行时修改代码。"
-                    + "如果修改命中了应用重写后的代码位置则不会生效，且游戏日志中会记录该位置。\n"
+                    + "如果修改命中了应用重写后的代码位置则不会生效，且游戏日志中会记录该位置。"
+                    + "可通过“分享日志”查看其是否实际运行：每处修改都会输出一行 \"hooks:\" 日志；若无此日志，则游戏启动时未加载该模块。\n"
                     + "技术说明：宿主机为模块提供了可写的内存映射（基于 memfd 的 svcMapProcessMemory）；命中 main.changed.tsv 列表中字词的钩子将输出 [RED] hooks 日志，跨越该位置的远距离钩子会被写回（dm/host/hle_hooks.c）。");
         }
         return out.isEmpty() ? null : String.join("\n\n", out);

@@ -91,6 +91,15 @@ public final class Library {
     private static boolean catalogFetched, everScanned;
     /** Whether this process scanned the folders once: before that the library has no game that is not in upstream's list (PackImportUi waits for it) */
     static boolean scannedOnce() { return everScanned; }
+    /** Home asks for All files access (MainActivity.onResumeViews: none, and a game outside the app's storage or no game yet): accessRow over the tabs */
+    private static boolean accessNeeded;
+
+    /** MainActivity.onResumeViews, while Home shows: whether Home asks for All files access; a change draws Home again */
+    public static void accessNeeded(Activity a, boolean need) {
+        if (need == accessNeeded) return;
+        accessNeeded = need;
+        if (current != null && current.a == a && current.box != null) { current.shown = null; current.render(); }
+    }
     // icons, listed and canon are shared by the main thread and the scan threads (two scans can overlap after the activity is made anew)
     private static final Map<String, Bitmap> icons = Collections.synchronizedMap(new HashMap<>());   // synchronized, not concurrent: a get with a null title ID stays a miss
     private static final Set<String> listed = java.util.concurrent.ConcurrentHashMap.newKeySet();   // launch paths handed to upstream's list already (Upstream.addToList), so a failing add is not retried every refresh
@@ -595,6 +604,7 @@ public final class Library {
                 kits();
                 if (box != null && box.isAttachedToWindow()) refresh.run(); else render();   // upstream's list again too (Prepare and the add above put games into it)
                 PackImportUi.scanned(a);   // a pack picked while Android made the process anew (GitHub issue #44) goes on now that the game is known
+                LibrarySettings.scanned();   // Settings › Library › Rescan says what it found
             });
             for (LibraryScanner.Title x : t) {   // the icons not kept yet (preloadIcons has the others), before anything slow: the catalog and the build ids below
                 if (icons.containsKey(x.titleId)) { LibraryScanner.keep(a, x); continue; }   // a .nup without an icon of its own gets this one beside it (issue #158)
@@ -616,7 +626,7 @@ public final class Library {
             for (LibraryScanner.Title x : t)   // the fonts and build id every ready game's env needs (GameEnv)
                 if (x.status == LibraryScanner.Status.READY && x.launch != null) { GameEnv.ensureFonts(a, x.titleId); GameEnv.ensureBuildId(a, x.titleId, x.launch); }
         } catch (RuntimeException e) {   // a failed scan must not leave the library "scanning" for good
-            UI.post(() -> { scanning = false; if (current == this) { render(); PackImportUi.scanned(a); } });   // a waiting pick: its checks say what is wrong
+            UI.post(() -> { scanning = false; if (current == this) { render(); PackImportUi.scanned(a); LibrarySettings.scanned(); } });   // a waiting pick: its checks say what is wrong
         } }, "peanuts-scan").start();
     }
 
@@ -893,6 +903,7 @@ public final class Library {
     String chosenTitle() { return chosenId; }
     boolean hiddenShown() { return showHidden; }
     boolean scanningNow() { return scanning; }
+    int gamesShown() { return rows().size(); }   // Home's All: Settings › Library › Rescan says the same number
     LibraryScanner.Title title(String titleId) { return titleFor(titleId); }
 
     /** Sets the filter chip and the Find text (null: as it is) and draws Home again; the Building filter exists only while something builds (render puts All back) */
@@ -1135,7 +1146,12 @@ public final class Library {
     /** A game's cover as the library has it (its icon, once read), null before */
     static Bitmap iconNow(String titleId) { return titleId == null ? null : icons.get(titleId.toUpperCase(Locale.ROOT)); }
 
+    // Build all's check and then its question (null: neither): a tap meanwhile starts nothing, so one question comes, not two over each other. This
+    // Home's own: an activity made anew, whose dialogs went without their dismiss, starts free
+    private volatile Object buildAllRun;
+
     private void buildAllAsk() {
+        if (buildAllRun != null) return;
         if (!PeanutsPrefs.hasKeys(a) || !PeanutsPrefs.hasFonts(a)) {
             Haptics.play(anchor(), Haptics.Word.REJECT);
             new AlertDialog.Builder(a).setTitle("全部构建").setMessage(!PeanutsPrefs.hasKeys(a) ? "请先在“设置 › 主机”中添加密钥，然后再开始构建。" : "请先在“设置 › 主机”中添加固件，然后再开始构建。")
@@ -1153,17 +1169,47 @@ public final class Library {
         }
         Haptics.play(anchor(), Haptics.Word.TICK);
         Context app = a.getApplicationContext();
+        Object run = new Object();
+        buildAllRun = run;
+        // every built game's pack is read (seconds on an SD card): when that takes more than a moment, its progress shows, with Cancel
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        PUi.add(box, PUi.body(a, "正在检查已构建的游戏。"), 0);
+        ProgressBar bar = PUi.progress(a);
+        bar.setMax(Math.max(1, ready.size()));
+        PUi.add(box, bar, 14, PUi.fill());
+        Runnable stop = () -> { if (buildAllRun == run) buildAllRun = null; };
+        AlertDialog wait = PUi.sheet(a, "全部构建", box).setNegativeButton("取消", (d, w) -> stop.run()).create();
+        wait.setOnCancelListener(d -> stop.run());
+        Runnable show = () -> { if (buildAllRun == run && !a.isFinishing() && !a.isDestroyed()) wait.show(); };
+        UI.postDelayed(show, 400);
         new Thread(() -> {
             List<LibraryScanner.Title> stale = new ArrayList<>();
-            for (LibraryScanner.Title t : ready) if (!BuildPipeline.upToDate(app, t.launch, t.titleId, t.packDir)) stale.add(t);
-            UI.post(() -> { if (!a.isFinishing() && !a.isDestroyed()) buildAllAnswer(need, stale, asks); });
+            try {
+                int n = 0;
+                for (LibraryScanner.Title t : ready) {
+                    if (buildAllRun != run) return;   // cancelled: nothing is asked
+                    if (!BuildPipeline.upToDate(app, t.launch, t.titleId, t.packDir)) stale.add(t);
+                    int done = ++n;
+                    UI.post(() -> bar.setProgress(done));
+                }
+            } finally {
+                UI.post(() -> {
+                    UI.removeCallbacks(show);
+                    if (wait.isShowing()) wait.dismiss();
+                    if (buildAllRun != run) return;   // cancelled (a check started after a Cancel is another one's)
+                    if (a.isFinishing() || a.isDestroyed()) buildAllRun = null;
+                    else buildAllAnswer(need, stale, asks);   // its question frees the next Build all when it closes: a tap before it shows starts nothing
+                });
+            }
         }, "peanuts-build-all").start();
     }
 
     private void buildAllAnswer(List<LibraryScanner.Title> need, List<LibraryScanner.Title> stale, List<String> asks) {
         String left = asks.isEmpty() ? "" : "\n\n以下游戏已跳过：" + names(asks) + "（其文件缺失、版本未测试或需要重新导入，需先在详情页确认）。";
         if (need.isEmpty() && stale.isEmpty()) {
-            new AlertDialog.Builder(a).setTitle("全部构建").setMessage("所有游戏均已构建并适配当前应用版本。" + left).setPositiveButton("确定", null).show();
+            new AlertDialog.Builder(a).setTitle("全部构建").setMessage("所有游戏均已构建并适配当前应用版本。" + left).setPositiveButton("确定", null)
+                    .setOnDismissListener(d -> buildAllRun = null).show();
             return;
         }
         List<String> n = new ArrayList<>(), s = new ArrayList<>();
@@ -1188,7 +1234,7 @@ public final class Library {
                         filter = BUILDING; focusGrid = true; animateNext = true; render();
                     }
                 })
-                .setNegativeButton("取消", null).show();
+                .setNegativeButton("取消", null).setOnDismissListener(d -> buildAllRun = null).show();
     }
 
     /** "A"、"A 与 B"、"A、B 与 C" */
@@ -1377,8 +1423,9 @@ public final class Library {
             LinearLayout line = PUi.row(a);
             line.addView(PUi.spacer(a));
             line.addView(goOn, PUi.wrap());
-            PUi.add(box, line, 0);
+            PUi.add(box, accessNeeded ? underAccess(line, 0) : line, 0);
         }
+        if (accessNeeded && goOn == null && chipRow.getChildCount() == 0) PUi.add(box, accessRow(), 0);   // no line to cover: the row is the first line
         if (chipRow.getChildCount() > 0) {   // no tabs when one state has every game: the games move up
             HorizontalScrollView chips = new HorizontalScrollView(a);
             chips.setHorizontalScrollBarEnabled(false);
@@ -1387,7 +1434,7 @@ public final class Library {
             chips.addView(chipRow, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             LinearLayout.LayoutParams clp = PUi.fill();
             clp.leftMargin = -PUi.dp(a, 4);   // the first tab's words line up with the covers
-            if (goOn == null) PUi.add(box, chips, 0, clp);
+            if (goOn == null) PUi.add(box, accessNeeded ? underAccess(chips, PUi.dp(a, 4)) : chips, 0, clp);
             else {   // a wide screen: Continue at the end of the tabs' line, where it takes no room from the games
                 LinearLayout line = PUi.row(a);
                 line.setGravity(Gravity.CENTER_VERTICAL);
@@ -1395,7 +1442,7 @@ public final class Library {
                 LinearLayout.LayoutParams gl = PUi.wrap();
                 gl.leftMargin = PUi.dp(a, 12);
                 line.addView(goOn, gl);
-                PUi.add(box, line, 0, clp);
+                PUi.add(box, accessNeeded ? underAccess(line, PUi.dp(a, 4)) : line, 0, clp);
             }
             HomeDock dk = HomeDock.of(frame());
             if (dk != null && dk.getVisibility() == View.VISIBLE) dk.pinTabs(chips, pinnedTabs(all, building, ready, toBuild, noProfile, chipsOn));   // a phone upright: the tabs stay at the top
@@ -1634,6 +1681,58 @@ public final class Library {
         p.setOnKeyListener(shoulders);
         track(p, "continue", null);
         return p;
+    }
+
+    /** Home's "Allow file access" (accessNeeded): one line no taller than the tabs it covers, the whole row Allow; the lock, the words (on a wide screen
+     *  what the access is for too) and a small Allow at the end */
+    private View accessRow() {
+        LinearLayout c = PUi.row(a);
+        c.setGravity(Gravity.CENTER_VERTICAL);
+        c.setPadding(PUi.dp(a, 14), PUi.dp(a, 4), PUi.dp(a, 6), PUi.dp(a, 4));
+        c.setBackground(PUi.ripple(a, PUi.round(PUi.col(a, R.color.bn_warn_tint), PUi.dp(a, 20), 0, 0)));
+        c.setFocusable(true);
+        c.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> LibrarySettings.openAccessSettings(a)));
+        c.setContentDescription("授予文件访问权限：解包游戏目录需要此权限，.nup 文件无需权限。将打开系统设置");
+        focusRing(c, PUi.col(a, R.color.bn_warn_tint));
+        track(c, "access", null);
+        Drawable icon = Icons.get(a, "lock", Icons.Ink.NORMAL);
+        if (icon != null) {
+            ImageView lock = new ImageView(a);
+            lock.setImageDrawable(icon);
+            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(PUi.dp(a, 22), PUi.dp(a, 22));
+            ll.setMarginEnd(PUi.dp(a, 10));
+            c.addView(lock, ll);
+        }
+        TextView title = PUi.text(a, "授予文件访问权限", 15, R.color.bn_text, 800);
+        title.setSingleLine(true);
+        c.addView(title, PUi.wrap());
+        if (widthDp() >= 600) {
+            TextView why = PUi.text(a, "解包目录需此权限，.nup 无需权限。", 13, R.color.bn_text_2, 500);
+            why.setSingleLine(true);
+            why.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams wl = PUi.weight();
+            wl.setMarginStart(PUi.dp(a, 12));
+            c.addView(why, wl);
+        } else c.addView(PUi.spacer(a));
+        TextView allow = PUi.text(a, "授权", 14, R.color.bn_on_banana, 800);
+        allow.setBackground(PUi.round(PUi.col(a, R.color.bn_banana), PUi.dp(a, 999), 0, 0));
+        allow.setPadding(PUi.dp(a, 16), PUi.dp(a, 6), PUi.dp(a, 16), PUi.dp(a, 6));
+        LinearLayout.LayoutParams al = PUi.wrap();
+        al.setMarginStart(PUi.dp(a, 10));
+        c.addView(allow, al);
+        return c;
+    }
+
+    /** The tabs' line with accessRow over it, in its place: the line keeps its height (invisible: no taps, focus or TalkBack under the row), so the games
+     *  below do not move; on a wide screen the row covers Continue too. inset: the line's own shift left, which the row does not take */
+    private View underAccess(View line, int inset) {
+        line.setVisibility(View.INVISIBLE);
+        FrameLayout f = new FrameLayout(a);
+        f.addView(line, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        FrameLayout.LayoutParams rl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        rl.leftMargin = inset;
+        f.addView(accessRow(), rl);
+        return f;
     }
 
     /** Continue on a phone held upright: a card over the games with the cover, the name, the play time, and Play */
@@ -3005,6 +3104,19 @@ public final class Library {
         }, "kits-fixes-home").start();
     }
 
+    /**
+     * What helps when a build stopped for a missing build kit (BuildListener.NO_KIT), on the build card and the Builds page: Try again, or before the player
+     * allowed downloads the yes itself, and Use a kit file…. Both go on with the build (resume). Retry alone stopped again while downloads were off (#1377)
+     */
+    static View[] kitButtons(Activity a, Runnable resume, String titleId) {
+        View left = dev.peanuts.build.Kits.allowed(a) ? PUi.button(a, "再试一次", PUi.Kind.TONAL, v -> resume.run())
+                : PUi.button(a, "允许下载", PUi.Kind.TONAL, v -> {   // 玩家同意下载构建套件后继续构建
+                    if (dev.peanuts.build.Kits.allow(a, true)) dev.peanuts.build.KitsAhead.schedule(a);
+                    resume.run();
+                });
+        return new View[] {left, PUi.button(a, "使用套件文件…", PUi.Kind.SOFT, Haptics.on(Haptics.Word.CLICK, v -> kitFile(a, titleId, resume)))};
+    }
+
     /** Use a kit file…: which file it is and where it comes from, then the file picker (a phone without internet, or a player who does not want downloads) */
     private static void kitFile(Activity a, String titleId, Runnable taken) {
         String name = dev.peanuts.build.Kits.fileName(a, titleId);
@@ -3363,14 +3475,12 @@ public final class Library {
                     });
                     right = PUi.button(a, "重试", PUi.Kind.SOFT, Haptics.on(Haptics.Word.CLICK, v -> openSheet.run()));
                     break;
-                case BuildListener.NO_KIT:   // the build kit was not there and not downloaded: nothing was started
-                    left = dev.peanuts.build.Kits.allowed(a) ? PUi.button(a, "再试一次", PUi.Kind.TONAL, v -> resumeBuild(t))
-                            : PUi.button(a, "允许下载", PUi.Kind.TONAL, v -> {   // the player's yes to downloads of build kits (Kits.allowed): then the build goes on
-                                if (dev.peanuts.build.Kits.allow(a, true)) dev.peanuts.build.KitsAhead.schedule(a);
-                                resumeBuild(t);
-                            });
-                    right = PUi.button(a, "使用套件文件…", PUi.Kind.SOFT, Haptics.on(Haptics.Word.CLICK, v -> kitFile(a, t.titleId, () -> resumeBuild(t))));
+                case BuildListener.NO_KIT: {
+                    View[] k = kitButtons(a, () -> resumeBuild(t), t.titleId);
+                    left = k[0];
+                    right = k[1];
                     break;
+                }
                 case BuildListener.STALLED:
                 case BuildListener.CANCELLED:
                     left = PUi.button(a, "继续", PUi.Kind.TONAL, v -> resumeBuild(t));   // its haptic is resumeBuild's: the weighty word when it starts, the refusal when not

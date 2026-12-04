@@ -88,6 +88,11 @@ jobs:
       - name: Python packages the build's tools import
         run: python3 -m pip install fonttools
 
+      - name: TOTK save editor assets & JVM tests
+        run: |
+          set -o pipefail
+          python3 peanuts/tests/test_totk_save_editor.py 2>&1 | tee "$LOGDIR/totk.log"
+
       # The stage holds the phone's packer (CPython 3.14 for Android, Capstone, lz4, the translator, SPIRV-Tools, the C helpers): it is the same for
       # every APK built from the same sources, so it is kept between runs; its key is every source it is built from.
       - name: Cache the on-device packer stage
@@ -133,7 +138,7 @@ jobs:
           else
             echo "signed_mode=debug" >> "$GITHUB_OUTPUT"
           fi
-          ./gradlew --no-daemon --stacktrace -PnxApp=peanuts -PnxLabel="Peanuts Native 中文" -PnxPackStage="$STAGE_WORK/stage" apk 2>&1 | tee "$LOGDIR/gradle.log"
+          ./gradlew --no-daemon --stacktrace -PnxApp=peanuts -PnxLabel="Peanuts Native 中文" -PnxVersion="$(cat ../../peanuts/VERSION)" -PnxPackStage="$STAGE_WORK/stage" apk 2>&1 | tee "$LOGDIR/gradle.log"
 
       - name: The APK
         id: apk
@@ -157,6 +162,9 @@ jobs:
           printf '%s\n' "$entries" | grep -qx 'lib/arm64-v8a/libnxadreno.so'
           printf '%s\n' "$entries" | grep -qx 'lib/arm64-v8a/libhook_impl.so'
           printf '%s\n' "$entries" | grep -qx 'lib/arm64-v8a/libmain_hook.so'
+          printf '%s\n' "$entries" | grep -qx 'assets/totk/totk_data.tsv'
+          printf '%s\n' "$entries" | grep -qx 'assets/totk/totk_icons.bin'
+          unzip -lv "$apk" | grep 'assets/totk/totk_icons.bin' | grep -q 'Stored'
           if [ -n "$ANDROID_LIB_KEY" ]; then
             printf '%s\n' "$entries" | grep -qx 'assets/nxlibs/libnxhost.so.bin'
             printf '%s\n' "$entries" | grep -qx 'assets/nxlibs/libnxlaunch.so.bin'
@@ -224,7 +232,7 @@ jobs:
           {
             echo "The APK build failed (run $GITHUB_RUN_ID): sdk=${{ steps.sdk.outcome }}, stage=${{ steps.stage.outcome }}, gradle=${{ steps.gradle.outcome }}, apk=${{ steps.apk.outcome }}."
             echo
-            for f in sdk stage gradle; do
+            for f in sdk stage gradle totk; do
               [ -f "$LOGDIR/$f.log" ] || continue
               echo "<details><summary>$f.log (last 20,000 bytes)</summary>"
               echo

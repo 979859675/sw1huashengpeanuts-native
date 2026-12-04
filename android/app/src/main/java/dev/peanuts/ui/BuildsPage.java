@@ -348,7 +348,7 @@ public final class BuildsPage {
         } else PUi.add(card, PUi.small(a, n.detail), 8);
         LinearLayout buttons = PUi.row(a);
         buttons.setGravity(Gravity.CENTER_VERTICAL);
-        Button pause = n.mods ? null : PUi.button(a, "暂停", PUi.Kind.TONAL, Haptics.on(Haptics.Word.CLICK, v -> { BuildPipeline.pause(a); Toast.makeText(a, "构建将在当前步骤完成后暂停，点击“继续”可从此处恢复。", Toast.LENGTH_LONG).show(); }));
+        Button pause = n.mods ? null : PUi.button(a, "暂停", PUi.Kind.TONAL, Haptics.on(Haptics.Word.CLICK, v -> { BuildPipeline.pause(a); Toast.makeText(a, "构建现已暂停，点击“继续”将从停止处继续。", Toast.LENGTH_LONG).show(); }));
         Button stop = PUi.button(a, "停止", pause == null ? PUi.Kind.TONAL : PUi.Kind.SOFT, v -> stopAsk(a, n));
         if (pause != null) { buttons.addView(pause, PUi.wrap()); keyed.add(pause); }
         LinearLayout.LayoutParams sl = PUi.wrap();
@@ -727,7 +727,8 @@ public final class BuildsPage {
 
     /**
      * What helps after a build stopped, by why (as the build card's buttons were): Resume after a stop by the player or a build that made no progress; Free up
-     * space and Retry after a full storage; Import again with DLC, Add a DLC folder or the game page, and Try anyway, when its shaders need DLC; the game page
+     * space and Retry after a full storage; Allow build kit downloads (or Try again) and Use a kit file… for a missing build kit;
+     * Import again with DLC, Add a DLC folder or the game page, and Try anyway, when its shaders need DLC; the game page
      * for a file that is gone, damaged or of an untested version; Retry otherwise. Then Share build log, and outside the game's page its page and Dismiss.
      * inArea: the game's own Build area (no game page button, no Dismiss)
      */
@@ -758,6 +759,9 @@ public final class BuildsPage {
                 main.add(PUi.button(a, "仍要尝试", PUi.Kind.SOFT, v -> PUi.confirmDanger(a, "仍要尝试？", "将在不含 DLC 着色器的情况下构建 " + t.name + "。"
                         + "游戏本体可正常运行，但 DLC 新增内容渲染时可能缺少预编译着色器。后续仍可通过“连同 DLC 重新导入”补全。"
                         + "不会修改你的游戏文件或存档。", "仍要尝试", () -> lib.tryAnyway(t))));
+                break;
+            case BuildListener.NO_KIT:   // the build card's buttons: the stop's notification opens this page
+                for (View k : Library.kitButtons(a, () -> lib.resumeBuild(t), t.titleId)) main.add(k);
                 break;
             case BuildListener.FILE_MISSING:
             case BuildListener.FILE_DAMAGED:
