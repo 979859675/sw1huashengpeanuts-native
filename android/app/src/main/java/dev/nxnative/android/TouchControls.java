@@ -962,12 +962,12 @@ final class TouchControls extends View {
         box.addView(Ui.small(a, "未单独调整时沿用“设置 › 控制”中的全局默认。按键位置与大小可在进入游戏后打开侧边栏 › 控制 › 编辑按键布局… 拖动和双指缩放，调好后自动只对本游戏保存。"));
 
         boolean custom = isCustom(a, id);
-        TextView st = Ui.text(a, custom ? "当前状态：已使用本游戏独立设置" : "当前状态：沿用全局默认", 13, custom ? R.color.bn_accent : R.color.bn_text_2, 600);
+        TextView st = Ui.text(a, custom ? "当前状态：已使用本游戏独立设置" : "当前状态：沿用全局默认", 13, custom ? dev.nxnative.android.R.color.bn_accent : dev.nxnative.android.R.color.bn_text_2, 600);
         LinearLayout.LayoutParams stp = Ui.fill();
         stp.topMargin = Ui.dp(a, 10);
         box.addView(st, stp);
 
-        TextView mh = Ui.text(a, "显示模式", 14, R.color.bn_text, 700);
+        TextView mh = Ui.text(a, "显示模式", 14, dev.nxnative.android.R.color.bn_text, 700);
         LinearLayout.LayoutParams mhp = Ui.fill();
         mhp.topMargin = Ui.dp(a, 14);
         box.addView(mh, mhp);
@@ -992,7 +992,7 @@ final class TouchControls extends View {
         });
         box.addView(mg);
 
-        TextView bh = Ui.text(a, "顶部显示/隐藏按钮", 14, R.color.bn_text, 700);
+        TextView bh = Ui.text(a, "顶部显示/隐藏按钮", 14, dev.nxnative.android.R.color.bn_text, 700);
         LinearLayout.LayoutParams bhp = Ui.fill();
         bhp.topMargin = Ui.dp(a, 12);
         box.addView(bh, bhp);
