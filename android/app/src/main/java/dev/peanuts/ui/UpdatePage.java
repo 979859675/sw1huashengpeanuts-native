@@ -445,6 +445,7 @@ public final class UpdatePage extends Activity {
             case INSTALLING: e.title = "系统安装确认"; e.text = "请在系统弹窗中确认安装。未经你确认不会安装任何内容。"; break;
             case CHECKING: e.title = "正在检查更新"; e.text = "应用正在从 GitHub 获取最新版本信息。"; break;
             default: e.title = "当前已是最新版本"; e.text = newest(); break;
+        }
         List<String[]> keys = new ArrayList<>();
         if (!primaryWord.isEmpty()) keys.add(new String[] {"A", primaryWord});
         keys.add(new String[] {"B", "返回"});
