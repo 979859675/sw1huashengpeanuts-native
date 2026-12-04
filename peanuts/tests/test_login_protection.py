@@ -131,9 +131,13 @@ class BuildProguardAndCi(unittest.TestCase):
         wf = read(REPO / '.github/workflows/build-apk.yml')
         self.assertIn('ANDROID_LIB_KEY', wf)
         self.assertIn('ANDROID_RELEASE_KEYSTORE_B64', wf)
+        self.assertIn('证书/saierda.keystore', wf)
+        self.assertIn('7fba918f7aae18055d04ed6f09a38ccac0171cac5af99aa0146bb6e2049115cf', wf)
         self.assertIn('apksigner', wf)
         self.assertIn('EXPECTED_CERT_SHA256', wf)
         self.assertIn('assets/nxlibs/libnxhost.so.bin', wf)
+        self.assertIn('证书/saierda.keystore', read(APP / 'build.gradle'))
+        self.assertTrue((REPO / '证书/saierda.keystore').is_file())
 
 
 if __name__ == '__main__':
