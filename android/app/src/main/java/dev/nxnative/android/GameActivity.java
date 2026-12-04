@@ -195,6 +195,10 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         pausedView.setVisibility(View.GONE);
         pausedView.setOnClickListener(v -> unpause());
         root.addView(pausedView, root.indexOfChild(handle), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        dev.peanuts.mods.totk.TotkModOverlay.attach(this, root, handle, id, new dev.peanuts.mods.totk.TotkModOverlay.HostControl() {
+            @Override public void onPauseRequested(boolean p) { modMenuPause(p); }
+            @Override public void onReleaseGameInput() { releaseGameInput(); }
+        });   // PEANUTS: 《王国之泪》实时模组悬浮菜单
         panelHint(root);
         dev.peanuts.build.ShaderCapture.cover(this, root);   // PEANUTS: internal shader preparation stays behind a progress screen
         root.setOnApplyWindowInsetsListener((v, in) -> { insetOverlay(in); return in; });   // again whenever the insets change (a turn, a fold)
@@ -1200,6 +1204,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             if (sceneNote != null) Native.note(sceneNote);
             input = Native.hasInput();
             started = true;
+            dev.peanuts.mods.totk.TotkModOverlay.onHostStarted(this, files, id);   // PEANUTS
             hostSetup();
             overlay.setText(name + "：正在启动。日志：" + log);
             ui.postDelayed(this::tail, 500);
@@ -1288,6 +1293,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         overlay.setVisibility(View.GONE);
         input = Native.hasInput();
         started = true;
+        dev.peanuts.mods.totk.TotkModOverlay.onHostStarted(this, getExternalFilesDir(null), titleId());   // PEANUTS
         controls.setPicture(runStretch, runPictureSize);
         hostSetup();
         prewarmTick();   // PEANUTS: restore the progress cover after recreation
@@ -1336,6 +1342,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
      * The game itself is left as it is: onStop has suspended it
      */
     @Override protected void onDestroy() {
+        dev.peanuts.mods.totk.TotkModOverlay.detach(this);   // PEANUTS
         dev.peanuts.ui.GameControls.clear(controlsHost);   // PEANUTS: no game, no controls on the stats page (unless a newer screen of the game set its own)
         dev.peanuts.ctl.GameLink.unregister(this, peanutsCtl);   // PEANUTS
         peanutsCtl = null;
@@ -1762,6 +1769,21 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (resumedNow) { Native.motionStart(); if (padMotion != null) padMotion.resume(); }
     }
 
+    /** PEANUTS: 实时模组菜单发起的静音暂停，不遮挡面板操作区 */
+    void modMenuPause(boolean pause) {
+        if (!started) return;
+        if (pause) {
+            if (paused) return;
+            paused = true;
+            Native.lifecycle(4);
+            Native.motionStop();
+            if (padMotion != null) padMotion.pause();
+            if (rumble != null) rumble.stopAll();
+        } else {
+            unpause();
+        }
+    }
+
     /**
      * The orientation request, by the display's size (GameOrientation): sensorLandscape from the manifest on a phone; none on a large screen (a tablet, a foldable's inner
      * screen), where the system does not turn the display for the request but letterboxes the landscape-locked window inside the portrait-shaped display (the bottom
@@ -2033,7 +2055,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
 
     /** Back (the phone's button or its edge swipe) opens and closes the in-game panel, which has Stop; while the controller applet's join screen shows, it cancels that */
     @SuppressWarnings("deprecation")
-    @Override public void onBackPressed() { if (prewarmCover != null) return; /* PEANUTS: Preparing shaders has its own Close; the panel is under it */ if (dev.peanuts.build.ShaderCapture.active(this)) { dev.peanuts.build.ShaderCapture.cancel(this); return; } /* PEANUTS: Back cancels preparation */ if (panel != null && !panel.isOpen() && CtrlScreen.back()) return; if (panel != null) InGamePanel.back(this); /* PEANUTS: the game menu, or one step back in the quick menu (InGamePanel) */ else end(); }
+    @Override public void onBackPressed() { if (prewarmCover != null) return; /* PEANUTS: Preparing shaders has its own Close; the panel is under it */ if (dev.peanuts.build.ShaderCapture.active(this)) { dev.peanuts.build.ShaderCapture.cancel(this); return; } /* PEANUTS: Back cancels preparation */ if (panel != null && !panel.isOpen() && CtrlScreen.back()) return; if (dev.peanuts.mods.totk.TotkModOverlay.onBackPressed(this)) return; /* PEANUTS */ if (panel != null) InGamePanel.back(this); /* PEANUTS: the game menu, or one step back in the quick menu (InGamePanel) */ else end(); }
 
     // For CtrlScreen: the view tree it goes into (under the in-game panel), and whether a gamepad is connected (then the on-screen controls are hidden and cannot join)
     FrameLayout rootView() { return rootView; }

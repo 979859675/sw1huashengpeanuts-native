@@ -89,7 +89,10 @@
 -keep class dev.nxnative.android.PadFocus { *; }
 -keep class dev.nxnative.android.Ui { *; }
 -keep class dev.nxnative.android.TotkSaveBridge { *; }
+-keep class dev.nxnative.android.TotkModBridge { *; }
+-keep class dev.nxnative.android.TotkModBridge$* { *; }
 -keep class dev.peanuts.saveedit.totk.** { *; }
+-keep class dev.peanuts.mods.totk.** { *; }
 -keep class dev.nxnative.android.Ui$* { *; }
 -keep class dev.nxnative.android.Users { *; }
 -keep class dev.nxnative.android.Users$* { *; }

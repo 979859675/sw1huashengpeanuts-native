@@ -468,6 +468,66 @@ public final class TotkSave {
         }
     }
 
+    public static final String[] TOWER_NAMES_ZH = {
+            "监视堡垒", "拉布拉山", "茨茨齐奇雪原", "奥尔汀峡谷", "乌尔利山",
+            "撒哈斯拉平原", "卓拉台地", "海拉鲁平原", "格鲁德峡谷", "格鲁德高地",
+            "拉贝拉湿地带", "德依布朗遗迹", "泡泡拉高地", "拉聂尔山", "卡尔加岭"
+    };
+
+    public boolean hasTowers() {
+        return hasName("IsActivateCannon.Tower01");
+    }
+
+    public boolean isTowerOn(int index1to15) {
+        if (index1to15 < 1 || index1to15 > 15) return false;
+        String suffix = String.format(Locale.ROOT, "Tower%02d", index1to15);
+        return getBoolIfExists("IsActivateCannon." + suffix) || getBoolIfExists("IsOpenCannon." + suffix);
+    }
+
+    public int unlockedTowerCount() {
+        int c = 0;
+        for (int i = 1; i <= 15; i++) if (isTowerOn(i)) c++;
+        return c;
+    }
+
+    public void setTower(int index1to15, boolean on) {
+        if (index1to15 < 1 || index1to15 > 15) return;
+        String suffix = String.format(Locale.ROOT, "Tower%02d", index1to15);
+        setBoolIfExists("IsActivateCannon." + suffix, on);
+        setBoolIfExists("IsOpenCannon." + suffix, on);
+        if (on) setBoolIfExists("IsVisitLocation." + suffix, true);
+    }
+
+    public void setAllTowers(boolean on) {
+        for (int i = 1; i <= 15; i++) setTower(i, on);
+    }
+
+    public int korokSeedCount() {
+        for (ItemEntry it : keyItems) {
+            if ("Obj_KorokNuts".equals(it.id)) return Math.max(0, it.quantity);
+        }
+        return 0;
+    }
+
+    public boolean addKorokSeeds(TotkCatalog cat, int delta) {
+        if (delta <= 0) return false;
+        int cap = cat != null ? cat.maxQuantityOf("Obj_KorokNuts") : 1000;
+        for (ItemEntry it : keyItems) {
+            if ("Obj_KorokNuts".equals(it.id)) {
+                it.quantity = Math.min(cap, Math.max(0, it.quantity) + delta);
+                return true;
+            }
+        }
+        if (keyItems.size() >= keyArrayCap) return false;
+        keyItems.add(new ItemEntry("Obj_KorokNuts", Math.min(cap, delta)));
+        return true;
+    }
+
+    private boolean getBoolIfExists(String name) {
+        Integer off = hashValueOffsets.get(TotkMurmur3.hash32(name));
+        return off != null && readI32(buf, off) != 0;
+    }
+
     private void setBoolIfExists(String name, boolean val) {
         int h = TotkMurmur3.hash32(name);
         Integer off = hashValueOffsets.get(h);

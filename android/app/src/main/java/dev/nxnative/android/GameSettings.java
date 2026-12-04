@@ -288,6 +288,7 @@ final class GameSettings {
         if (prof != null && prof.timeOfDay)
             options.add(new Ui.Setting(a, "🕒", "主机时间", v -> TimeOfDay.dialog(a, again)).value(TimeOfDay.label(a)).chevron(a));
         if (dev.peanuts.amiibo.AmiiboSwitch.offered(a, id)) options.add(new Ui.Setting(a, "🏷️", "amiibo", null).toggle(a, dev.peanuts.amiibo.AmiiboSwitch.on(a, id), (b, on) -> dev.peanuts.amiibo.AmiiboSwitch.game(a, id, on)).says(dev.peanuts.amiibo.AmiiboSwitch.ON, dev.peanuts.amiibo.AmiiboSwitch.OFF));   // PEANUTS: amiibo
+        if (dev.peanuts.mods.totk.TotkModPrefs.offered(id)) options.add(new Ui.Setting(a, "🛠️", "实时模组菜单", null).toggle(a, dev.peanuts.mods.totk.TotkModPrefs.enabled(a, id), (b, on) -> dev.peanuts.mods.totk.TotkModPrefs.enabled(a, id, on)).says(dev.peanuts.mods.totk.TotkModPrefs.ON, dev.peanuts.mods.totk.TotkModPrefs.OFF));   // PEANUTS: TOTK live mod menu
 
         // ---- Controls ----
         controls.add(new Ui.Setting(a, "📳", "震动", null).toggle(a, Prefs.rumble(a, id), (b, on) -> Prefs.rumble(a, id, on)).says("触发手柄震动，未接手柄时由手机马达震动", "关闭震动"));
