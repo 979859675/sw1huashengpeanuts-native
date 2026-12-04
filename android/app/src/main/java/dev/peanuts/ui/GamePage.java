@@ -970,9 +970,10 @@ public final class GamePage {
                     return GameAreas.line(sv("游戏语言"), on == 0 ? null : "已开启 " + on + " 项");
                 }
                 case GameAreas.CONTROLS: {
-                    String map = values.get("按键映射");
+                    String map = values.get("按键映射"), touch = values.get("屏幕虚拟按键");
                     return GameAreas.line(switches.containsKey("震动") ? (switches.get("震动") ? "震动开启" : "震动关闭") : null,
-                            map == null ? null : map.startsWith("沿用全局") || map.startsWith("As in Settings") ? "沿用全局按键" : "独立按键映射");
+                            map == null ? null : map.startsWith("沿用全局") || map.startsWith("As in Settings") ? "沿用全局按键" : "独立按键映射",
+                            touch != null && touch.startsWith("本游戏独立") ? "独立虚拟按键" : null);
                 }
                 case GameAreas.COMPANION:
                     return sv("Companion");

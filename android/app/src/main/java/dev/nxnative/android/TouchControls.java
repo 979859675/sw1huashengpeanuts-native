@@ -1,5 +1,6 @@
 package dev.nxnative.android;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
@@ -17,20 +18,21 @@ import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 
 /**
  * The on-screen controls over the game's SurfaceView: a virtual Pro Controller drawn by the launcher and driven by the host. The view lays the controls out in dp around
  * the letterboxed 16:9 picture, hands the layout to the host (nxhost_touch_controls_set) and passes every touch on (nxhost_input_touch); the host decides what each touch
  * drives, a control (its buttons and sticks go to the game as the handheld controller, dm_input_set) or the game's touchscreen, so a touch on a control never reaches the
  * touchscreen. The view reads back what each control holds to draw it and to give a haptic tick on each press.
- * The small button at the top centre (faint, its touch area larger than its drawing) shows or hides the controls; holding it opens the in-game panel. Settings ›
- * Show / hide button (and the panel's controls rows) turns it off: the controls then always show (in Auto, while no gamepad is connected). They hide by themselves
- * while a gamepad is connected and come back when the last one goes.
- * The "On-screen controls" setting (Settings, the in-game panel; for every game): Auto (the default) draws nothing while a gamepad is connected, not even the show /
- * hide button or the panel's handle (Back or the gamepad's Home button opens the panel), and everything comes back when the last one goes; On keeps them with a gamepad
- * too; Off never draws them, and every touch is the game's touchscreen.
+ * Virtual layout & appearance preferences follow a global default + per-game override model: unmodified games inherit the global default, while editing or tweaking
+ * inside a game saves an override scoped to that game's title ID (with one-tap revert to global or promote to global default).
  */
 final class TouchControls extends View {
     // DM_BTN_* (dm/host/dm_input.h, nn::hid::NpadButton order)
@@ -38,9 +40,12 @@ final class TouchControls extends View {
             PLUS = 1 << 10, MINUS = 1 << 11, LEFT = 1 << 12, UP = 1 << 13, RIGHT = 1 << 14, DOWN = 1 << 15;
     private static final int BUTTON = 0, STICK = 1, DPAD = 2, MAX = 24;   // input_map.h NXT_*, NXT_MAX
     private static final int SHAPE_ROUND = 0, SHAPE_SHOULDER = 1;
+    static final String SPARKING_ZERO_ID = "010035F022078000";   // DRAGON BALL: Sparking! ZERO
 
     private final boolean input;   // the host takes touches (nxhost_input_touch)
-    private SharedPreferences prefs() { return Prefs.open(getContext(), "touch_controls"); }   // read again when the other process wrote it (Prefs.open)
+    private String titleId;        // normalized current game title ID, or null when editing global defaults directly
+    private SharedPreferences prefs() { return prefs(getContext()); }
+    private static SharedPreferences prefs(Context c) { return Prefs.open(c, "touch_controls"); }   // read again when the other process wrote it (Prefs.open)
     private boolean available;     // the host takes a layout (nxhost_touch_controls_set): the controls can be drawn
     private boolean shown = true, gamepad;
     private boolean button = true;   // the show / hide button is there (toggleButton): without it the controls are never hidden by it
@@ -50,18 +55,19 @@ final class TouchControls extends View {
 
     // The layout in pixels, as the host has it
     private int n;
-    private final int[] kind = new int[MAX], stick = new int[MAX], shape = new int[MAX];
+    private final int[] kind = new int[MAX], stick = new int[MAX], shape = new int[MAX], group = new int[MAX];
     private final long[] buttons = new long[MAX];
     private final float[] cx = new float[MAX], cy = new float[MAX], r = new float[MAX];
     private final String[] label = new String[MAX];
     private float tx, ty, tr;      // the show / hide button
     private float picX, picY, picW = 1, picH = 1;   // the game's picture in the view, normalized
 
-    // The user's layout, one per screen shape (prof: the view's size in steps of 40 units, so a foldable's two screens keep one each): each group (the left stick with L3,
-    // the D-pad, the face buttons, the right stick with R3, the left and the right shoulders with − / +) moved by (gdx, gdy) units and scaled by gsc around its centre,
-    // and where the picture sits in the free space (placeX, placeY: 0 left / top, 0.5 centred, 1 right / bottom; nxhost_picture_place)
-    private static final int GROUPS = 6;
-    private static final String[] GROUP_NAME = {"左摇杆", "十字键", "A B X Y", "右摇杆", "ZL L −", "ZR R +"};
+    // Groups 0..5 are standard Pro Controller groups; groups 6..9 are the 4 independent skill shortcut buttons for Sparking! ZERO
+    private static final int STANDARD_GROUPS = 6, SKILL_GROUPS = 4, GROUPS = STANDARD_GROUPS + SKILL_GROUPS;
+    private static final String[] GROUP_NAME = {
+            "左摇杆", "十字键", "A B X Y", "右摇杆", "ZL L −", "ZR R +",
+            "技能2", "必杀1", "必杀2", "终极技"
+    };
     private String prof;
     private final float[] gdx = new float[GROUPS], gdy = new float[GROUPS], gsc = new float[GROUPS];
     private float placeX = 0.5f, placeY = 0.5f;
@@ -78,9 +84,9 @@ final class TouchControls extends View {
         layout(getWidth(), getHeight()); invalidate();
     }
     private final RectF[] gbox = new RectF[GROUPS];
-    // The layout editor (startEditLayout): touches move the groups and the picture instead of going to the host
+    // The layout editor (startEditLayout): touches move the groups (or individual skill buttons) and the picture instead of going to the host
     private boolean editing;
-    private int dragG = -1, dragId = -1, pinchId = -1;   // dragG: a group, GROUPS for the picture
+    private int dragG = -1, dragId = -1, pinchId = -1;   // dragG: 0..GROUPS-1, or GROUPS for the picture
     private float lastX, lastY, pinchD0, pinchS0;
     private final RectF[] tool = new RectF[5];   // the editor's buttons: Top, Centre, Bottom, Reset, Done
     private static final String[] TOOL = {"顶部", "居中", "底部", "重置", "完成"};
@@ -98,9 +104,8 @@ final class TouchControls extends View {
     TouchControls(Context c, boolean input) {
         super(c);
         this.input = input;
-        opacity = prefs().getFloat("opacity", 0.6f);
-        scale = prefs().getFloat("scale", 1f);
-        haptics = prefs().getBoolean("haptics", true);
+        Arrays.fill(gsc, 1f);
+        loadAppearance();
         shown = prefs().getBoolean("shown", true);
         line.setStyle(Paint.Style.STROKE);
         text.setTextAlign(Paint.Align.CENTER);
@@ -108,6 +113,98 @@ final class TouchControls extends View {
         setHapticFeedbackEnabled(true);
     }
 
+    /** Binds this overlay to a specific game title ID so overrides load from and save to that game instead of overwriting global defaults. */
+    void setGame(String id) {
+        String normId = norm(id);
+        if (Objects.equals(this.titleId, normId)) return;
+        this.titleId = normId;
+        loadAppearance();
+        if (prof != null) { loadLayout(); relayout(); }
+        if (onSwitch != null) tell();
+        apply();
+    }
+
+    // ---- Scope & shared preference helpers (global default + per-game override) ----
+    private static String norm(String id) {
+        if (id == null) return null;
+        String t = id.trim();
+        return t.isEmpty() || "null".equalsIgnoreCase(t) ? null : t.toUpperCase(Locale.ROOT);
+    }
+    private static String gkey(String id, String key) { return "game." + id + "." + key; }
+
+    private static String readString(SharedPreferences sp, String id, String key, String def) {
+        return id != null && sp.contains(gkey(id, key)) ? sp.getString(gkey(id, key), def) : sp.getString(key, def);
+    }
+    private static float readFloat(SharedPreferences sp, String id, String key, float def) {
+        return id != null && sp.contains(gkey(id, key)) ? sp.getFloat(gkey(id, key), def) : sp.getFloat(key, def);
+    }
+    private static boolean readBool(SharedPreferences sp, String id, String key, boolean def) {
+        return id != null && sp.contains(gkey(id, key)) ? sp.getBoolean(gkey(id, key), def) : sp.getBoolean(key, def);
+    }
+    private static int readInt(SharedPreferences sp, String id, String key, int def) {
+        return id != null && sp.contains(gkey(id, key)) ? sp.getInt(gkey(id, key), def) : sp.getInt(key, def);
+    }
+
+    private static void pruneCustom(SharedPreferences sp, String id) {
+        if (id == null) return;
+        String pfx = "game." + id + ".";
+        boolean any = false;
+        for (String k : sp.getAll().keySet()) if (k.startsWith(pfx)) { any = true; break; }
+        if (any) sp.edit().putBoolean("custom@" + id, true).commit();
+        else sp.edit().remove("custom@" + id).commit();
+    }
+
+    static boolean isCustom(Context c, String titleId) {
+        String id = norm(titleId);
+        if (id == null) return false;
+        SharedPreferences sp = prefs(c);
+        if (sp.getBoolean("custom@" + id, false)) return true;
+        String pfx = "game." + id + ".";
+        for (String k : sp.getAll().keySet()) if (k.startsWith(pfx)) return true;
+        return false;
+    }
+
+    /** Clears a game's per-game virtual control overrides (mode, button, opacity, scale, haptics, layout), reverting it to the global default. */
+    static void revertToGlobal(Context c, String titleId) {
+        String id = norm(titleId);
+        if (id == null) return;
+        SharedPreferences sp = prefs(c);
+        SharedPreferences.Editor e = sp.edit();
+        e.remove("custom@" + id);
+        String pfx = "game." + id + ".";
+        for (String k : new ArrayList<>(sp.getAll().keySet())) if (k.startsWith(pfx)) e.remove(k);
+        e.commit();
+    }
+
+    /** Full per-game reset (GameSettings "恢复默认"): clears all virtual control overrides and resets game-specific skill shortcut toggles back to factory default. */
+    static void resetGame(Context c, String titleId) {
+        String id = norm(titleId);
+        if (id == null) return;
+        revertToGlobal(c, id);
+        prefs(c).edit().remove("extra_skills@" + id).commit();
+    }
+
+    /** Resets only global layout & appearance defaults (group offsets/scales, picture placement, opacity, scale, haptics, shown), keeping all per-game overrides intact. */
+    static void resetGlobalLayout(Context c) {
+        SharedPreferences sp = prefs(c);
+        SharedPreferences.Editor e = sp.edit();
+        for (String k : new ArrayList<>(sp.getAll().keySet())) {
+            if (k.startsWith("group") || k.startsWith("picture@") || k.equals("opacity") || k.equals("scale") || k.equals("haptics") || k.equals("shown"))
+                e.remove(k);
+        }
+        e.commit();
+    }
+
+    static boolean hasExtraSkills(String titleId) { return SPARKING_ZERO_ID.equalsIgnoreCase(norm(titleId)); }
+    static boolean extraSkills(Context c, String titleId) {
+        String id = norm(titleId);
+        return hasExtraSkills(id) && prefs(c).getBoolean("extra_skills@" + id, true);   // enabled by default for Sparking! ZERO
+    }
+    static void extraSkills(Context c, String titleId, boolean on) {
+        String id = norm(titleId);
+        if (!hasExtraSkills(id)) return;
+        prefs(c).edit().putBoolean("extra_skills@" + id, on).commit();
+    }
 
     /** A gamepad connected (the controls hide) or the last one gone (they come back, unless the user hid them) */
     void setGamepad(boolean connected) {
@@ -122,15 +219,48 @@ final class TouchControls extends View {
 
     static final int MODE_AUTO = 0, MODE_ON = 1, MODE_OFF = 2;
     static final String[] MODE_NAMES = {"自动", "开启", "关闭"};
-    /** The "On-screen controls" setting, kept for every game: Auto (hidden while a gamepad is connected), On or Off */
-    static int mode(Context c) { int m = Prefs.open(c, "touch_controls").getInt("mode", MODE_AUTO); return m >= 0 && m < MODE_NAMES.length ? m : MODE_AUTO; }
-    static void mode(Context c, int m) { Prefs.open(c, "touch_controls").edit().putInt("mode", m).commit(); }
-    /** Settings › Show / hide button: the small button at the top centre that shows or hides the controls (on by default), for every game */
-    static boolean toggleButton(Context c) { return Prefs.open(c, "touch_controls").getBoolean("button", true); }
-    static void toggleButton(Context c, boolean on) { Prefs.open(c, "touch_controls").edit().putBoolean("button", on).commit(); }
-    /** The in-game panel's switch: kept, and applied at once */
+    /** Global default "On-screen controls" mode */
+    static int mode(Context c) { int m = prefs(c).getInt("mode", MODE_AUTO); return m >= 0 && m < MODE_NAMES.length ? m : MODE_AUTO; }
+    static void mode(Context c, int m) { prefs(c).edit().putInt("mode", m).commit(); }
+    /** Effective mode for a game (per-game override if set, else global default) */
+    static int mode(Context c, String titleId) {
+        String id = norm(titleId);
+        int m = readInt(prefs(c), id, "mode", MODE_AUTO);
+        return m >= 0 && m < MODE_NAMES.length ? m : MODE_AUTO;
+    }
+    static boolean hasOwnMode(Context c, String titleId) { String id = norm(titleId); return id != null && prefs(c).contains(gkey(id, "mode")); }
+    static void mode(Context c, String titleId, Integer m) {
+        String id = norm(titleId);
+        if (id == null) { if (m != null) mode(c, m); return; }
+        SharedPreferences sp = prefs(c);
+        SharedPreferences.Editor e = sp.edit();
+        if (m == null) e.remove(gkey(id, "mode"));
+        else e.putInt(gkey(id, "mode"), m).putBoolean("custom@" + id, true);
+        e.commit();
+        if (m == null) pruneCustom(sp, id);
+    }
+
+    /** Global default Show / hide button setting */
+    static boolean toggleButton(Context c) { return prefs(c).getBoolean("button", true); }
+    static void toggleButton(Context c, boolean on) { prefs(c).edit().putBoolean("button", on).commit(); }
+    /** Effective Show / hide button setting for a game (per-game override if set, else global default) */
+    static boolean toggleButton(Context c, String titleId) { return readBool(prefs(c), norm(titleId), "button", true); }
+    static boolean hasOwnToggleButton(Context c, String titleId) { String id = norm(titleId); return id != null && prefs(c).contains(gkey(id, "button")); }
+    static void toggleButton(Context c, String titleId, Boolean on) {
+        String id = norm(titleId);
+        if (id == null) { if (on != null) toggleButton(c, on); return; }
+        SharedPreferences sp = prefs(c);
+        SharedPreferences.Editor e = sp.edit();
+        if (on == null) e.remove(gkey(id, "button"));
+        else e.putBoolean(gkey(id, "button"), on).putBoolean("custom@" + id, true);
+        e.commit();
+        if (on == null) pruneCustom(sp, id);
+    }
+
+    /** The in-game panel's switch: kept for this game (or global when unbound), and applied at once */
     void setToggleButton(boolean on) {
-        toggleButton(getContext(), on);
+        if (titleId != null) toggleButton(getContext(), titleId, on);
+        else toggleButton(getContext(), on);
         button = on;
         Native.note("on-screen controls: show / hide button " + (on ? "on" : "off"));
         apply();
@@ -168,9 +298,9 @@ final class TouchControls extends View {
     }
 
     // ---- Layout: in units of 1/135 inch, scaled by the user's size, anchored to the screen's sides and its bottom, so the controls sit in the letterbox bars as far as they fit ----
-    private int add(int k, long b, int s, int sh, float x, float y, float rad, String lb) {
+    private int add(int k, long b, int s, int sh, int g, float x, float y, float rad, String lb) {
         if (n >= MAX) return -1;
-        kind[n] = k; buttons[n] = b; stick[n] = s; shape[n] = sh; cx[n] = x; cy[n] = y; r[n] = rad; label[n] = lb;
+        kind[n] = k; buttons[n] = b; stick[n] = s; shape[n] = sh; group[n] = g; cx[n] = x; cy[n] = y; r[n] = rad; label[n] = lb;
         return n++;
     }
 
@@ -203,29 +333,38 @@ final class TouchControls extends View {
         n = 0;
         // Shoulders in the band's top corners, ZL / ZR outside, L / R inside, minus / plus next to them
         float shY = y0 + m + 0.7f * rSh;
-        add(BUTTON, ZL, 0, SHAPE_SHOULDER, m + rSh, shY, rSh, "ZL");
-        add(BUTTON, L, 0, SHAPE_SHOULDER, m + 3 * rSh + 10 * d, shY, rSh, "L");
-        add(BUTTON, ZR, 0, SHAPE_SHOULDER, w - m - rSh, shY, rSh, "ZR");
-        add(BUTTON, R, 0, SHAPE_SHOULDER, w - m - 3 * rSh - 10 * d, shY, rSh, "R");
-        add(BUTTON, MINUS, 0, SHAPE_ROUND, m + 4 * rSh + 22 * d + rSmall, shY, rSmall, "−");
-        add(BUTTON, PLUS, 0, SHAPE_ROUND, w - m - 4 * rSh - 22 * d - rSmall, shY, rSmall, "+");
+        add(BUTTON, ZL, 0, SHAPE_SHOULDER, 4, m + rSh, shY, rSh, "ZL");
+        add(BUTTON, L, 0, SHAPE_SHOULDER, 4, m + 3 * rSh + 10 * d, shY, rSh, "L");
+        add(BUTTON, ZR, 0, SHAPE_SHOULDER, 5, w - m - rSh, shY, rSh, "ZR");
+        add(BUTTON, R, 0, SHAPE_SHOULDER, 5, w - m - 3 * rSh - 10 * d, shY, rSh, "R");
+        add(BUTTON, MINUS, 0, SHAPE_ROUND, 4, m + 4 * rSh + 22 * d + rSmall, shY, rSmall, "−");
+        add(BUTTON, PLUS, 0, SHAPE_ROUND, 5, w - m - 4 * rSh - 22 * d - rSmall, shY, rSmall, "+");
         // Left: the stick high, the D-pad low, centred in the bar when it is wide enough
         float top = shY + rSh + 10 * d;
         float lx = Math.max(m + rStick, bar / 2), ly = Math.max(y0 + bh * 0.45f, top + rStick);
-        int ls = add(STICK, 0, 0, SHAPE_ROUND, lx, ly, rStick, "");
-        add(DPAD, UP | DOWN | LEFT | RIGHT, 0, SHAPE_ROUND, Math.max(m + rPad, bar / 2), h - m - rPad, rPad, "");
+        add(STICK, 0, 0, SHAPE_ROUND, 0, lx, ly, rStick, "");
+        add(DPAD, UP | DOWN | LEFT | RIGHT, 0, SHAPE_ROUND, 1, Math.max(m + rPad, bar / 2), h - m - rPad, rPad, "");
         float diag = (rStick + rClick + 6 * d) * 0.7071f;
-        add(BUTTON, LS, 0, SHAPE_ROUND, lx + diag, ly + diag, rClick, "L3");
+        add(BUTTON, LS, 0, SHAPE_ROUND, 0, lx + diag, ly + diag, rClick, "L3");
         // Right: the face buttons high (A right, B bottom, X top, Y left, as on a Switch), the right stick low
         float fx = Math.min(w - m - rFace - off, w - bar / 2), fy = ly;
-        add(BUTTON, A, 0, SHAPE_ROUND, fx + off, fy, rFace, "A");
-        add(BUTTON, B, 0, SHAPE_ROUND, fx, fy + off, rFace, "B");
-        add(BUTTON, X, 0, SHAPE_ROUND, fx, fy - off, rFace, "X");
-        add(BUTTON, Y, 0, SHAPE_ROUND, fx - off, fy, rFace, "Y");
+        add(BUTTON, A, 0, SHAPE_ROUND, 2, fx + off, fy, rFace, "A");
+        add(BUTTON, B, 0, SHAPE_ROUND, 2, fx, fy + off, rFace, "B");
+        add(BUTTON, X, 0, SHAPE_ROUND, 2, fx, fy - off, rFace, "X");
+        add(BUTTON, Y, 0, SHAPE_ROUND, 2, fx - off, fy, rFace, "Y");
         float rx = Math.min(w - m - rRight, w - bar / 2), ry = h - m - rRight;
-        add(STICK, 0, 1, SHAPE_ROUND, rx, ry, rRight, "");
+        add(STICK, 0, 1, SHAPE_ROUND, 3, rx, ry, rRight, "");
         float diagR = (rRight + rClick + 6 * d) * 0.7071f;
-        add(BUTTON, RS, 0, SHAPE_ROUND, rx - diagR, ry - diagR, rClick, "R3");
+        add(BUTTON, RS, 0, SHAPE_ROUND, 3, rx - diagR, ry - diagR, rClick, "R3");
+        // Game-specific skill shortcut buttons for DRAGON BALL: Sparking! ZERO (010035F022078000): 4 independent buttons, each individually movable & scalable
+        if (extraSkills(getContext(), titleId)) {
+            float rSkill = 23 * d, stepX = 2.4f * rSkill, stepY = Math.max(0.72f * off, 1.25f * rSkill);
+            float sk1X = fx - off - 2.35f * rFace, sk0X = sk1X - stepX;
+            add(BUTTON, UP | B, 0, SHAPE_ROUND, 6, sk0X, fy - stepY, rSkill, "技能2");
+            add(BUTTON, ZL | X, 0, SHAPE_ROUND, 7, sk1X, fy - stepY, rSkill, "必杀1");
+            add(BUTTON, ZL | UP | X, 0, SHAPE_ROUND, 8, sk0X, fy + stepY, rSkill, "必杀2");
+            add(BUTTON, ZL | DOWN | X, 0, SHAPE_ROUND, 9, sk1X, fy + stepY, rSkill, "终极技");
+        }
         // Push apart what still overlaps (a large size on a small screen): the later control moves towards the middle
         for (int pass = 0; pass < 4; pass++)
             for (int j = 0; j < n; j++)
@@ -247,23 +386,14 @@ final class TouchControls extends View {
         boolean was = available;
         available = kept == n;
         if (!available && was != available) Native.note("on-screen controls: this host takes no layout (" + kept + "): not drawn");
-        if (!editing) Native.note(String.format(java.util.Locale.ROOT, "on-screen controls: %d in a %dx%d view (%.1f dp high, %.2f px a unit, band from y %.0f, screen %s%s), picture x %.3f y %.3f, size %.2f, opacity %.2f, %s",
-                n, w, h, h / dp, u, y0, prof, custom() ? ", the user's layout" : "", picX, picY, scale, opacity, active() ? "shown" : "hidden")
+        if (!editing) Native.note(String.format(Locale.ROOT, "on-screen controls: %d in a %dx%d view (%.1f dp high, %.2f px a unit, band from y %.0f, screen %s%s%s), picture x %.3f y %.3f, size %.2f, opacity %.2f, %s",
+                n, w, h, h / dp, u, y0, prof, titleId != null && isCustom(getContext(), titleId) ? ", game override" : "", custom() ? ", user layout" : "", picX, picY, scale, opacity, active() ? "shown" : "hidden")
                 + (stretch || pictureSize < PictureFit.SIZE_MAX ? ", picture " + (stretch ? "stretched" : "fitted") + " at " + pictureSize + " %" : ""));
         apply();
     }
 
-    // ---- The user's layout: groups moved and scaled, the picture placed, kept per screen shape ----
-    private int groupOf(int i) {
-        long b = buttons[i];
-        if (kind[i] == STICK) return stick[i] == 0 ? 0 : 3;
-        if (kind[i] == DPAD) return 1;
-        if (b == LS) return 0;
-        if (b == RS) return 3;
-        if ((b & (A | B | X | Y)) != 0) return 2;
-        if ((b & (ZL | L | MINUS)) != 0) return 4;
-        return 5;
-    }
+    // ---- The user's layout: groups moved and scaled, the picture placed, kept per screen shape (global default + per-game override) ----
+    private int groupOf(int i) { return group[i]; }
 
     /** Moves and scales each group as the user left it, around the centre of where the automatic layout put it, kept inside the view; gbox gets each group's bounds */
     private void groups(int w, int h, float u) {
@@ -289,21 +419,45 @@ final class TouchControls extends View {
         return placeX != 0.5f || placeY != defY();
     }
 
-    private void load() {
-        button = toggleButton(getContext());
+    private void loadAppearance() {
+        Context c = getContext();
+        SharedPreferences sp = prefs(c);
+        opacity = readFloat(sp, titleId, "opacity", 0.6f);
+        scale = readFloat(sp, titleId, "scale", 1f);
+        haptics = readBool(sp, titleId, "haptics", true);
+        mode = mode(c, titleId);
+        button = toggleButton(c, titleId);
+    }
+
+    private void loadLayout() {
+        if (prof == null) return;
+        SharedPreferences sp = prefs();
         for (int g = 0; g < GROUPS; g++) {
-            String[] v = prefs().getString("group" + g + "@" + prof, "0 0 1").split(" ");
+            String[] v = readString(sp, titleId, "group" + g + "@" + prof, "0 0 1").split(" ");
             try { gdx[g] = Float.parseFloat(v[0]); gdy[g] = Float.parseFloat(v[1]); gsc[g] = Float.parseFloat(v[2]); }
             catch (RuntimeException e) { gdx[g] = 0; gdy[g] = 0; gsc[g] = 1; }
         }
-        String[] v = prefs().getString("picture@" + prof, "0.5 " + defY()).split(" ");
+        String[] v = readString(sp, titleId, "picture@" + prof, "0.5 " + defY()).split(" ");
         try { placeX = Float.parseFloat(v[0]); placeY = Float.parseFloat(v[1]); } catch (RuntimeException e) { placeX = 0.5f; placeY = defY(); }
     }
 
+    private void load() {
+        loadAppearance();
+        loadLayout();
+    }
+
     private void saveLayout() {
+        if (prof == null) return;
         SharedPreferences.Editor e = prefs().edit();
-        for (int g = 0; g < GROUPS; g++) e.putString("group" + g + "@" + prof, gdx[g] + " " + gdy[g] + " " + gsc[g]);
-        e.putString("picture@" + prof, placeX + " " + placeY).commit();   // commit: the game process may end right after (Stop)
+        if (titleId != null) {
+            e.putBoolean("custom@" + titleId, true);
+            for (int g = 0; g < GROUPS; g++) e.putString(gkey(titleId, "group" + g + "@" + prof), gdx[g] + " " + gdy[g] + " " + gsc[g]);
+            e.putString(gkey(titleId, "picture@" + prof), placeX + " " + placeY);
+        } else {
+            for (int g = 0; g < GROUPS; g++) e.putString("group" + g + "@" + prof, gdx[g] + " " + gdy[g] + " " + gsc[g]);
+            e.putString("picture@" + prof, placeX + " " + placeY);
+        }
+        e.commit();   // commit: the game process may end right after (Stop)
     }
 
     private void relayout() { layout(getWidth(), getHeight()); }
@@ -314,7 +468,7 @@ final class TouchControls extends View {
         if (prof == null) return;   // not laid out yet
         placeY = Math.max(0, Math.min(1, y));
         relayout(); saveLayout();
-        Native.note(String.format(java.util.Locale.ROOT, "picture placed at y %.2f of the free space on screen %s", placeY, prof));
+        Native.note(String.format(Locale.ROOT, "picture placed at y %.2f of the free space on screen %s", placeY, prof));
     }
 
     /** Run when the editor opens, before it draws: closes what opened it (the in-game panel sets it to its close) and hides what lies over the controls (Paused) */
@@ -324,7 +478,7 @@ final class TouchControls extends View {
 
     boolean editing() { return editing; }
 
-    /** The layout editor: drag a group of controls to move it, pinch it to resize it, drag the picture to move it into the black bars; Done keeps it for this screen shape */
+    /** The layout editor: drag a group of controls (or an individual skill button) to move it, pinch to resize, drag the picture into the black bars */
     void startEditLayout() {
         if (editing || prof == null) return;
         if (onEditStart != null) onEditStart.run();
@@ -344,16 +498,49 @@ final class TouchControls extends View {
         relayout(); saveLayout();
     }
 
+    /** Copies the current standard layout & appearance settings to Global Default and syncs standard override keys back to inherit global. */
+    private void applyAsGlobal() {
+        SharedPreferences sp = prefs();
+        SharedPreferences.Editor e = sp.edit();
+        e.putFloat("opacity", opacity).putFloat("scale", scale).putBoolean("haptics", haptics);
+        e.putInt("mode", mode).putBoolean("button", button);
+        if (prof != null) {
+            for (int g = 0; g < STANDARD_GROUPS; g++) e.putString("group" + g + "@" + prof, gdx[g] + " " + gdy[g] + " " + gsc[g]);
+            e.putString("picture@" + prof, placeX + " " + placeY);
+        }
+        if (titleId != null) {
+            e.remove(gkey(titleId, "opacity")).remove(gkey(titleId, "scale")).remove(gkey(titleId, "haptics"))
+             .remove(gkey(titleId, "mode")).remove(gkey(titleId, "button"));
+            if (prof != null) {
+                for (int g = 0; g < STANDARD_GROUPS; g++) e.remove(gkey(titleId, "group" + g + "@" + prof));
+                e.remove(gkey(titleId, "picture@" + prof));
+            }
+        }
+        e.commit();
+        pruneCustom(sp, titleId);
+    }
+
+    /** Reverts this game back to inheriting Global Default and immediately applies it live. */
+    private void revertGame() {
+        if (titleId == null) return;
+        revertToGlobal(getContext(), titleId);
+        loadAppearance();
+        loadLayout();
+        tell();
+        relayout();
+        apply();
+    }
+
     /** The picture's position on this screen (the in-game panel's Picture rows): Top / Centre / Bottom of the free space */
     void positionRows(Context ctx, LinearLayout box) {
         TextView t = new TextView(ctx);
         t.setText("位置（当前屏幕）");
-        android.widget.RadioGroup rg = new android.widget.RadioGroup(ctx);
+        RadioGroup rg = new RadioGroup(ctx);
         rg.setOrientation(LinearLayout.HORIZONTAL);
         String[] names = {"顶部", "居中", "底部"};
         float[] at = {0, 0.5f, 1};
         for (int i = 0; i < 3; i++) {
-            android.widget.RadioButton b = new android.widget.RadioButton(ctx);
+            RadioButton b = new RadioButton(ctx);
             b.setText(names[i]); b.setId(4100 + i);   // fixed: the panel is built again on each open and each look change (generateViewId would climb into the other rows' ids)
             rg.addView(b);
             if (Math.abs(placeY - at[i]) < 0.01f) b.setChecked(true);
@@ -372,8 +559,21 @@ final class TouchControls extends View {
                 for (int k = 0; k < tool.length; k++) if (tool[k] != null && tool[k].contains(x, y)) { toolTap(k); return true; }
                 dragG = -1;
                 float pad = 10 * unit();
-                for (int g = 0; g < GROUPS; g++)
-                    if (gbox[g] != null && x >= gbox[g].left - pad && x <= gbox[g].right + pad && y >= gbox[g].top - pad && y <= gbox[g].bottom + pad) { dragG = g; break; }
+                // Check individual skill buttons (6..9) first so they remain cleanly selectable even if positioned close to A/B/X/Y or R-stick bounds
+                float bestSkillD = Float.MAX_VALUE;
+                for (int g = STANDARD_GROUPS; g < GROUPS; g++) {
+                    if (gbox[g] == null || x < gbox[g].left - pad || x > gbox[g].right + pad || y < gbox[g].top - pad || y > gbox[g].bottom + pad) continue;
+                    float dx = x - gbox[g].centerX(), dy = y - gbox[g].centerY(), d2 = dx * dx + dy * dy;
+                    if (d2 < bestSkillD) { bestSkillD = d2; dragG = g; }
+                }
+                if (dragG < 0) {
+                    float bestD = Float.MAX_VALUE;
+                    for (int g = 0; g < STANDARD_GROUPS; g++) {
+                        if (gbox[g] == null || x < gbox[g].left - pad || x > gbox[g].right + pad || y < gbox[g].top - pad || y > gbox[g].bottom + pad) continue;
+                        float dx = x - gbox[g].centerX(), dy = y - gbox[g].centerY(), d2 = dx * dx + dy * dy;
+                        if (d2 < bestD) { bestD = d2; dragG = g; }
+                    }
+                }
                 if (dragG < 0 && x >= picX * getWidth() && x <= (picX + picW) * getWidth() && y >= picY * getHeight() && y <= (picY + picH) * getHeight()) dragG = GROUPS;
                 dragId = id; lastX = x; lastY = y;
                 invalidate();
@@ -430,7 +630,7 @@ final class TouchControls extends View {
         if (haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
         if (k <= 2) { placeY = k * 0.5f; relayout(); saveLayout(); }
         else if (k == 3) resetLayout();
-        else { endEditLayout(); Native.note("on-screen controls: layout kept for screen " + prof + (custom() ? "" : " (the automatic one)")); }
+        else { endEditLayout(); Native.note("on-screen controls: layout kept for screen " + prof + (titleId != null ? " (game " + titleId + ")" : "") + (custom() ? "" : " (the automatic one)")); }
         invalidate();
     }
 
@@ -538,7 +738,10 @@ final class TouchControls extends View {
                     c.drawCircle(cx[i], cy[i], r[i], line);
                 }
                 text.setColor(held ? Color.argb(alpha(1f), 0, 0, 0) : Color.argb(alpha(1f), 255, 255, 255));
-                text.setTextSize(r[i] * (label[i].length() > 1 ? 0.72f : 0.95f));
+                float sz = r[i] * (label[i].length() > 1 ? 0.72f : 0.95f);
+                text.setTextSize(sz);
+                float tw = text.measureText(label[i]), maxW = (shape[i] == SHAPE_SHOULDER ? 1.75f : 1.58f) * r[i];
+                if (tw > maxW && tw > 0) text.setTextSize(sz * maxW / tw);
                 c.drawText(label[i], cx[i], cy[i] - (text.descent() + text.ascent()) / 2, text);
             }
         }
@@ -575,7 +778,9 @@ final class TouchControls extends View {
         text.setTextSize(13 * u);
         text.setColor(Color.argb(230, 255, 255, 255));
         String hint = dragG >= 0 && dragG < GROUPS ? GROUP_NAME[dragG] + "：拖动移动，双指捏合缩放（" + Math.round(gsc[dragG] * 100) + "%）"
-                : dragG == GROUPS ? "画面：拖动到黑边区域内调整位置" : "拖动按键组或画面；双指捏合按键组调整大小";
+                : dragG == GROUPS ? "画面：拖动到黑边区域内调整位置"
+                : titleId != null ? "拖动按键组或画面，双指捏合缩放（保存至当前游戏）"
+                : "拖动按键组或画面；双指捏合按键组调整大小";
         c.drawText(hint, w / 2f, y + bh + 22 * u, text);
     }
 
@@ -613,18 +818,20 @@ final class TouchControls extends View {
         }
     }
 
-    // ---- Settings: opacity, size and the haptic tick, kept in the app's preferences ----
+    // ---- Settings: opacity, size and the haptic tick, kept per game (falling back to global default) ----
     /** What a long press on the show / hide button opens: GameActivity's in-game panel (SidePanel), which holds these rows (controlRows) */
     Runnable openSettings;
     private void settings() { if (openSettings != null) openSettings.run(); }
 
-    /** The on-screen controls' rows of the in-game panel: Auto / On / Off, opacity, size, the haptic tick, the log over the game, Reset and the layout editor; each applies at once (kept for every game) */
+    /** The on-screen controls' rows of the in-game panel: scope status, Auto / On / Off, opacity, size, haptic tick, skill shortcuts, Reset / Global sync and the layout editor */
     void controlRows(Context ctx, LinearLayout box) {
+        boolean[] syncing = {false};
+        TextView scope = titleId != null ? new TextView(ctx) : null;
+        if (scope != null) { scope.setTextSize(12); box.addView(scope); }
         RadioGroup mg = new RadioGroup(ctx);
         mg.setOrientation(RadioGroup.HORIZONTAL);
         for (int i = 0; i < MODE_NAMES.length; i++) { RadioButton b = new RadioButton(ctx); b.setId(4000 + i); b.setText(MODE_NAMES[i]); mg.addView(b); }
         mg.check(4000 + mode);
-        mg.setOnCheckedChangeListener((g, id) -> { mode(ctx, id - 4000); setMode(id - 4000); });
         box.addView(mg);
         TextView ol = new TextView(ctx), sl = new TextView(ctx);
         SeekBar os = new SeekBar(ctx), ss = new SeekBar(ctx);
@@ -635,37 +842,221 @@ final class TouchControls extends View {
         hb.setText("按键震动反馈"); hb.setChecked(haptics);
         lb.setText("在画面上方显示日志"); lb.setChecked(showLog(ctx));
         tb.setText("显示隐藏/显示按钮（顶部居中）"); tb.setChecked(button);
-        tb.setOnCheckedChangeListener((b, v) -> setToggleButton(v));
+
+        android.widget.Button reset = new android.widget.Button(ctx);
+        reset.setText("重置参数");
+        android.widget.Button ed = new android.widget.Button(ctx);   // the layout editor (runs onEditStart); the picture's position is in the panel's Picture rows (positionRows)
+        ed.setText("编辑按键布局…");
+        android.widget.Button revert = titleId != null ? new android.widget.Button(ctx) : null;
+        android.widget.Button toGlobal = titleId != null ? new android.widget.Button(ctx) : null;
+
         Runnable labels = () -> { ol.setText("透明度 " + (os.getProgress() + 10) + "%"); sl.setText("大小 " + (ss.getProgress() + 60) + "%"); };
+        Runnable updateScope = () -> {
+            if (scope == null) return;
+            boolean own = isCustom(ctx, titleId);
+            scope.setText(own ? "当前方案：本游戏独立配置（不影响其他游戏）" : "当前方案：沿用全局默认配置");
+            scope.setTextColor(own ? 0xFFFFD54F : Color.LTGRAY);
+            if (revert != null) { revert.setEnabled(own); revert.setAlpha(own ? 1f : 0.45f); }
+        };
         labels.run();
+        updateScope.run();
+
+        mg.setOnCheckedChangeListener((g, id) -> {
+            if (syncing[0]) return;
+            int m = id - 4000;
+            if (titleId != null) mode(ctx, titleId, m);
+            else mode(ctx, m);
+            setMode(m);
+            updateScope.run();
+        });
+        tb.setOnCheckedChangeListener((b, v) -> {
+            if (syncing[0]) return;
+            setToggleButton(v);
+            updateScope.run();
+        });
         SeekBar.OnSeekBarChangeListener live = new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar b, int v, boolean user) {
                 labels.run();
+                if (syncing[0]) return;
                 opacity = (os.getProgress() + 10) / 100f;
                 float ns = (ss.getProgress() + 60) / 100f;
                 if (ns != scale) { scale = ns; layout(getWidth(), getHeight()); }
                 invalidate();
                 save();
+                updateScope.run();
             }
             @Override public void onStartTrackingTouch(SeekBar b) {}
             @Override public void onStopTrackingTouch(SeekBar b) {}
         };
         os.setOnSeekBarChangeListener(live);
         ss.setOnSeekBarChangeListener(live);
-        hb.setOnCheckedChangeListener((b, v) -> { haptics = v; save(); });
+        hb.setOnCheckedChangeListener((b, v) -> {
+            if (syncing[0]) return;
+            haptics = v;
+            save();
+            updateScope.run();
+        });
         lb.setOnCheckedChangeListener((b, v) -> prefs().edit().putBoolean("log", v).commit());
-        android.widget.Button reset = new android.widget.Button(ctx);
-        reset.setText("重置虚拟按键");
         reset.setOnClickListener(v -> { os.setProgress(50); ss.setProgress(40); hb.setChecked(true); });   // 60 % opacity, 100 % size, the tick on
-        box.addView(ol); box.addView(os); box.addView(sl); box.addView(ss); box.addView(hb); box.addView(lb); box.addView(tb); box.addView(reset);
-        android.widget.Button ed = new android.widget.Button(ctx);   // the layout editor (runs onEditStart); the picture's position is in the panel's Picture rows (positionRows)
-        ed.setText("编辑按键布局…");
         ed.setOnClickListener(v -> startEditLayout());
+
+        box.addView(ol); box.addView(os); box.addView(sl); box.addView(ss); box.addView(hb); box.addView(lb); box.addView(tb);
+        if (hasExtraSkills(titleId)) {
+            CheckBox eb = new CheckBox(ctx);
+            eb.setText("电光炸裂专属技能快捷键（技能2、必杀1、必杀2、终极技）");
+            eb.setChecked(extraSkills(ctx, titleId));
+            eb.setOnCheckedChangeListener((b, v) -> {
+                if (syncing[0]) return;
+                extraSkills(ctx, titleId, v);
+                relayout();
+            });
+            box.addView(eb);
+        }
+        box.addView(reset);
         box.addView(ed);
+        if (titleId != null) {
+            toGlobal.setText("将当前设置与布局设为全局默认");
+            toGlobal.setOnClickListener(v -> {
+                applyAsGlobal();
+                updateScope.run();
+                Toast.makeText(ctx, "已将当前布局与参数同步为全局默认", Toast.LENGTH_SHORT).show();
+            });
+            revert.setText("恢复沿用全局默认");
+            revert.setOnClickListener(v -> {
+                revertGame();
+                syncing[0] = true;
+                try {
+                    mg.check(4000 + mode);
+                    os.setProgress(Math.round(opacity * 100) - 10);
+                    ss.setProgress(Math.round(scale * 100) - 60);
+                    hb.setChecked(haptics);
+                    tb.setChecked(button);
+                    labels.run();
+                } finally {
+                    syncing[0] = false;
+                }
+                updateScope.run();
+                Toast.makeText(ctx, "已恢复沿用全局默认", Toast.LENGTH_SHORT).show();
+            });
+            box.addView(toGlobal);
+            box.addView(revert);
+        }
+    }
+
+    /** Summary label shown on GameSettings › 控制 › 屏幕虚拟按键 */
+    static String gameLabel(Context c, String titleId) {
+        String id = norm(titleId);
+        List<String> parts = new ArrayList<>();
+        parts.add(MODE_NAMES[mode(c, id)]);
+        if (hasExtraSkills(id) && extraSkills(c, id)) parts.add("含4个技能快捷键");
+        return (isCustom(c, id) ? "本游戏独立设置" : "沿用全局默认") + "（" + String.join("，", parts) + "）";
+    }
+
+    /** Per-game on-screen controls configuration dialog in GameSettings › 控制 */
+    static void gameDialog(Activity a, Game g, Runnable again) {
+        String id = norm(g.titleId);
+        if (id == null) return;
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+
+        box.addView(Ui.small(a, "未单独调整时沿用“设置 › 控制”中的全局默认。按键位置与大小可在进入游戏后打开侧边栏 › 控制 › 编辑按键布局… 拖动和双指缩放，调好后自动只对本游戏保存。"));
+
+        boolean custom = isCustom(a, id);
+        TextView st = Ui.text(a, custom ? "当前状态：已使用本游戏独立设置" : "当前状态：沿用全局默认", 13, custom ? R.color.bn_accent : R.color.bn_text_2, 600);
+        LinearLayout.LayoutParams stp = Ui.fill();
+        stp.topMargin = Ui.dp(a, 10);
+        box.addView(st, stp);
+
+        TextView mh = Ui.text(a, "显示模式", 14, R.color.bn_text, 700);
+        LinearLayout.LayoutParams mhp = Ui.fill();
+        mhp.topMargin = Ui.dp(a, 14);
+        box.addView(mh, mhp);
+        int[] modeSel = {hasOwnMode(a, id) ? mode(a, id) : -1};
+        String[] modeOpts = {
+                "沿用全局默认（" + MODE_NAMES[mode(a)] + "）",
+                "自动（连接手柄时隐藏）",
+                "开启（始终显示）",
+                "关闭（仅用原生触屏）"
+        };
+        RadioGroup mg = new RadioGroup(a);
+        for (int i = 0; i < modeOpts.length; i++) {
+            RadioButton rb = new RadioButton(a);
+            rb.setId(4200 + i);
+            rb.setText(modeOpts[i]);
+            mg.addView(rb);
+        }
+        mg.check(4200 + (modeSel[0] < 0 ? 0 : modeSel[0] + 1));
+        mg.setOnCheckedChangeListener((gr, checked) -> {
+            int idx = checked - 4200;
+            modeSel[0] = idx == 0 ? -1 : idx - 1;
+        });
+        box.addView(mg);
+
+        TextView bh = Ui.text(a, "顶部显示/隐藏按钮", 14, R.color.bn_text, 700);
+        LinearLayout.LayoutParams bhp = Ui.fill();
+        bhp.topMargin = Ui.dp(a, 12);
+        box.addView(bh, bhp);
+        int[] btnSel = {hasOwnToggleButton(a, id) ? (toggleButton(a, id) ? 1 : 0) : -1};
+        String[] btnOpts = {
+                "沿用全局默认（" + (toggleButton(a) ? "已开启" : "已关闭") + "）",
+                "开启",
+                "关闭"
+        };
+        RadioGroup bg = new RadioGroup(a);
+        for (int i = 0; i < btnOpts.length; i++) {
+            RadioButton rb = new RadioButton(a);
+            rb.setId(4210 + i);
+            rb.setText(btnOpts[i]);
+            bg.addView(rb);
+        }
+        bg.check(4210 + (btnSel[0] < 0 ? 0 : btnSel[0] == 1 ? 1 : 2));
+        bg.setOnCheckedChangeListener((gr, checked) -> {
+            int idx = checked - 4210;
+            btnSel[0] = idx == 0 ? -1 : idx == 1 ? 1 : 0;
+        });
+        box.addView(bg);
+
+        boolean[] extraOn = {extraSkills(a, id)};
+        if (hasExtraSkills(id)) {
+            CheckBox eb = new CheckBox(a);
+            eb.setText("专属技能快捷键（技能2、必杀1、必杀2、终极技）");
+            eb.setChecked(extraOn[0]);
+            eb.setOnCheckedChangeListener((v, on) -> extraOn[0] = on);
+            LinearLayout.LayoutParams ebp = Ui.fill();
+            ebp.topMargin = Ui.dp(a, 12);
+            box.addView(eb, ebp);
+            box.addView(Ui.small(a, "技能2 = ↑+B，必杀1 = ZL+X，必杀2 = ZL+↑+X，终极技 = ZL+↓+X；每个按钮可在布局编辑中各自独立拖动和双指缩放。"));
+        }
+
+        Ui.sheet(a, "屏幕虚拟按键：" + g.name, box)
+                .setPositiveButton("保存", (d, w) -> {
+                    mode(a, id, modeSel[0] < 0 ? null : modeSel[0]);
+                    toggleButton(a, id, btnSel[0] < 0 ? null : btnSel[0] == 1);
+                    if (hasExtraSkills(id)) extraSkills(a, id, extraOn[0]);
+                    again.run();
+                })
+                .setNeutralButton("恢复全局默认", (d, w) -> {
+                    revertToGlobal(a, id);
+                    again.run();
+                })
+                .setNegativeButton("取消", null)
+                .show();
     }
 
     /** Whether GameActivity keeps the newest log lines over the picture once the game draws (off by default; the settings dialog's last box) */
-    static boolean showLog(Context c) { return Prefs.open(c, "touch_controls").getBoolean("log", false); }
+    static boolean showLog(Context c) { return prefs(c).getBoolean("log", false); }
 
-    private void save() { prefs().edit().putFloat("opacity", opacity).putFloat("scale", scale).putBoolean("haptics", haptics).commit(); }
+    private void save() {
+        SharedPreferences sp = prefs();
+        SharedPreferences.Editor e = sp.edit();
+        if (titleId != null) {
+            e.putBoolean("custom@" + titleId, true)
+             .putFloat(gkey(titleId, "opacity"), opacity)
+             .putFloat(gkey(titleId, "scale"), scale)
+             .putBoolean(gkey(titleId, "haptics"), haptics);
+        } else {
+            e.putFloat("opacity", opacity).putFloat("scale", scale).putBoolean("haptics", haptics);
+        }
+        e.commit();
+    }
 }

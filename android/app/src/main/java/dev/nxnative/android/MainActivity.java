@@ -348,8 +348,9 @@ public final class MainActivity extends Activity {
                 .toggle(this, Prefs.overlay(this), (b, on) -> { Prefs.overlay(this, on); refreshSettings(); });
         play.addView(overlayRow.view);
         Ui.Setting touch = new Ui.Setting(this, "🎮", "屏幕虚拟按键", null).chevron(this);
-        touch.view.setOnClickListener(v -> new PadFocus.Builder(this).setTitle("屏幕虚拟按键")
+        touch.view.setOnClickListener(v -> new PadFocus.Builder(this).setTitle("屏幕虚拟按键（全局默认）")
                 .setSingleChoiceItems(TouchControls.MODE_NAMES, TouchControls.mode(this), (d, w) -> { TouchControls.mode(this, w); touch.value(touchLabel(w)); d.dismiss(); })
+                .setNeutralButton("重置全局布局", (d, w) -> { TouchControls.resetGlobalLayout(this); Toast.makeText(this, "已恢复全局默认虚拟按键布局", Toast.LENGTH_SHORT).show(); })
                 .setNegativeButton("取消", null).show());
         touch.value(touchLabel(TouchControls.mode(this)));
         ctl.addView(touch.view);

@@ -292,6 +292,7 @@ final class GameSettings {
         // ---- Controls ----
         controls.add(new Ui.Setting(a, "📳", "震动", null).toggle(a, Prefs.rumble(a, id), (b, on) -> Prefs.rumble(a, id, on)).says("触发手柄震动，未接手柄时由手机马达震动", "关闭震动"));
         controls.add(new Ui.Setting(a, "🕹️", "按键映射", v -> PadMapUi.forGame(a, g, again)).value(PadMapUi.label(a, id)).chevron(a));
+        controls.add(new Ui.Setting(a, "🎮", "屏幕虚拟按键", v -> TouchControls.gameDialog(a, g, again)).value(TouchControls.gameLabel(a, id)).chevron(a));
         controls.add(new Ui.Setting(a, "🎯", "体感灵敏度", v -> motionSens(a, g, again)).value(Prefs.MOTION_NAMES[Prefs.motionSens(a, id)]).note("手机陀螺仪转向时的放大倍率；下次启动生效").chevron(a));
 
         // ---- 高级 ----

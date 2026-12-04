@@ -176,6 +176,7 @@ final class Prefs {
             for (Profile.Option opt : p.options) e.remove(gameKey("opt_" + opt.env, titleId));
         }
         e.commit();
+        TouchControls.resetGame(c, titleId);
     }
 
     static void rememberFacts(Context c, String driverChoice, String vulkan) {
