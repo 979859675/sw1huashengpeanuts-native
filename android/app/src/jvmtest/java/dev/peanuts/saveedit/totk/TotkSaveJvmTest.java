@@ -158,18 +158,21 @@ public final class TotkSaveJvmTest {
         check(s2.food.size() == 1 && "Item_Fruit_A".equals(s2.food.get(0).recipe[0]), "food recipe persisted");
         check(s2.keyItems.size() == 2 && s2.keyItems.get(0).quantity == 500, "key item count persisted");
 
-        // Test Skyview Tower unlock and Korok Seed helper
+        // Test Skyview Tower unlock and Korok Seed helper (starting from existing 500 seeds)
         check(s2.hasTowers() && s2.unlockedTowerCount() == 0, "towers initially locked");
         s2.setAllTowers(true);
         check(s2.unlockedTowerCount() == 15 && s2.isTowerOn(1) && s2.isTowerOn(15), "all 15 towers unlocked");
         s2.setTower(3, false);
         check(s2.unlockedTowerCount() == 14 && !s2.isTowerOn(3), "single tower toggle");
-        check(s2.addKorokSeeds(cat, 100) && s2.korokSeedCount() == 100, "korok seeds added");
+        check(s2.korokSeedCount() == 500, "initial korok seed count is 500");
+        check(s2.addKorokSeeds(cat, 100) && s2.korokSeedCount() == 600, "korok seeds incremented to 600");
         check(s2.addKorokSeeds(cat, 1200) && s2.korokSeedCount() == 1000, "korok seeds capped at 1000");
         byte[] modified2 = s2.serialize();
         TotkSave s3 = TotkSave.parse(modified2);
         check(s3.unlockedTowerCount() == 14 && s3.isTowerOn(1) && !s3.isTowerOn(3) && s3.isTowerOn(15), "tower flags persisted");
         check(s3.korokSeedCount() == 1000, "korok seeds persisted");
+        check(s3.removeAt("key", 0) && s3.korokSeedCount() == 0, "korok seeds removed cleanly");
+        check(s3.addKorokSeeds(cat, 100) && s3.korokSeedCount() == 100, "korok seeds inserted when absent");
 
         // Test deletion shifts equip index properly
         s2.weaponEquipIndex = 1;
