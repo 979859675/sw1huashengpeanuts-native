@@ -43,9 +43,10 @@ if (nxVersionCode == null) {
         nxVersionCode = (x * 10000000 + y * 100000 + z * 100 + w) as int
     }
 }
-def signStore = System.getenv('NX_SIGN_STORE') ?: System.getenv('ANDROID_RELEASE_STORE_FILE')
-def signAlias = System.getenv('NX_SIGN_ALIAS') ?: System.getenv('ANDROID_RELEASE_KEY_ALIAS')
-def signStorePass = System.getenv('NX_SIGN_PASS') ?: System.getenv('ANDROID_RELEASE_STORE_PASSWORD')
+def defaultPeanutsStore = file('../../证书/saierda.keystore')
+def signStore = System.getenv('NX_SIGN_STORE') ?: System.getenv('ANDROID_RELEASE_STORE_FILE') ?: ((nxApp == 'peanuts' && !nxLive && defaultPeanutsStore.isFile()) ? defaultPeanutsStore.path : null)
+def signAlias = System.getenv('NX_SIGN_ALIAS') ?: System.getenv('ANDROID_RELEASE_KEY_ALIAS') ?: ((nxApp == 'peanuts' && !nxLive && defaultPeanutsStore.isFile()) ? 'saierda' : null)
+def signStorePass = System.getenv('NX_SIGN_PASS') ?: System.getenv('ANDROID_RELEASE_STORE_PASSWORD') ?: ((nxApp == 'peanuts' && !nxLive && defaultPeanutsStore.isFile()) ? '979859675' : null)
 def signKeyPass = System.getenv('ANDROID_RELEASE_KEY_PASSWORD') ?: signStorePass
 def hasCustomSign = (signStore && signAlias && signStorePass && new File(signStore).isFile())
 if ((nxLive || nxRelease) && !hasCustomSign)   // PEANUTS: nxRelease too

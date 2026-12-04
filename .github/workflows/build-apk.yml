@@ -1,6 +1,6 @@
 # The Simplified Chinese build's APK, on a GitHub-hosted Linux runner: the on-device packer's stage (peanuts/scripts/ondevice-stage.sh, the Linux
 # equivalent of android/ondevice/build.sh), then `./gradlew apk` with the real pack engine (-PnxPackStage). The app is built beside the official one,
-# under its own debug key as package dev.nxnative.android.peanuts (official releases use a separate release signing key).
+# as package dev.nxnative.android.peanuts and signed with the pinned repository keystore 证书/saierda.keystore unless overridden by release secrets.
 #
 #
 # A push to this branch builds the APK and uploads it as an artifact. A push whose commit message holds "[release]" also publishes it as the
@@ -135,8 +135,17 @@ jobs:
             printf '%s' "$ANDROID_RELEASE_KEYSTORE_B64" | tr -d '\r\n' | base64 -d > "$RUNNER_TEMP/release.jks"
             export ANDROID_RELEASE_STORE_FILE="$RUNNER_TEMP/release.jks"
             echo "signed_mode=release" >> "$GITHUB_OUTPUT"
+            echo "keystore_source=secret" >> "$GITHUB_OUTPUT"
+          elif [ -f ../../证书/saierda.keystore ]; then
+            export ANDROID_RELEASE_STORE_FILE="$(realpath ../../证书/saierda.keystore)"
+            export ANDROID_RELEASE_KEY_ALIAS="saierda"
+            export ANDROID_RELEASE_STORE_PASSWORD="979859675"
+            export ANDROID_RELEASE_KEY_PASSWORD="979859675"
+            echo "signed_mode=release" >> "$GITHUB_OUTPUT"
+            echo "keystore_source=repo" >> "$GITHUB_OUTPUT"
           else
-            echo "signed_mode=debug" >> "$GITHUB_OUTPUT"
+            echo "ERROR: signing keystore 证书/saierda.keystore not found!" >&2
+            exit 1
           fi
           ./gradlew --no-daemon --stacktrace -PnxApp=peanuts -PnxLabel="Peanuts Native 中文" -PnxVersion="$(cat ../../peanuts/VERSION)" -PnxPackStage="$STAGE_WORK/stage" apk 2>&1 | tee "$LOGDIR/gradle.log"
 
@@ -157,6 +166,12 @@ jobs:
           expected_sha=$(sed -n 's/.*EXPECTED_CERT_SHA256 = "\([^"]*\)".*/\1/p' "$bc" | head -n1)
           echo "APK cert SHA-256: $actual_sha (BuildConfig: $expected_sha)"
           test "$actual_sha" = "$expected_sha"
+          pinned_sha="7fba918f7aae18055d04ed6f09a38ccac0171cac5af99aa0146bb6e2049115cf"
+          if [ "${{ steps.gradle.outputs.keystore_source }}" = "repo" ] && [ "$actual_sha" != "$pinned_sha" ]; then
+            echo "ERROR: APK cert SHA-256 ($actual_sha) does not match pinned repo cert ($pinned_sha)!" >&2
+            exit 1
+          fi
+          echo "cert_sha=$actual_sha" >> "$GITHUB_OUTPUT"
           entries=$(unzip -Z1 "$apk")
           printf '%s\n' "$entries" | grep -qx 'lib/arm64-v8a/libnximport.so'
           printf '%s\n' "$entries" | grep -qx 'lib/arm64-v8a/libnxadreno.so'
@@ -206,7 +221,7 @@ jobs:
           Peanuts Native ${version} 的简体中文版（非官方构建，由 GitHub Actions 从本仓库源码构建）。
 
           - 包名：\`dev.nxnative.android.peanuts\`
-          - 签名：$([ "${{ steps.gradle.outputs.signed_mode }}" = "release" ] && echo "正式发布签名（已开启签名校验与加固）" || echo "debug 调试签名（开发版；若设备已安装正式签名版，需先卸载再安装）")
+          - 签名：$([ "${{ steps.gradle.outputs.signed_mode }}" = "release" ] && echo "固定正式发布签名（证书 SHA-256：\`${{ steps.apk.outputs.cert_sha }}\`，已开启签名校验；首次从旧 debug 版切换需先卸载旧版，后续版本可直接覆盖安装）" || echo "debug 调试签名（开发版；若设备已安装正式签名版，需先卸载再安装）")
           - 提交：\`${GITHUB_SHA:0:12}\`
           - SHA-256：\`${sha}\`
 

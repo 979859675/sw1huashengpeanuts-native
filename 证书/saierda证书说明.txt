@@ -4,7 +4,7 @@
 
 一、证书信息
 ----------------------------------------------------
-文件位置   : C:\Users\Administrator\Desktop\saierda.keystore
+文件位置   : 仓库内 证书/saierda.keystore
 别名(alias): saierda
 密码       : 979859675  (store 密码 与 key 密码相同)
 密钥算法   : RSA 2048 位
