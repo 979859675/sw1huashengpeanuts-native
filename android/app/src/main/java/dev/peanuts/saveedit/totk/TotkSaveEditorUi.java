@@ -339,9 +339,6 @@ public final class TotkSaveEditorUi {
             addPouchRow(pouchList, "⚙️", "左纳乌装置", String.valueOf(save.devices.size()), "点击修改胶囊数量或新增装置", v -> openCategoryDialog("devices", "左纳乌装置"));
             addPouchRow(pouchList, "🍲", "料理", String.valueOf(save.food.size()), "点击编辑料理效果、数量或新增", v -> openCategoryDialog("food", "料理"));
             addPouchRow(pouchList, "🔑", "重要物品", String.valueOf(save.keyItems.size()), "滑翔伞布料、电池、传送标记器与贤者盟约", v -> openCategoryDialog("key", "重要物品"));
-            if (save.hasTowers()) {
-                addPouchRow(pouchList, "🗼", "鸟望台解锁", save.unlockedTowerCount() + "/15", "一键点亮或单独切换全部 15 座鸟望台传送点", v -> openTowersDialog());
-            }
             PUi.add(host, pouchList, 6);
 
             // 5. Save / Discard buttons
@@ -724,77 +721,6 @@ public final class TotkSaveEditorUi {
                     refresh.run();
                     Toast.makeText(a, "已将当前持有项数量全部设为 999", Toast.LENGTH_SHORT).show();
                 });
-            } else if ("key".equals(cat)) {
-                addQuickPill(row, "克洛格果实 +100", () -> {
-                    if (save.addKorokSeeds(catalog, 100)) {
-                        markDirty();
-                        refresh.run();
-                        Toast.makeText(a, "克洛格果实数量：" + save.korokSeedCount(), Toast.LENGTH_SHORT).show();
-                    } else {
-                        Toast.makeText(a, "重要物品栏位已满", Toast.LENGTH_SHORT).show();
-                    }
-                });
-            }
-        }
-
-        private void openTowersDialog() {
-            if (save == null || !save.hasTowers()) return;
-            LinearLayout root = new LinearLayout(a);
-            root.setOrientation(LinearLayout.VERTICAL);
-
-            LinearLayout bar = new LinearLayout(a);
-            bar.setOrientation(LinearLayout.HORIZONTAL);
-            addQuickPill(bar, "全部解锁 (15/15)", () -> {
-                save.setAllTowers(true);
-                markDirty();
-                openTowersDialogReload(root);
-            });
-            addQuickPill(bar, "全部关闭", () -> {
-                save.setAllTowers(false);
-                markDirty();
-                openTowersDialogReload(root);
-            });
-            root.addView(bar, PUi.fill());
-
-            ScrollView sc = new ScrollView(a);
-            LinearLayout list = new LinearLayout(a);
-            list.setOrientation(LinearLayout.VERTICAL);
-            sc.addView(list);
-            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, 340));
-            slp.topMargin = PUi.dp(a, 8);
-            root.addView(sc, slp);
-            openTowersDialogReload(list);
-
-            AlertDialog dlg = PUi.sheet(a, "鸟望台解锁 (" + save.unlockedTowerCount() + "/15)", root)
-                    .setPositiveButton("完成", (d, w) -> render(TotkSaveBridge.activeSaveDir(a, gameObj), null))
-                    .create();
-            dlg.setOnDismissListener(d -> render(TotkSaveBridge.activeSaveDir(a, gameObj), null));
-            dlg.show();
-        }
-
-        private void openTowersDialogReload(LinearLayout listContainer) {
-            // When called from quick pill, find the inner LinearLayout inside the ScrollView
-            LinearLayout target = listContainer;
-            if (listContainer.getChildCount() >= 2 && listContainer.getChildAt(1) instanceof ScrollView) {
-                ScrollView sv = (ScrollView) listContainer.getChildAt(1);
-                if (sv.getChildCount() > 0 && sv.getChildAt(0) instanceof LinearLayout) {
-                    target = (LinearLayout) sv.getChildAt(0);
-                }
-            }
-            target.removeAllViews();
-            for (int i = 1; i <= 15; i++) {
-                final int idx = i;
-                android.widget.CheckBox cb = new android.widget.CheckBox(a);
-                cb.setText(String.format(Locale.ROOT, "%02d. %s", i, TotkSave.TOWER_NAMES_ZH[i - 1]));
-                cb.setTextSize(14);
-                cb.setTextColor(PUi.col(a, R.color.bn_text));
-                cb.setChecked(save.isTowerOn(i));
-                cb.setPadding(PUi.dp(a, 4), PUi.dp(a, 6), PUi.dp(a, 4), PUi.dp(a, 6));
-                cb.setOnCheckedChangeListener((btn, checked) -> {
-                    save.setTower(idx, checked);
-                    markDirty();
-                });
-                target.addView(cb, PUi.fill());
             }
         }
 

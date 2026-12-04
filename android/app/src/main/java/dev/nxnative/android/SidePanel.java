@@ -533,7 +533,6 @@ final class SidePanel extends FrameLayout {
 
     private void general() {
         note("打开此面板时游戏仍在后台运行；除注明“下次启动时生效”的项外，所有更改均立即生效并保存。");
-        totkModRows();   // PEANUTS
         panelRows();
         if (!ModsPanel.shows()) cheatRows();   // PEANUTS
 
@@ -741,24 +740,6 @@ final class SidePanel extends FrameLayout {
             box.addView(rg);
             note("将在下次启动时生效。");
         }
-    }
-
-    /** PEANUTS: 《王国之泪》实时模组悬浮菜单与悬浮球快捷入口 */
-    private void totkModRows() {
-        if (!dev.peanuts.mods.totk.TotkModOverlay.isAttached(act)) return;
-        head("王国之泪实时模组");
-        android.widget.CheckBox sw = new android.widget.CheckBox(act);
-        sw.setText("显示模组悬浮球与实时菜单");
-        sw.setChecked(dev.peanuts.mods.totk.TotkModPrefs.enabled(act, game()));
-        sw.setOnCheckedChangeListener((b, on) -> dev.peanuts.mods.totk.TotkModOverlay.setEnabledLive(act, game(), on));
-        box.addView(sw);
-        Button openMod = new Button(act);
-        openMod.setText(dev.peanuts.mods.totk.TotkModOverlay.isOpen(act) ? "收起实时模组菜单" : "打开实时模组菜单");
-        openMod.setOnClickListener(v -> {
-            close();
-            dev.peanuts.mods.totk.TotkModOverlay.toggle(act);
-        });
-        box.addView(openMod);
     }
 
     private void panelRows() {

@@ -71,7 +71,7 @@ public final class GameAreas {
                 "时域锐度", "contrast", "FSR 锐度", "contrast", "CRT 滤镜", "crt", "显示方式", "display", "画面比例", "aspect");
         group(GRAPHICS, "速度", "帧率上限", "gauge", "锁定 60 帧", "lock", "全速运行", "fast-forward", "动态分辨率", "dynamic", "帧生成", "frame-gen");
         group(OPTIONS, "游戏选项", "Switch 2 版", "cartridge", "完整植被", "leaf", "关闭隐藏图层", "layers", "金手指", "mods",
-                "金手指文件", "folder", "联机游玩", "link", "游戏语言", "language", "主机时间", "sun", "amiibo", "amiibo", "实时模组菜单", "mods");
+                "金手指文件", "folder", "联机游玩", "link", "游戏语言", "language", "主机时间", "sun", "amiibo", "amiibo");
         group(CONTROLS, "控制", "震动", "rumble", "按键映射", "buttons", "体感灵敏度", "aim");
         group(COMPANION, "副屏伴侣", "双屏伴侣", "companion", "从文件安装", "pack-in", "副屏显示", "screens-cover");
         group(SAVES, "存档", "备份存档", "save-up", "还原存档", "history", "导入存档", "save-down", "复制到其他用户", "users",

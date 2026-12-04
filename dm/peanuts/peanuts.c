@@ -39,7 +39,6 @@ typedef struct { uint64_t addr; uint64_t last; } cand_t;
 #include "peanuts_frametime.h"
 #include "peanuts_graph.h"
 #include "peanuts_audiosync.h"
-#include "totk_mod/totk_mod.h"
 #include <time.h>
 __attribute__((weak)) int nvn_game_fps(void);   // dm/gfx/nvn/hle_nvn.c: the game's own frame rate (60, 30 on present interval 2, or the host's cap)
 static void rt_tick(void);   // the companion runtime, below
@@ -303,7 +302,6 @@ void peanuts_tick(void) {
     { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); pn_as_frame((uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec, nvn_game_fps ? nvn_game_fps() : 60); }   // the game's pace for the audio output (peanuts_audiosync.c)
     g_frames++;
     rt_tick();   // the companion runtime: started at the first presented frame after main is loaded; its ticks come from a timer of its own (rt_thread)
-    totk_mod_tick();   // PEANUTS: TOTK 1.4.3 live memory mod engine (no-op unless enabled and build matches)
     if (g_frames % REFRESH_EVERY) return;
     pthread_mutex_lock(&g_mu);
     refresh();
