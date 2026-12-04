@@ -478,9 +478,13 @@ public final class TotkSave {
         return hasName("IsActivateCannon.Tower01");
     }
 
+    private static String towerSuffix(int index1to15) {
+        return index1to15 < 10 ? "Tower0" + index1to15 : "Tower" + index1to15;
+    }
+
     public boolean isTowerOn(int index1to15) {
         if (index1to15 < 1 || index1to15 > 15) return false;
-        String suffix = String.format(Locale.ROOT, "Tower%02d", index1to15);
+        String suffix = towerSuffix(index1to15);
         return getBoolIfExists("IsActivateCannon." + suffix) || getBoolIfExists("IsOpenCannon." + suffix);
     }
 
@@ -492,7 +496,7 @@ public final class TotkSave {
 
     public void setTower(int index1to15, boolean on) {
         if (index1to15 < 1 || index1to15 > 15) return;
-        String suffix = String.format(Locale.ROOT, "Tower%02d", index1to15);
+        String suffix = towerSuffix(index1to15);
         setBoolIfExists("IsActivateCannon." + suffix, on);
         setBoolIfExists("IsOpenCannon." + suffix, on);
         if (on) setBoolIfExists("IsVisitLocation." + suffix, true);
@@ -519,7 +523,7 @@ public final class TotkSave {
             }
         }
         if (keyItems.size() >= keyArrayCap) return false;
-        keyItems.add(new ItemEntry("Obj_KorokNuts", Math.min(cap, delta)));
+        keyItems.add(new ItemEntry("key", "Obj_KorokNuts", Math.min(cap, delta)));
         return true;
     }
 
