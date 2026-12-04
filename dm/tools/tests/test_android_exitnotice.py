@@ -110,6 +110,8 @@ class ExitNotice(unittest.TestCase):
         self.assertEqual(self.java('message', 'Test Game', '游戏发生错误并崩溃。', '游戏崩溃在错误的内存访问上（SIGBUS）。'),
                          'Test Game：游戏发生错误并崩溃。\\n\\n可能原因：游戏崩溃在错误的内存访问上（SIGBUS）。'
                          '\\n\\n“分享日志”会发送本次运行的日志，其中包含更多线索。')
+        self.assertEqual(self.java('error', 'Test Game', 'GPU 驱动发生崩溃。', '请前往“⋯ › 游戏设置 › GPU 驱动”切换其他驱动。', 'crash-driver'),
+                         'Test Game：GPU 驱动发生崩溃。\\n\\n请前往“⋯ › 游戏设置 › GPU 驱动”切换其他驱动。\\n\\n错误代码：crash-driver。“分享日志”会发送本次运行的日志，其中包含更多线索。')
         trace = 'java.lang.NullPointerException: boom\n\tat a.B.c(B.java:1)\n\tat a.B.d(B.java:2)\n\tat a.B.e(B.java:3)\n'
         self.assertEqual(self.java('block', 'main', self.file(trace), 2),
                          '[RED] crash: uncaught exception on thread main, the game process ends\\n[RED] crash: java.lang.NullPointerException: boom\\n'

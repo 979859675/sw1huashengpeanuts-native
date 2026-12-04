@@ -64,7 +64,19 @@ final class SetupPage {
     static boolean keysRejected;
     private static final java.util.Map<View, Boolean> HIDDEN = new java.util.WeakHashMap<>();
 
-    static boolean needed(Activity a) { return PeanutsPrefs.gameDirs(a).isEmpty() || !PeanutsPrefs.setupDone(a); }
+    /** Home 是否显示引导设置：尚未选择游戏目录，或未完成引导且库中尚无游戏（SetupSteps.needed） */
+    static boolean needed(Activity a) {
+        boolean done = PeanutsPrefs.setupDone(a);
+        if (SetupSteps.needed(PeanutsPrefs.gameDirs(a).size(), done, listedGames(a))) return true;
+        if (!done) PeanutsPrefs.setupDone(a, true);   // 旧版已添加过游戏：标记已完成引导，确保更新提示和启动问询正常显示
+        return false;
+    }
+
+    /** 启动器自身列表中的游戏数量（手动添加或本机已构建），读取位置与 FrontendFolder 一致；列表损坏时按 0 处理 */
+    private static int listedGames(Activity a) {
+        try { return new org.json.JSONArray(a.getSharedPreferences("games", android.content.Context.MODE_MULTI_PROCESS).getString("list", "[]")).length(); }
+        catch (org.json.JSONException e) { return 0; }
+    }
 
     static SetupSteps.State state(Activity a) {
         SetupSteps.State st = new SetupSteps.State();
@@ -513,6 +525,17 @@ final class SetupPage {
         add.setTag("add:games");
         chips.addView(add);
         if (firstChoice == null) firstChoice = add;
+        if (Environment.isExternalStorageManager()) {   // #1384: Android's picker refuses the storage's top and Download, so these go in by path
+            File root = Environment.getExternalStorageDirectory(), download = new File(root, Environment.DIRECTORY_DOWNLOADS), games = new File(root, "Games");
+            List<String> dirs = FolderKinds.GAMES.list(a);
+            if (download.isDirectory() && FolderList.holding(dirs, download.getPath()) == null)
+                chips.addView(chip(a, "folder", "使用 Download", null, Chip.ADD, v -> LibraryFolders.picked(a, FolderKinds.GAMES, download.getPath(), false)));
+            if (FolderList.holding(dirs, games.getPath()) == null)
+                chips.addView(chip(a, "add", games.isDirectory() ? "使用 Games 文件夹" : "创建 Games 文件夹", null, Chip.ADD, v -> {
+                    if (games.isDirectory() || games.mkdirs()) LibraryFolders.picked(a, FolderKinds.GAMES, games.getPath(), false);
+                    else LibrarySettings.error(a, "无法创建 Games 文件夹，请改用添加文件夹。");
+                }));
+        }
         body.addView(chips, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         View addons = link(a, "update", st.addonFolders == 0 ? "更新与 DLC 在另外的目录？点此一并添加" : "继续添加更新与 DLC 文件夹",
                 v -> LibraryFolders.pick(a, FolderKinds.ADDONS, false));

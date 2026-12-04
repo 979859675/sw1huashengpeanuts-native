@@ -76,6 +76,7 @@ public final class PrepareTextJvmTest {
         f = PrepareText.toolStopped("转换游戏代码", 2, null, log);
         plain(f.text, "any other stop");
         check(f.fix.equals(PrepareText.FIX_RETRY) && f.text.startsWith("转换游戏代码已中止。") && f.detail.endsWith("日志：" + log), "any other stop: Retry, Details has the log: " + f.detail);
+        check(f.id.equals(PrepareText.ID_STOPPED) && f.detail.startsWith("build-tool-stopped: 转换游戏代码, code 2\n"), "its id, and Details starts with the technical line: " + f.detail);
 
         String[] traced = {"targeted split: 1,442 of 186,583 RomFS files hold the shaders", "[RED] /Shader/a.bfsha: bad header (its shaders are left out)",
                 "progress: 16/1442", "Traceback (most recent call last):", "File \"/x/repo/dm/gfx/tools/shader_split.py\", line 3150, in main",
@@ -87,7 +88,8 @@ public final class PrepareTextJvmTest {
         check("[RED] KeyError: 'Shader/b.bfsha' (shader_split.py:3150)".equals(sr.reason), "the runner's red line: " + sr.reason);
         f = PrepareText.toolStopped("查找着色器", 1, sr.reason, log);
         plain(f.text, "an uncaught exception");
-        check(f.fix.equals(PrepareText.FIX_RETRY) && f.detail.startsWith("查找着色器结束，退出码：1。\n最后错误：KeyError: 'Shader/b.bfsha' (shader_split.py:3150)\n日志："), "its reason in Details: " + f.detail);
+        check(f.fix.equals(PrepareText.FIX_UPDATE) && f.id.equals(PrepareText.ID_TOOL_BUG) && f.detail.startsWith("build-tool-bug: 查找着色器, code 1, KeyError: 'Shader/b.bfsha' (shader_split.py:3150)\n"
+                + "查找着色器结束，退出码：1。\n最后错误：KeyError: 'Shader/b.bfsha' (shader_split.py:3150)\n日志："), "its reason in Details, after the technical line: " + f.detail);   // PEANUTS: build text in the player's words (0.1.8)
         sr = new PrepareText.StopReason();
         for (String l : new String[] {"Traceback (most recent call last):", "File \"t.py\", line 1, in <module>", "MemoryError"}) sr.line(l);
         f = PrepareText.toolStopped("查找着色器", 1, sr.reason, log);
@@ -152,15 +154,35 @@ public final class PrepareTextJvmTest {
         String step = "查找着色器";
         f = PrepareText.toolStopped(step, 1, "[RED] ValueError: invalid shader archive", log);
         String said = PrepareText.failureSummary(step, f.text, f.detail);
-        check(said.equals(step + "因意外异常而中止。" + PrepareText.RETRY_SHARE) && f.detail.contains("ValueError: invalid shader archive"), "an exception: plain on the card: " + said);
+        check(said.equals(step + "因意外异常而中止。" + PrepareText.RETRY_SHARE) && f.detail.contains("ValueError: invalid shader archive") && f.fix.equals(PrepareText.FIX_RETRY)
+                && f.id.equals(PrepareText.ID_EXCEPTION), "a ValueError (damaged or cut game data, frostbite.py, ttdat.py): Retry, as before: " + said);
+        for (String retry : new String[] {"[RED] IndexError: index out of range (ttdat.py:80)", "[RED] ImportError: dlopen failed: Out of memory (nxlz4.py:3)",
+                "[RED] ModuleNotFoundError: No module named 'nxlz4' (shader_split.py:12)"}) {
+            PrepareText.Failure k = PrepareText.toolStopped(step, 1, retry, log);
+            check(k.fix.equals(PrepareText.FIX_RETRY) && k.id.equals(PrepareText.ID_EXCEPTION), "keeps Retry: " + retry + " -> " + k.id + " " + k.fix);
+        }
+        f = PrepareText.toolStopped(step, 1, "[RED] TypeError: unsupported operand type(s) for +: 'int' and 'NoneType' (shader_split.py:4410)", log);
+        check(f.text.equals(step + "因应用工具内部错误（TypeError）而中止，重试仍会在此停止。请前往“设置 › 更新”检查是否有新版本，或分享构建日志反馈。") && f.fix.equals(PrepareText.FIX_UPDATE) && f.id.equals(PrepareText.ID_TOOL_BUG), "a bug in a tool: no Retry: " + f.text);
         plain(said, "an exception's card");
+        // the Hades build of 0.1.10: a profile without shader_groups (games/game.py's KeyError), Retry offered and tried nine times
+        f = PrepareText.toolStopped(step, 1, "[RED] KeyError: '/data/data/dev.nxnative.android.peanuts/files/pack/0713c1c492aa248f/repo/dm/games/0100535012974000/game.tsv "
+                + "has no key shader_groups' (game.py:30)", log);
+        plain(f.text, "a profile without a key");
+        check(f.id.equals(PrepareText.ID_PROFILE_KEY) && f.fix.equals(PrepareText.FIX_UPDATE) && f.text.equals(step + "已中止：当前应用版本对该游戏的配置缺少 \"shader_groups\" 项，重试仍会在此停止。请前往“设置 › 更新”检查是否有新版本，或分享构建日志反馈。"), "a profile key: " + f.text);
+        check(f.detail.startsWith("build-profile-key: " + step + ", code 1, KeyError: 'dm/games/0100535012974000/game.tsv has no key shader_groups' (game.py:30)\n"),
+                "the technical line with the repository's own path: " + f.detail);
+        f = PrepareText.toolStopped(step, 1, "[RED] EOFError: Compressed file ended before the end-of-stream marker was reached (nsz.py:88)", log);
+        plain(f.text, "a file that could not be read");
+        check(f.id.equals(PrepareText.ID_READ) && f.fix.equals(PrepareText.FIX_RETRY) && f.text.contains("（EOFError）") && f.text.contains("重试"), "a read error: Retry: " + f.text);
+        f = PrepareText.toolStopped(step, 1, "[RED] lz4.frame.LZ4FrameError: frame corrupt (nxlz4.py:12)", log);
+        check(f.id.equals(PrepareText.ID_EXCEPTION) && f.fix.equals(PrepareText.FIX_RETRY), "another exception: as before, Retry: " + f.text);
         f = PrepareText.toolStopped(step, 9, null, log);
         check(PrepareText.failureSummary(step, f.text, f.detail).equals(step + "已中止。" + PrepareText.RETRY_SHARE), "no reason in the log");
         f = PrepareText.toolStopped(step, 1, "[RED] ENOSPC while writing", log);
         String full = PrepareText.failureSummary(step, f.text, f.detail);
         check(full.contains("清理部分空间") && !full.contains("ENOSPC") && f.detail.contains("ENOSPC while writing"), "the recovery action on the card: " + full);
         f = PrepareText.toolStopped(step, -9, "Killed", log);
-        check(f.text.contains("系统强制结束") && !f.text.contains("内存不足"), "killed: Android closed it: " + f.text);
+        check(f.text.contains("系统强制结束") && !f.text.contains("内存不足") && f.id.equals(PrepareText.ID_KILLED), "killed: Android closed it, no claim of why: " + f.text);
         check(PrepareText.failureSummary(step, "Legacy error", "").equals("Legacy error"), "old job without separate details");
         check(PrepareText.failureSummary(step, "", "").equals(step + "已中止。" + PrepareText.RETRY_SHARE), "empty failure");
 

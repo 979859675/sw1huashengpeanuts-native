@@ -201,6 +201,7 @@ final class ExitWatch {
 
     // ---- The log's digest (LogDigest, with dm/tools/log_rules.tsv and log_noise.tsv from the APK's assets) ----
     private static List<LogDigest.Row> rules, noise;
+    private static List<Errors.Row> errors;
 
     private static String asset(Context c, String name) throws IOException {
         try (InputStream in = c.getAssets().open(name); ByteArrayOutputStream o = new ByteArrayOutputStream()) {
@@ -216,8 +217,10 @@ final class ExitWatch {
         try {
             synchronized (ExitWatch.class) {
                 if (rules == null) { rules = LogDigest.rules(asset(c, LogDigest.RULES_ASSET)); noise = LogDigest.noise(asset(c, LogDigest.NOISE_ASSET)); }
+                if (errors == null) errors = Errors.table(asset(c, Errors.ASSET));
             }
             LogDigest d = new LogDigest(rules, noise);
+            d.errors = errors;
             d.readTail(log, LogDigest.TAIL_BYTES);
             LogDigest.Verdict v = d.verdict(rec, end.reason, end.status, end.desc, end.background);
             File dg = digestOf(log);
@@ -285,19 +288,24 @@ final class ExitWatch {
                 if (a.isFinishing() || a.isDestroyed()) return;
                 shown(a);
                 File dg = log == null ? null : digestOf(log);
-                String url = v == null ? null : v.docUrl();
+                Errors.Error err = v == null ? null : v.error;   // the catalogue's words for this end (dm/tools/errors.tsv), when the digest named one
+                if (err != null && Errors.fallback(err.id)) err = null;   // a fallback row: ExitNotice's sentence from Android's reason is more exact
+                String url = err != null && !err.doc.isEmpty() ? LogDigest.DOCS_BASE + err.doc : v == null ? null : v.docUrl();
                 String likely = LogDigest.likely(v, end.why);
                 FixFinder.Fix fix = FixOffer.find(a, v, rec);   // "Try: <row>" for this end (FixFinder), on the notice and on What it means
-                AlertDialog.Builder b = new PadFocus.Builder(a).setTitle(ExitNotice.TITLE).setMessage(ExitNotice.message(rec.get("name"), end.why, likely))
+                String text = err != null ? ExitNotice.errorMessage(rec.get("name"), err.player, err.todo, err.id) : ExitNotice.message(rec.get("name"), end.why, likely);
+                AlertDialog.Builder b = new PadFocus.Builder(a).setTitle(ExitNotice.TITLE).setMessage(text)
                         .setPositiveButton("确定", null);
                 FixOffer.add(a, b, fix, rec);
                 if (log != null) b.setNeutralButton("分享日志", (d, w) -> dev.peanuts.ui.BuildLogUi.shareLog(a, rec.get("title"), rec.get("name"), log, () -> a.shareLog(log, dg != null && dg.isFile() ? dg : null)));   // PEANUTS: asks between this run and the game's build when it has one (dev.peanuts.ui.BuildLogUi.shareLog)
-                if (v != null && v.rule != null) {
+                if (v != null && (v.rule != null || err != null)) {
+                    // 原因说明：优先显示错误目录的原因与技术详情，其次显示日志规则的含义与原因
+                    String meaning = err != null ? err.cause : v.meaning, detail = err != null ? err.tech : v.cause;
                     b.setNegativeButton("原因说明", (d, w) -> {
-                        CharSequence msg = ExitNotice.meaningMessage(v.meaning, v.cause);
-                        if (v.cause != null && !v.cause.isEmpty() && v.meaning != null && !v.meaning.isEmpty()) {
+                        CharSequence msg = ExitNotice.meaningMessage(meaning, detail);
+                        if (detail != null && !detail.isEmpty() && meaning != null && !meaning.isEmpty()) {
                             SpannableString ss = new SpannableString(msg);
-                            int start = v.meaning.length() + 2;
+                            int start = meaning.length() + 2;
                             if (start < ss.length()) {
                                 ss.setSpan(new RelativeSizeSpan(0.85f), start, ss.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                                 msg = ss;

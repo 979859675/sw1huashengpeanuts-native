@@ -30,8 +30,9 @@ public final class LibrarySettings {
     public static final int REQ_MOD_FOLDER = 69, REQ_MOD_ZIP = 70;
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static String fontsState;
-    private static PUi.Setting keysRow, fontsRow, directNspRow, companionsRow, themeRow, hapticsRow, motionRow, soundsRow, swapRow, tvRow, tvCompanionRow, besideRow, bottomRow, gamesRow, smoothRow, mixAudioRow, devRow, homeViewRow;
+    private static PUi.Setting keysRow, fontsRow, directNspRow, companionsRow, themeRow, hapticsRow, motionRow, soundsRow, swapRow, tvRow, tvCompanionRow, besideRow, bottomRow, gamesRow, smoothRow, mixAudioRow, devRow, homeViewRow, rescanRow;
     private static Activity rowsOf;
+    private static boolean rescanAsked;   // Rescan was tapped: its row says what the scan found
 
     private LibrarySettings() {}
 
@@ -46,8 +47,8 @@ public final class LibrarySettings {
         fontsRow = new PUi.Setting(a, "🔤", "固件", Haptics.on(Haptics.Word.TICK, v -> pickFirmwareSource(a))).chevron(a);
         card.addView(fontsRow.view);
         PUi.add(card, PUi.body(a, KEYS_FIRMWARE_GUIDANCE), 12);
-        card.addView(new PUi.Setting(a, "🔄", "重新扫描", Haptics.on(Haptics.Word.CLICK, v -> { Library.rescan(a); Toast.makeText(a, "正在重新扫描文件夹", Toast.LENGTH_SHORT).show(); }))
-                .value("重新检索文件夹中的游戏与资源").chevron(a).view);
+        rescanRow = new PUi.Setting(a, "🔄", "重新扫描", Haptics.on(Haptics.Word.CLICK, v -> { rescanAsked = true; Library.rescan(a); scanned(); })).value(rescanValue(a)).chevron(a);
+        card.addView(rescanRow.view);
         PUi.Setting charge = new PUi.Setting(a, "🔌", "仅在充电时构建", null).value("新构建仅在设备接入电源充电时启动")
                 .toggle(a, PeanutsPrefs.buildOnlyCharging(a), (b, on) -> { Feel.toggled(b, on); PeanutsPrefs.buildOnlyCharging(a, on); dev.peanuts.build.BuildPipeline.lookAgain(a); });
         charge.view.setOnClickListener(v -> charge.toggle.toggle());
@@ -162,6 +163,10 @@ public final class LibrarySettings {
         }
         card.addView(new PUi.Setting(a, "", "更新日志", Haptics.on(Haptics.Word.TICK, v -> UpdatePage.openNotes(a))).chevron(a)
                 .value("查看 " + dev.nxnative.android.BuildConfig.VERSION_NAME + " 版本更新内容").view);
+        PUi.Setting beta = new PUi.Setting(a, "", "测试版更新", null).value("新版本在成为正式版前的首日也推送测试版提示")
+                .toggle(a, PeanutsPrefs.betaUpdates(a), (b, on) -> { Feel.toggled(b, on); PeanutsPrefs.betaUpdates(a, on); UpdatePage.betaChanged(a, on); });
+        beta.view.setOnClickListener(v -> beta.toggle.toggle());
+        card.addView(beta.view);
         if (dev.peanuts.build.Kits.remote()) card.addView(KitsUi.row(a));
         else if (dev.peanuts.build.ModKits.fetches()) card.addView(KitsUi.modRow(a));
         smoothRow = new PUi.Setting(a, "", "纯净体验", null)
@@ -276,6 +281,20 @@ public final class LibrarySettings {
                     : "游戏封面：游玩时副屏展示当前游戏封面。在主屏四指轻点可显示或隐藏。点击改由 Android 原生接管。");
         }
         ScreensCard.refresh();
+    }
+
+    /** Rescan's row follows the scan: Library calls this when one ends */
+    static void scanned() {
+        if (rescanRow != null && rowsOf != null) rescanRow.value(rescanValue(rowsOf));
+    }
+
+    /** 扫描状态与结果说明：扫描时同步主页提示，完成后显示库中游戏总数 */
+    private static String rescanValue(Activity a) {
+        Library lib = Library.of(a);
+        if (lib != null && lib.scanningNow()) { int n = PeanutsPrefs.roots(a).size(); return "正在查找 " + n + " 个文件夹…"; }
+        if (!rescanAsked || lib == null) return "重新读取文件夹中的游戏与资源";
+        int n = lib.gamesShown();
+        return "完成：库中共有 " + n + " 款游戏，点击可重新读取文件夹。";
     }
 
     static CharSequence keysValue(Activity a) {
@@ -536,10 +555,20 @@ public final class LibrarySettings {
         refreshRows();
         new Thread(() -> {
             File tmp = new File(a.getCacheDir(), "firmware_import.zip");
+            long size = sizeOf(a, u);   // 0: the provider does not say
             try (InputStream in = a.getContentResolver().openInputStream(u); OutputStream o = new FileOutputStream(tmp)) {
                 if (in == null) throw new IOException("未选中有效文件");
-                byte[] buf = new byte[1 << 20]; int n; long total = 0;
-                while ((n = in.read(buf)) > 0) { o.write(buf, 0, n); total += n; if (total > 8L << 30) throw new IOException("文件过大，不像固件 ZIP 压缩包"); }
+                byte[] buf = new byte[1 << 20]; int n; long total = 0, shown = 0;
+                while ((n = in.read(buf)) > 0) {
+                    o.write(buf, 0, n); total += n;
+                    if (total > 8L << 30) throw new IOException("文件过大，不像固件 ZIP 压缩包");
+                    long now = android.os.SystemClock.elapsedRealtime();
+                    if (now - shown >= 500) {
+                        shown = now;
+                        String line = "正在复制固件压缩包，" + (total >> 20) + (size > 0 ? " / " + (size >> 20) : "") + " MB";
+                        UI.post(() -> { if (fontsState != null && fontsState.startsWith("正在复制固件压缩包")) { fontsState = line; refreshRows(); } });
+                    }
+                }
             } catch (IOException | RuntimeException e) {
                 tmp.delete();
                 UI.post(() -> { fontsState = "未能添加固件：无法复制压缩包（" + e.getMessage() + "）"; refreshRows(); });
@@ -548,6 +577,14 @@ public final class LibrarySettings {
             String name = displayName(a, u);
             UI.post(() -> { PeanutsPrefs.firmwareDir(a, name != null ? name : "固件 ZIP"); extractFonts(a, tmp.getPath(), tmp); });
         }, "peanuts-firmware-copy").start();
+    }
+
+    /** The picked file's size from its provider, 0 when it does not say */
+    private static long sizeOf(Activity a, Uri u) {
+        try (android.database.Cursor c = a.getContentResolver().query(u, new String[] {android.provider.OpenableColumns.SIZE}, null, null, null)) {
+            if (c != null && c.moveToFirst() && !c.isNull(0)) return Math.max(0, c.getLong(0));
+        } catch (Exception ignored) { /* no size: the line counts up without one */ }
+        return 0;
     }
 
     private static String displayName(Activity a, Uri u) {
@@ -583,8 +620,13 @@ public final class LibrarySettings {
                 if (!s.file.isFile() || protectedDirect.contains(dev.peanuts.build.NspDirect.canon(s.file))) continue;
                 File f = s.file;
                 String size = String.format(java.util.Locale.ROOT, "%.1f GB", f.length() / 1e9);
-                box.addView(new PUi.Setting(a, "🗑️", t.name.isEmpty() ? t.titleId : t.name, v -> PUi.confirmDanger(a, "删除原始游戏文件？",
-                        "即将删除 " + f.getName() + "（" + size + "）。" + (t.name.isEmpty() ? "该游戏" : t.name) + "仍可从已构建版本继续游玩并保留存档。若以后需应用新版本更新，需要重新提供此文件。", "删除", () -> new Thread(() -> {
+                PUi.Setting[] row = new PUi.Setting[1];
+                row[0] = new PUi.Setting(a, "🗑️", t.name.isEmpty() ? t.titleId : t.name, v -> PUi.confirmDanger(a, "删除原始游戏文件？",
+                        "即将删除 " + f.getName() + "（" + size + "）。" + (t.name.isEmpty() ? "该游戏" : t.name) + "仍可从已构建版本继续游玩并保留存档。若以后需应用新版本更新，需要重新提供此文件。", "删除", () -> {
+                            row[0].value("正在删除 " + f.getName() + "…");
+                            row[0].view.setEnabled(false);
+                            row[0].view.setAlpha(0.6f);
+                            new Thread(() -> {
                             LibraryScanner.icon(a, t);
                             boolean ok = f.isFile() && t.base.file.isFile() && t.base.file.length() > 0 && f.delete();
                             UI.post(() -> {
@@ -593,8 +635,10 @@ public final class LibrarySettings {
                                 if (d[0] != null) d[0].dismiss();
                                 Library.rescan(a);
                             });
-                        }, "peanuts-free-space").start()))
-                        .value(PUi.joined("原始文件 " + size, f.getName())).view);
+                        }, "peanuts-free-space").start();
+                        }))
+                        .value(PUi.joined("原始文件 " + size, f.getName()));
+                box.addView(row[0].view);
             }
         }
         d[0] = PUi.sheet(a, "释放空间", box).setPositiveButton("完成", null).show();

@@ -59,7 +59,7 @@ final class UpdateHint {
     static String line() {
         Offer o = Updates.offer();
         if (o == null) return "";
-        String v = "版本 " + o.version, part = Math.round(Updates.done() / 1048576.0) + " / " + Problem.mb(Updates.total());
+        String v = "版本 " + o.version + (o.beta ? "（测试版）" : ""), part = Math.round(Updates.done() / 1048576.0) + " / " + Problem.mb(Updates.total());
         switch (Updates.phase()) {
             case RUNNING: return v + "，正在下载，" + part;
             case PAUSED: return v + "，已暂停（" + part + "）";

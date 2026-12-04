@@ -138,7 +138,7 @@ jobs:
           else
             echo "signed_mode=debug" >> "$GITHUB_OUTPUT"
           fi
-          ./gradlew --no-daemon --stacktrace -PnxApp=peanuts -PnxLabel="Peanuts Native 中文" -PnxPackStage="$STAGE_WORK/stage" apk 2>&1 | tee "$LOGDIR/gradle.log"
+          ./gradlew --no-daemon --stacktrace -PnxApp=peanuts -PnxLabel="Peanuts Native 中文" -PnxVersion="$(cat ../../peanuts/VERSION)" -PnxPackStage="$STAGE_WORK/stage" apk 2>&1 | tee "$LOGDIR/gradle.log"
 
       - name: The APK
         id: apk

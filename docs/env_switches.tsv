@@ -510,8 +510,8 @@ DM_VK_CHUNK_PASS	switch	`=<n>`（Android 端，实时生效，默认 150；`0` �
 DM_VK_CLASSIC_RP	switch	`1`（Android 端，需重启，默认关闭；对应“游戏设置 › 经典渲染通道”）将游戏渲染通道构建为使用 `imagelessFramebuffer` 的 `VkRenderPass` 而非动态渲染（在高通官方驱动上单通道 CPU 开销更低）；需设备支持 `imagelessFramebuffer`
 DM_VK_COALESCE_PCT	switch	`=<percent>`（实时生效，默认 40）进程内存映射数达到 `vm.max_map_count` 该百分比后，Vulkan 重放将在提交开头空闲队列并将紧邻放置内存段合并拷贝为一段；`0` 始终合并
 DM_VK_COMPILE_TRACE	diagnostic	`1`（Android 端，需重启；默认关闭）记录每一次驱动着色器模块、图形管线与计算管线创建的单调时钟起止纳秒耗时、线程 ID、返回值与字节数；保留当前 FPCR 策略；不计入事先的 CPU SPIR-V 重写耗时 [PEANUTS]
-DM_VK_CRT	player	`=<n>`（Android 端，实时生效，0）使用 CRT 显像管效果替代呈现缩放（`vka_present.c` crt_copy、`dm/gfx/vk_android/crt/crt.frag`）：1 扫描线、2 平面 CRT（扫描线、栅格遮罩、暗角）、3 曲面 CRT；由“CRT 滤镜”设置写入 [PEANUTS]
-DM_VK_CRT_LINES	player	`=<n>`（Android 端，实时生效，0 = 由预设决定）`DM_VK_CRT` 在画面高度上绘制的扫描线数量，上限为屏幕像素高度的三分之一 [PEANUTS]
+DM_VK_CRT	player	`=<n>`（Android 端，实时生效，0）使用 CRT 显像管或掌机 LCD 滤镜替代呈现缩放（`vka_present.c` crt_copy、`dm/gfx/vk_android/crt/crt.frag`）：1 扫描线、2 平面 CRT（扫描线、栅格遮罩、暗角）、3 曲面 CRT、4 掌机 LCD 点阵屏、5 LCD RGB 次像素（LCD3x）；由“CRT 滤镜”设置写入 [PEANUTS]
+DM_VK_CRT_LINES	player	`=<n>`（Android 端，实时生效，0 = 由预设决定）`DM_VK_CRT` 在画面高度上绘制的扫描线数（点阵屏/LCD3x 为像素单元行数），上限为屏幕像素高度的三分之一 [PEANUTS]
 DM_VK_CS_ASYNC	switch	`0`（Android 端，实时生效，默认 1；需开启 `DM_VK_PSO_ASYNC` 线程）计算分派等待所需管线就绪；`1` 将缓存未命中的计算管线交由后台异步线程编译（跳过期间的分派直到完成；支持 `pipelineCreationCacheControl` 时先做纯缓存查询）。含整型重定型图像的计算管线仍留在帧路径
 DM_VK_CS_ASYNC_RETYPE	switch	`0`（Android 端，实时生效，默认 1；需开启 `DM_VK_CS_ASYNC`）将含整型重定型图像的计算管线留在帧路径同步编译（2026-11-21 前行为）；`1` 一并放入后台异步编译并先跳过分派（避免《塞尔达无双：灾厄启示录》无预热种子时初战卡顿 1.3–2.4 秒）[PEANUTS]
 DM_VK_CS_IMG_ALIAS	switch	`1`（Android 端，实时生效，默认关闭）分派前将与另一已写入同子资源存储图像存在不同视图格式或数值类别别名的只读计算存储图像先拷入临时图像（`vka_draw.c` `cs_img_alias_prep`）；由有需要的游戏档案通过 `option` / `recommend` 启用 [PEANUTS]

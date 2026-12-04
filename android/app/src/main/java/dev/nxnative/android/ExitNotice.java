@@ -120,6 +120,15 @@ final class ExitNotice {
         return n + "：" + cause + (likely == null || likely.isEmpty() ? "" : "\n\n可能原因：" + likely) + "\n\n“分享日志”会发送本次运行的日志，其中包含更多线索。";
     }
 
+    /**
+     * The notice's text for an end the error catalogue names (dm/tools/errors.tsv through LogDigest's verdict): the game's name and what happened, what to do, and the
+     * error's id, which the log's digest and the issue it is reported in start with
+     */
+    static String errorMessage(String name, String player, String todo, String id) {
+        String n = name == null || name.isEmpty() || name.equals("null") ? "该游戏" : name;
+        return n + "：" + player + (todo == null || todo.isEmpty() ? "" : "\n\n" + todo) + "\n\n错误代码：" + id + "。“分享日志”会发送本次运行的日志，其中包含更多线索。";
+    }
+
     /** The "What it means" dialog text: the plain-words meaning, with the technical cause below it */
     static String meaningMessage(String meaning, String cause) {
         if (meaning == null || meaning.isEmpty()) return cause == null ? "" : cause;

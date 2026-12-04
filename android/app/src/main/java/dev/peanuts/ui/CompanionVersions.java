@@ -154,7 +154,12 @@ public final class CompanionVersions {
 
     private void render() {
         box.removeAllViews();
-        if (loading) { PUi.add(box, PUi.body(act, "正在加载版本列表…"), 0); return; }
+        if (loading) {   // 网络目录加载时使用应用内滑动进度条，避免文字刷屏
+            android.widget.ProgressBar bar = Strip.card(act);
+            bar.setIndeterminate(true);
+            PUi.add(box, bar, 8);
+            return;
+        }
         if (loadError != null && versions.isEmpty()) { PUi.add(box, PUi.body(act, "无法加载目录。请检查网络连接后重新打开。"), 0); return; }
         if (root == null) { PUi.add(box, PUi.body(act, "请先构建游戏，双屏插件将安装到构建目录旁。"), 0); return; }
         if (versions.isEmpty()) { PUi.add(box, PUi.body(act, "此游戏暂无双屏插件。"), 0); return; }

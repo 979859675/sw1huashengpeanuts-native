@@ -550,7 +550,7 @@ final class SidePanel extends FrameLayout {
         Button stop = new Button(act);
         stop.setText("停止游戏");
         stop.setOnClickListener(v -> padDialog(new AlertDialog.Builder(act).setTitle("停止运行游戏？").setMessage("游戏将直接结束，未保存的进度将会丢失。运行日志会保留以供“分享日志”。")
-                .setPositiveButton("停止", (d, w) -> { Native.note("stopped by the user"); ExitWatch.stopped(); if (act instanceof GameActivity) ((GameActivity) act).backToFrontend(); android.os.Process.killProcess(android.os.Process.myPid()); })
+                .setPositiveButton("停止", (d, w) -> { Native.note("stopped by the user"); ExitWatch.stopped(); dev.peanuts.launch.PlayTime.stopped(act); /* PEANUTS: 强制结束进程会跳过 onDestroy，需在此记录游玩时长与最近运行 */ if (act instanceof GameActivity) ((GameActivity) act).backToFrontend(); android.os.Process.killProcess(android.os.Process.myPid()); })
                 .setNegativeButton("继续运行", null).show()));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = Math.round(24 * getResources().getDisplayMetrics().density);
