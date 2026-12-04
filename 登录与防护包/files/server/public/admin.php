@@ -1,6 +1,6 @@
 <?php
 // Web admin: the registration passphrases (several at once, shown here, with how many registered under each),
-// the accounts (with the passphrase each one used), disable / enable, clear the device list.
+// the accounts (10 per page, searchable by username, with the passphrase each one used), disable / enable, clear the device list.
 // Open https://ly.xzcqgzs.cn/admin.php (HTTPS only; see DEPLOY.md).
 // The admin is set up on the first visit: the first account name and password entered here become the admin account.
 require __DIR__ . '/../src/common.php';
@@ -15,6 +15,17 @@ header('Content-Type: text/html; charset=utf-8');
 header('Referrer-Policy: same-origin');
 
 function h(string $s): string { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); }
+
+function like_escape(string $s): string {
+    return strtr($s, ['!' => '!!', '%' => '!%', '_' => '!_']);
+}
+
+function admin_url(string $q = '', int $page = 1): string {
+    $params = [];
+    if ($q !== '') $params['q'] = $q;
+    if ($page > 1) $params['page'] = $page;
+    return $params ? ('admin.php?' . http_build_query($params)) : 'admin.php';
+}
 
 function csrf(): string {
     if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16));
@@ -38,7 +49,7 @@ body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Micr
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
 .card h2{font-size:16px;margin:0 0 10px}
 .muted{color:var(--muted);font-size:13px}
-input[type=text],input[type=password]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:inherit}
+input[type=text],input[type=password],input[type=search]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:inherit}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .row input{flex:1 1 200px;min-width:0}
 .stack{display:flex;flex-direction:column;gap:10px}
@@ -46,6 +57,11 @@ button,.btn{padding:10px 16px;border:0;border-radius:8px;background:var(--accent
 button.ghost,.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 button.warn{background:var(--danger);color:#fff}
 button:disabled{opacity:.5;cursor:default}
+.btn.disabled{opacity:.45;pointer-events:none}
+.pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+.pager-nav{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.pager .btn{padding:6px 12px;font-size:13px}
+.pager-gap{padding:0 4px}
 .msg{padding:10px 12px;border-radius:8px;margin-bottom:12px;background:rgba(30,142,62,.12);color:var(--ok)}
 .msg.err{background:rgba(192,57,43,.12);color:var(--danger)}
 .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px}
@@ -82,7 +98,7 @@ CSS;
 }
 
 // log out
-if (($_GET['logout'] ?? '') === '1') {
+if (isset($_GET['logout']) && is_string($_GET['logout']) && $_GET['logout'] === '1') {
     $_SESSION = [];
     session_destroy();
     header('Location: admin.php');
@@ -188,20 +204,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+$db = db();
 $csrf = h(csrf());
-$passes = db()->query(
+$passes = $db->query(
     'SELECT p.id, p.phrase, p.enabled, p.created_at, COUNT(u.id) AS n
      FROM passphrases p LEFT JOIN users u ON u.passphrase_id = p.id
      GROUP BY p.id, p.phrase, p.enabled, p.created_at ORDER BY p.id'
 )->fetchAll();
-$rows = db()->query(
+
+$q = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
+$per_page = 10;
+$total_all = (int)$db->query('SELECT COUNT(*) AS n FROM users')->fetch()['n'];
+$where = '';
+$like = '';
+if ($q !== '') {
+    $where = " WHERE u.username LIKE ? ESCAPE '!'";
+    $like = '%' . like_escape($q) . '%';
+    $st = $db->prepare('SELECT COUNT(*) AS n FROM users u' . $where);
+    $st->execute([$like]);
+    $total = (int)$st->fetch()['n'];
+} else {
+    $total = $total_all;
+}
+$total_pages = max(1, (int)ceil($total / $per_page));
+$page = isset($_GET['page']) && is_string($_GET['page']) ? (int)$_GET['page'] : 1;
+if ($page < 1) $page = 1;
+if ($page > $total_pages) $page = $total_pages;
+$offset = ($page - 1) * $per_page;
+
+$st = $db->prepare(
     'SELECT u.id, u.username, u.disabled, u.created_at, p.phrase, COUNT(d.id) AS devices
      FROM users u
      LEFT JOIN passphrases p ON p.id = u.passphrase_id
-     LEFT JOIN devices d ON d.user_id = u.id
-     GROUP BY u.id, u.username, u.disabled, u.created_at, p.phrase ORDER BY u.id'
-)->fetchAll();
+     LEFT JOIN devices d ON d.user_id = u.id'
+    . $where .
+    ' GROUP BY u.id, u.username, u.disabled, u.created_at, p.phrase
+     ORDER BY u.id
+     LIMIT ? OFFSET ?'
+);
+$idx = 1;
+if ($q !== '') $st->bindValue($idx++, $like, PDO::PARAM_STR);
+$st->bindValue($idx++, $per_page, PDO::PARAM_INT);
+$st->bindValue($idx++, $offset, PDO::PARAM_INT);
+$st->execute();
+$rows = $st->fetchAll();
 
+$self_url = h(admin_url($q, $page));
 $out = '<div class="top"><div><h1>账号后台</h1><div class="muted">管理员：' . h((string)$_SESSION['admin']) . '</div></div>'
     . '<a class="btn ghost" href="admin.php?logout=1">退出</a></div>';
 if ($msg !== '') $out .= flash($msg, $msg_err);
@@ -213,7 +261,7 @@ $out .= '<div class="card"><h2>注册口令（' . count($passes) . '）</h2>'
     . '<p class="muted">' . ($open > 0
         ? '当前启用 ' . $open . ' 个。用户注册时输入其中任意一个启用的口令即可。'
         : '<span class="badge off">没有启用的口令，注册已关闭</span>') . '</p>'
-    . '<form method="post" class="row"><input type="hidden" name="csrf" value="' . $csrf . '">'
+    . '<form method="post" action="' . $self_url . '" class="row"><input type="hidden" name="csrf" value="' . $csrf . '">'
     . '<input type="hidden" name="act" value="add_pass">'
     . '<input type="text" name="phrase" minlength="8" maxlength="64" placeholder="新口令（8-64 位）" required autocomplete="off">'
     . '<button>添加口令</button></form>';
@@ -229,14 +277,14 @@ if (!$passes) {
             . '<td data-label="注册人数">' . (int)$p['n'] . ' 人</td>'
             . '<td data-label="创建时间">' . h((string)$p['created_at']) . '</td>'
             . '<td class="acts-cell"><div class="acts">'
-            . '<form method="post" class="row"><input type="hidden" name="csrf" value="' . $csrf . '">'
+            . '<form method="post" action="' . $self_url . '" class="row"><input type="hidden" name="csrf" value="' . $csrf . '">'
             . '<input type="hidden" name="act" value="edit_pass"><input type="hidden" name="id" value="' . (int)$p['id'] . '">'
             . '<input type="text" class="pp-input" name="phrase" minlength="8" maxlength="64" value="' . h($p['phrase']) . '" required autocomplete="off">'
             . '<button class="ghost">修改</button></form>'
-            . '<form method="post"><input type="hidden" name="csrf" value="' . $csrf . '">'
+            . '<form method="post" action="' . $self_url . '"><input type="hidden" name="csrf" value="' . $csrf . '">'
             . '<input type="hidden" name="id" value="' . (int)$p['id'] . '">'
             . '<button class="ghost" name="act" value="toggle_pass">' . ($on ? '停用' : '启用') . '</button></form>'
-            . '<form method="post" onsubmit="return confirm(\'确定删除这个口令？已注册的账号不受影响，但之后不能再用这个口令注册。\')">'
+            . '<form method="post" action="' . $self_url . '" onsubmit="return confirm(\'确定删除这个口令？已注册的账号不受影响，但之后不能再用这个口令注册。\')">'
             . '<input type="hidden" name="csrf" value="' . $csrf . '"><input type="hidden" name="id" value="' . (int)$p['id'] . '">'
             . '<button class="warn" name="act" value="del_pass">删除</button></form>'
             . '</div></td></tr>';
@@ -246,9 +294,17 @@ if (!$passes) {
 $out .= '</div>';
 
 // the accounts
-$out .= '<div class="card"><h2>账号（' . count($rows) . '）</h2>';
+$acc_title = $q !== '' ? ('账号（匹配 ' . $total . ' / 共 ' . $total_all . '）') : ('账号（' . $total_all . '）');
+$out .= '<div class="card"><h2>' . $acc_title . '</h2>'
+    . '<form method="get" action="admin.php" class="row" style="margin-bottom:12px">'
+    . '<input type="search" name="q" value="' . h($q) . '" placeholder="搜索用户名…" autocomplete="off">'
+    . '<button type="submit">搜索</button>'
+    . ($q !== '' ? '<a class="btn ghost" href="admin.php">清空</a>' : '')
+    . '</form>';
 if (!$rows) {
-    $out .= '<p class="muted">还没有账号。把注册口令告诉用户，让他们在 App 里注册即可。</p>';
+    $out .= $q !== ''
+        ? '<p class="muted">没有找到用户名包含“' . h($q) . '”的账号。<a class="btn ghost" style="margin-left:8px;padding:4px 10px;font-size:13px" href="admin.php">查看全部</a></p>'
+        : '<p class="muted">还没有账号。把注册口令告诉用户，让他们在 App 里注册即可。</p>';
 } else {
     $out .= '<table class="tbl"><thead><tr><th>ID</th><th>用户名</th><th>注册口令</th><th>状态</th><th>设备数</th><th>创建时间（UTC）</th><th>操作</th></tr></thead><tbody>';
     foreach ($rows as $r) {
@@ -260,16 +316,45 @@ if (!$rows) {
             . '<td data-label="设备数">' . (int)$r['devices'] . ' / 2</td>'
             . '<td data-label="创建时间">' . h((string)$r['created_at']) . '</td>'
             . '<td class="acts-cell"><div class="acts">'
-            . '<form method="post"><input type="hidden" name="csrf" value="' . $csrf . '">'
+            . '<form method="post" action="' . $self_url . '"><input type="hidden" name="csrf" value="' . $csrf . '">'
             . '<input type="hidden" name="id" value="' . (int)$r['id'] . '">'
             . '<button class="ghost" name="act" value="toggle">' . ($off ? '启用' : '禁用') . '</button></form>'
-            . '<form method="post" onsubmit="return confirm(\'确定清空该账号的设备绑定？\')">'
+            . '<form method="post" action="' . $self_url . '" onsubmit="return confirm(\'确定清空该账号的设备绑定？\')">'
             . '<input type="hidden" name="csrf" value="' . $csrf . '">'
             . '<input type="hidden" name="id" value="' . (int)$r['id'] . '">'
             . '<button class="ghost" name="act" value="reset_devices">清空设备</button></form>'
             . '</div></td></tr>';
     }
     $out .= '</tbody></table>';
+
+    $out .= '<div class="pager"><div class="muted">第 ' . $page . ' / ' . $total_pages . ' 页 · 每页 ' . $per_page . ' 个 · 共 ' . $total . ' 个账号</div>';
+    if ($total_pages > 1) {
+        $out .= '<div class="pager-nav">';
+        $out .= $page > 1
+            ? '<a class="btn ghost" href="' . h(admin_url($q, $page - 1)) . '">上一页</a>'
+            : '<span class="btn ghost disabled" aria-disabled="true">上一页</span>';
+        $pages = [1];
+        $start = max(2, $page - 2);
+        $end = min($total_pages - 1, $page + 2);
+        for ($i = $start; $i <= $end; $i++) $pages[] = $i;
+        if ($total_pages > 1) $pages[] = $total_pages;
+        $pages = array_values(array_unique($pages));
+        $prev_num = 0;
+        foreach ($pages as $pnum) {
+            if ($prev_num > 0 && $pnum - $prev_num > 1) $out .= '<span class="muted pager-gap">…</span>';
+            if ($pnum === $page) {
+                $out .= '<span class="btn" aria-current="page">' . $pnum . '</span>';
+            } else {
+                $out .= '<a class="btn ghost" href="' . h(admin_url($q, $pnum)) . '">' . $pnum . '</a>';
+            }
+            $prev_num = $pnum;
+        }
+        $out .= $page < $total_pages
+            ? '<a class="btn ghost" href="' . h(admin_url($q, $page + 1)) . '">下一页</a>'
+            : '<span class="btn ghost disabled" aria-disabled="true">下一页</span>';
+        $out .= '</div>';
+    }
+    $out .= '</div>';
 }
 $out .= '</div>';
 page($out);
