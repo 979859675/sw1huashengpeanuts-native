@@ -20,3 +20,10 @@ HANDOFF*.md
 ONDEVICE*.md
 STUTTER-TEST*.md
 *.internal.md
+
+# Local CMake build output and Android Studio IDE files
+/build/
+.idea/
+.gradle/
+*.iml
+local.properties
