@@ -1,3 +1,0 @@
-C:\Users\Administrator\AppData\Local\Microsoft\WinGet\Packages\Kitware.CMake_Microsoft.Winget.Source_8wekyb3d8bbwe\cmake-4.4.4-windows-x86_64\bin\cmake.exe -E rm -f CMakeFiles\direct_test.dir/objects.a
-C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\direct_test.dir/objects.a @CMakeFiles\direct_test.dir\objects1.rsp
-C:\msys64\ucrt64\bin\cc.exe -static -Wl,--whole-archive CMakeFiles\direct_test.dir/objects.a -Wl,--no-whole-archive -o direct_test.exe -Wl,--out-implib,libdirect_test.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\direct_test.dir\linkLibs.rsp
