@@ -58,7 +58,7 @@ void nxin_stick_ex(float x, float y, float deadzone, float anti_deadzone, int32_
 // A data model the launcher draws: each control has a centre in normalized screen coordinates (0..1, origin top left) and a radius in units of the screen height,
 // so circles stay round on any aspect ratio. Touches that land on a control drive it; every other touch inside the game's picture is a touchscreen finger
 enum { NXT_BUTTON = 0, NXT_STICK = 1, NXT_DPAD = 2 };
-#define NXT_MAX 24
+#define NXT_MAX 32
 typedef struct { int kind; uint64_t buttons; int stick; float x, y, r; char label[8]; } nxhost_touch_control;   // stick: 0 left, 1 right (NXT_STICK only)
 typedef struct { int id, ctl, slot; float x, y; } nxin_pointer;   // ctl: control index, or -1 for a touchscreen finger in slot (dm_touch id), -2 for a touch outside both
 typedef struct {

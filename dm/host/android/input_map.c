@@ -170,7 +170,9 @@ static float dist(const nxin_touch *t, const nxhost_touch_control *c, float x, f
 static int hit(const nxin_touch *t, float x, float y) {
     int best = -1; float bd = 0;
     for (int i = 0; i < t->n; i++) {
-        const nxhost_touch_control *c = &t->c[i]; float dx, dy, d = dist(t, c, x, y, &dx, &dy);
+        const nxhost_touch_control *c = &t->c[i];
+        if (c->kind < NXT_BUTTON || c->kind > NXT_DPAD) continue;   // launcher-supplied hidden controls keep their slot but never intercept the game's touchscreen
+        float dx, dy, d = dist(t, c, x, y, &dx, &dy);
         float grab = c->kind == NXT_STICK ? STICK_GRAB : c->kind == NXT_DPAD ? DPAD_GRAB : 1;
         if (d <= c->r * grab && (best < 0 || d / c->r < bd)) { best = i; bd = d / c->r; }
     }

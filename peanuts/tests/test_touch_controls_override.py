@@ -1,6 +1,9 @@
-"""Per-game overridable virtual touch controls and DRAGON BALL: Sparking! ZERO skill shortcut buttons."""
+"""Per-game virtual controls, per-button options, custom simultaneous chords, and Sparking! ZERO shortcuts."""
 from pathlib import Path
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,7 +18,9 @@ class TouchControlsOverrideTests(unittest.TestCase):
 
     def test_sparking_zero_four_independent_skill_buttons(self):
         self.assertIn('SPARKING_ZERO_ID = "010035F022078000"', self.tc)
-        self.assertIn('STANDARD_GROUPS = 6, SKILL_GROUPS = 4, GROUPS = STANDARD_GROUPS + SKILL_GROUPS', self.tc)
+        self.assertIn('STANDARD_GROUPS = 6, SKILL_GROUPS = 4', self.tc)
+        self.assertIn('GROUPS = STANDARD_GROUPS + SKILL_GROUPS + MAX_CUSTOM_COMBOS', self.tc)
+        self.assertIn('MAX_CUSTOM_COMBOS = TouchCombo.MAX', self.tc)
         for idx, mask, label in (
             (6, 'UP | B', '技能2'),
             (7, 'ZL | X', '必杀1'),
@@ -24,13 +29,30 @@ class TouchControlsOverrideTests(unittest.TestCase):
         ):
             self.assertIn(f'add(BUTTON, {mask}, 0, SHAPE_ROUND, {idx},', self.tc)
             self.assertIn(f'"{label}"', self.tc)
-        # Total controls (15 standard + 4 skill = 19) must remain within NXT_MAX (24) in input_map.h
+        # 15 standard controls + 4 game-specific skills + up to 8 custom chords = 27, within the host's fixed arrays.
         h = (ROOT / 'dm/host/android/input_map.h').read_text(encoding='utf-8')
         m = re.search(r'#define\s+NXT_MAX\s+(\d+)', h)
         self.assertIsNotNone(m)
         nxt_max = int(m.group(1))
         self.assertIn(f'MAX = {nxt_max}', self.tc)
-        self.assertLessEqual(19, nxt_max)
+        self.assertLessEqual(27, nxt_max)
+
+    @unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'needs a JDK')
+    def test_custom_chord_codec_on_jvm(self):
+        src = ROOT / 'android/app/src/main/java/dev/nxnative/android/TouchCombo.java'
+        test = ROOT / 'android/app/src/jvmtest/java/dev/nxnative/android/TouchComboJvmTest.java'
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(['javac', '-encoding', 'UTF-8', '-Xlint:all', '-Werror', '-d', d, str(src), str(test)], check=True)
+            subprocess.run(['java', '-cp', d, 'dev.nxnative.android.TouchComboJvmTest'], check=True)
+
+    def test_individual_button_settings_and_user_chords_are_wired(self):
+        for token in ('singleButtonMode', 'controlSettingsDialog(', 'controlVisible', 'controlOpacity', 'controlScale',
+                      'editCombos(', 'TouchCombo.parse(', 'TouchCombo.encode(', 'ZL | X', 'onTouchEvent'):
+            self.assertIn(token, self.tc)
+        h = (ROOT / 'dm/host/android/input_map.h').read_text(encoding='utf-8')
+        self.assertIn('#define NXT_MAX 32', h)
+        native = (UP / 'MainActivity.java').read_text(encoding='utf-8')
+        self.assertIn('TouchControls.editCombos(this, null', native)
 
     def test_per_game_override_keys_and_revert_hooks(self):
         for token in (

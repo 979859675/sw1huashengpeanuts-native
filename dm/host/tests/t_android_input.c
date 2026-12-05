@@ -137,6 +137,21 @@ static void t_layout(void) {
     CHECK(nxin_touch_event(&t, AM_POINTER_DOWN, 4, 0.5f, 0.5f) == 2, "the open picture is still the touchscreen");
     CHECK(nxin_touch_set_layout(&t, NULL, 0, &kept) == 3 && kept == 13 && ctl(&t, DM_BTN_A) >= 0, "the default layout back: %d", kept);
     nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry); CHECK(b == 0 && rx == 0 && ry == 0, "and nothing held");
+
+    nxhost_touch_control many[NXT_MAX]; memset(many, 0, sizeof many);
+    for (int i = 0; i < NXT_MAX; i++) many[i] = (nxhost_touch_control){NXT_BUTTON, DM_BTN_A, 0, 0.5f, 0.5f, 0.05f, "A"};
+    many[0].kind = -1; many[0].buttons = DM_BTN_B;
+    CHECK(nxin_touch_set_layout(&t, many, NXT_MAX, &kept) == 0 && kept == 32, "all 32 launcher control slots are accepted");
+    CHECK(nxin_touch_event(&t, AM_DOWN, 9, 0.5f, 0.5f) == 1, "a visible chord-control slot is hit");
+    nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry); CHECK(b == DM_BTN_A, "hidden slot is ignored while visible slots still respond: %#llx", (unsigned long long)b);
+    nxin_touch_event(&t, AM_UP, 9, 0.5f, 0.5f);
+
+    nxhost_touch_control chord = {NXT_BUTTON, DM_BTN_ZL | DM_BTN_X, 0, 0.5f, 0.5f, 0.08f, "ZL+X"};
+    CHECK(nxin_touch_set_layout(&t, &chord, 1, &kept) == 0 && kept == 1, "a single simultaneous chord button is accepted");
+    CHECK(nxin_touch_event(&t, AM_DOWN, 10, 0.5f, 0.5f) == 1, "chord button press");
+    nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry); CHECK(b == (DM_BTN_ZL | DM_BTN_X), "one touch presses every chord member together: %#llx", (unsigned long long)b);
+    CHECK(nxin_touch_event(&t, AM_UP, 10, 0.5f, 0.5f) == 1, "chord button release");
+    nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry); CHECK(b == 0, "one release releases every chord member: %#llx", (unsigned long long)b);
 }
 static void t_motion(void) {
     float acc[3], rot[3];

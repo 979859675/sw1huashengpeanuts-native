@@ -354,6 +354,10 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("取消", null).show());
         touch.value(touchLabel(TouchControls.mode(this)));
         ctl.addView(touch.view);
+        ctl.addView(new Ui.Setting(this, "🔘", "逐键设置", v -> TouchControls.controlSettingsDialog(this, null, null, this::refreshSettings))
+                .value("独立控制每个虚拟按键的显示、大小、透明度和位置").chevron(this).view);
+        ctl.addView(new Ui.Setting(this, "✚", "自定义组合键", v -> TouchControls.editCombos(this, null, null, this::refreshSettings))
+                .value(TouchControls.comboSummary(this, null) + " · 多键同时按下与释放").chevron(this).view);
         Ui.Setting rot = new Ui.Setting(this, "🔄", "屏幕旋转", null).chevron(this);
         rot.view.setOnClickListener(v -> new PadFocus.Builder(this).setTitle("屏幕旋转")
                 .setSingleChoiceItems(Prefs.ROTATION_NAMES, Prefs.rotationAuto(this) ? 1 : 0, (d, w) -> { Prefs.rotationAuto(this, w == 1); rot.value(rotationLabel(w == 1)); d.dismiss(); })

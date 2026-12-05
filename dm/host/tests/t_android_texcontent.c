@@ -42,6 +42,17 @@ int main(void) {
     // a CPU_UNCACHED pool is CPU-writable: the fill's conditions (a flush, data) stay in storage_mode, not here
     CHECK(vka_tc_sampled_content(0, OK_T, NVN_MEMORY_POOL_FLAGS_CPU_UNCACHED, 0, 0, 1, 1, 1) == 1, "a CPU_UNCACHED pool's texture with data was kept out");
 
+    // Tears of the Kingdom flame-effect candidate path: a CPU-writable IMAGE texture first read as a sample, before any GPU write.
+    CHECK(vka_tc_dirty_upload_first(1, 1, 1, 0, NVN_TEXTURE_FLAGS_IMAGE, OK_P), "first-read tex_dirty_upload must include CPU-writable IMAGE textures");
+    CHECK(!vka_tc_dirty_upload_first(0, 1, 1, 0, NVN_TEXTURE_FLAGS_IMAGE, OK_P), "profile off keeps the old path");
+    CHECK(!vka_tc_dirty_upload_first(1, 0, 1, 0, NVN_TEXTURE_FLAGS_IMAGE, OK_P), "a texture not first read as a sample or copy source stays out");
+    CHECK(!vka_tc_dirty_upload_first(1, 1, 0, 0, NVN_TEXTURE_FLAGS_IMAGE, OK_P), "a texture without a pool stays out");
+    CHECK(!vka_tc_dirty_upload_first(1, 1, 1, 1, NVN_TEXTURE_FLAGS_IMAGE, OK_P), "a packaged-layout texture keeps its existing path");
+    CHECK(!vka_tc_dirty_upload_first(1, 1, 1, 0, NVN_TEXTURE_FLAGS_IMAGE | NVN_TEXTURE_FLAGS_COMPRESSIBLE, OK_P), "COMPRESSIBLE keeps its existing path");
+    CHECK(!vka_tc_dirty_upload_first(1, 1, 1, 0, NVN_TEXTURE_FLAGS_IMAGE | NVN_TEXTURE_FLAGS_SPARSE, OK_P), "SPARSE keeps its existing path");
+    CHECK(!vka_tc_dirty_upload_first(1, 1, 1, 0, NVN_TEXTURE_FLAGS_IMAGE, NVN_MEMORY_POOL_FLAGS_CPU_NO_ACCESS), "CPU_NO_ACCESS storage stays out");
+    CHECK(!vka_tc_dirty_upload_first(1, 1, 1, 0, NVN_TEXTURE_FLAGS_IMAGE, NVN_MEMORY_POOL_FLAGS_VIRTUAL), "virtual storage stays out");
+
     printf("t_android_texcontent: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;
 }

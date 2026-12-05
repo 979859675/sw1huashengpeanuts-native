@@ -9,10 +9,12 @@
 //   content): Switch 1 games ran with cleared images, and a reused pool slot's leftover bytes are not the new texture's content. Measured on FINAL FANTASY XII THE
 //   ZODIAC AGE's target rings (2026-11-20): a 128x128 RGBA8 texture in a CPU_CACHED | GPU_CACHED | COMPRESSIBLE pool, stored by the CPU before its first use,
 //   never flushed: the host made a zero image and every target circle and line drew transparent.
-// The exclusions: IMAGE, the two LINEAR flags and SPARSE have content rules of their own (their formats and uses: storage_mode and the entries above). COMPRESSIBLE
-// (UBWC: the GPU may store the texture compressed) keeps out on NVN2, as kartnative's rule has it; on NVN1 the data check is the evidence, so the flag stays out
-// only of NVN2: a texture the CPU fills holds plain texels, and one the GPU wrote is GPU content (gpu_image_over, and gpu_owned ends the tracking). FINAL FANTASY
-// XII flags its whole UI pool and these textures COMPRESSIBLE (pool flags 0xa4, texture flags 0x8).
+// The exclusions: IMAGE, the two LINEAR flags and SPARSE have content rules of their own for this general first-sample rule (their formats and uses: storage_mode and
+// the entries above). The profile-specific tex_dirty_upload rule below is separate: IMAGE means storage-capable, not necessarily GPU-owned, so it may take a CPU-written
+// IMAGE texture at its first read if no GPU image owns the same storage.
+// COMPRESSIBLE (UBWC: the GPU may store the texture compressed) keeps out on NVN2, as kartnative's rule has it; on NVN1 the data check is the evidence, so the flag
+// stays out only of NVN2: a texture the CPU fills holds plain texels, and one the GPU wrote is GPU content (gpu_image_over, and gpu_owned ends the tracking). FINAL
+// FANTASY XII flags its whole UI pool and these textures COMPRESSIBLE (pool flags 0xa4, texture flags 0x8).
 #ifndef VKA_TEXCONTENT_H
 #define VKA_TEXCONTENT_H
 #include "../nvn/include/nvn.h"
@@ -26,5 +28,15 @@ static inline int vka_tc_sampled_content(int nvn2, unsigned texflags, unsigned p
     if (texflags & (NVN_TEXTURE_FLAGS_IMAGE | NVN_TEXTURE_FLAGS_LINEAR | NVN_TEXTURE_FLAGS_LINEAR_RENDER_TARGET | NVN_TEXTURE_FLAGS_SPARSE)) return 0;
     if (nvn2) return !(texflags & NVN_TEXTURE_FLAGS_COMPRESSIBLE);
     return has_data;
+}
+
+// The Android tex_dirty_upload profile starts page tracking at a texture's first read (sample or copy source). IMAGE is intentionally allowed here: it is a usage
+// bit, not proof the GPU wrote the storage. vka_tex.c still rejects GPU-owned storage with gpu_image_over(); compressed/sparse textures and inaccessible pools keep
+// their own paths. Keeping this predicate pure lets t_android_texcontent cover the first-read effect-texture regression without a Vulkan device.
+static inline int vka_tc_dirty_upload_first(int enabled, int first_read, int has_pool, int has_layout, unsigned texflags, unsigned poolflags) {
+    if (!enabled || !first_read || !has_pool || has_layout) return 0;
+    if (texflags & (NVN_TEXTURE_FLAGS_COMPRESSIBLE | NVN_TEXTURE_FLAGS_SPARSE)) return 0;
+    if (poolflags & (NVN_MEMORY_POOL_FLAGS_CPU_NO_ACCESS | NVN_MEMORY_POOL_FLAGS_VIRTUAL)) return 0;
+    return 1;
 }
 #endif

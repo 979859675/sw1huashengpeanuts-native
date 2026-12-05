@@ -1,6 +1,7 @@
 package dev.nxnative.android;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
@@ -12,7 +13,10 @@ import android.util.TypedValue;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.text.InputType;
+import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -38,7 +42,8 @@ final class TouchControls extends View {
     // DM_BTN_* (dm/host/dm_input.h, nn::hid::NpadButton order)
     private static final long A = 1, B = 1 << 1, X = 1 << 2, Y = 1 << 3, LS = 1 << 4, RS = 1 << 5, L = 1 << 6, R = 1 << 7, ZL = 1 << 8, ZR = 1 << 9,
             PLUS = 1 << 10, MINUS = 1 << 11, LEFT = 1 << 12, UP = 1 << 13, RIGHT = 1 << 14, DOWN = 1 << 15;
-    private static final int BUTTON = 0, STICK = 1, DPAD = 2, MAX = 24;   // input_map.h NXT_*, NXT_MAX
+    private static final int BUTTON = 0, STICK = 1, DPAD = 2, MAX = 32;   // input_map.h NXT_*, NXT_MAX
+    private static final int MAX_CUSTOM_COMBOS = TouchCombo.MAX;
     private static final int SHAPE_ROUND = 0, SHAPE_SHOULDER = 1;
     static final String SPARKING_ZERO_ID = "010035F022078000";   // DRAGON BALL: Sparking! ZERO
 
@@ -58,15 +63,18 @@ final class TouchControls extends View {
     private final int[] kind = new int[MAX], stick = new int[MAX], shape = new int[MAX], group = new int[MAX];
     private final long[] buttons = new long[MAX];
     private final float[] cx = new float[MAX], cy = new float[MAX], r = new float[MAX];
-    private final String[] label = new String[MAX];
+    private final String[] label = new String[MAX], controlId = new String[MAX];
+    private final float[] controlDx = new float[MAX], controlDy = new float[MAX], controlScale = new float[MAX], controlOpacity = new float[MAX];
+    private final boolean[] controlVisible = new boolean[MAX];
     private float tx, ty, tr;      // the show / hide button
     private float picX, picY, picW = 1, picH = 1;   // the game's picture in the view, normalized
 
-    // Groups 0..5 are standard Pro Controller groups; groups 6..9 are the 4 independent skill shortcut buttons for Sparking! ZERO
-    private static final int STANDARD_GROUPS = 6, SKILL_GROUPS = 4, GROUPS = STANDARD_GROUPS + SKILL_GROUPS;
+    // Groups 0..5 are standard Pro Controller groups; 6..9 are Sparking! ZERO skills; 10..17 are stable slots for user-defined combinations
+    private static final int STANDARD_GROUPS = 6, SKILL_GROUPS = 4, GROUPS = STANDARD_GROUPS + SKILL_GROUPS + MAX_CUSTOM_COMBOS;
     private static final String[] GROUP_NAME = {
             "左摇杆", "十字键", "A B X Y", "右摇杆", "ZL L −", "ZR R +",
-            "技能2", "必杀1", "必杀2", "终极技"
+            "技能2", "必杀1", "必杀2", "终极技",
+            "组合键1", "组合键2", "组合键3", "组合键4", "组合键5", "组合键6", "组合键7", "组合键8"
     };
     private String prof;
     private final float[] gdx = new float[GROUPS], gdy = new float[GROUPS], gsc = new float[GROUPS];
@@ -84,12 +92,13 @@ final class TouchControls extends View {
         layout(getWidth(), getHeight()); invalidate();
     }
     private final RectF[] gbox = new RectF[GROUPS];
-    // The layout editor (startEditLayout): touches move the groups (or individual skill buttons) and the picture instead of going to the host
-    private boolean editing;
-    private int dragG = -1, dragId = -1, pinchId = -1;   // dragG: 0..GROUPS-1, or GROUPS for the picture
+    // The layout editor: group mode preserves the Pro Controller clusters; single-button mode moves and scales one chosen touch control
+    private boolean editing, singleButtonMode;
+    private int dragG = -1, dragControl = -1, selectedControl = -1, dragId = -1, pinchId = -1;   // dragG: 0..GROUPS-1, or GROUPS for the picture
+    private String selectedControlId, editingProfile;
     private float lastX, lastY, pinchD0, pinchS0;
-    private final RectF[] tool = new RectF[5];   // the editor's buttons: Top, Centre, Bottom, Reset, Done
-    private static final String[] TOOL = {"顶部", "居中", "底部", "重置", "完成"};
+    private final RectF[] tool = new RectF[6];   // Top, Centre, Bottom, Reset, Single button, Done
+    private static final String[] TOOL = {"顶部", "居中", "底部", "重置", "单键", "完成"};
 
     private final long[] pressed = new long[MAX], prev = new long[MAX];
     private final float[] sticks = new float[4];
@@ -105,6 +114,9 @@ final class TouchControls extends View {
         super(c);
         this.input = input;
         Arrays.fill(gsc, 1f);
+        Arrays.fill(controlScale, 1f);
+        Arrays.fill(controlOpacity, 1f);
+        Arrays.fill(controlVisible, true);
         loadAppearance();
         shown = prefs().getBoolean("shown", true);
         line.setStyle(Paint.Style.STROKE);
@@ -184,12 +196,12 @@ final class TouchControls extends View {
         prefs(c).edit().remove("extra_skills@" + id).commit();
     }
 
-    /** Resets only global layout & appearance defaults (group offsets/scales, picture placement, opacity, scale, haptics, shown), keeping all per-game overrides intact. */
+    /** Resets only global layout & appearance defaults (group and single-control overrides, picture placement, opacity, scale, haptics, shown), keeping per-game overrides intact. */
     static void resetGlobalLayout(Context c) {
         SharedPreferences sp = prefs(c);
         SharedPreferences.Editor e = sp.edit();
         for (String k : new ArrayList<>(sp.getAll().keySet())) {
-            if (k.startsWith("group") || k.startsWith("picture@") || k.equals("opacity") || k.equals("scale") || k.equals("haptics") || k.equals("shown"))
+            if (k.startsWith("group") || k.startsWith("picture@") || k.startsWith("control.") || k.equals("opacity") || k.equals("scale") || k.equals("haptics") || k.equals("shown"))
                 e.remove(k);
         }
         e.commit();
@@ -204,6 +216,234 @@ final class TouchControls extends View {
         String id = norm(titleId);
         if (!hasExtraSkills(id)) return;
         prefs(c).edit().putBoolean("extra_skills@" + id, on).commit();
+    }
+
+    private static List<TouchCombo.Combo> combos(Context c, String titleId) {
+        return TouchCombo.parse(readString(prefs(c), norm(titleId), "combos", "v1"));
+    }
+
+    static String comboSummary(Context c, String titleId) {
+        List<TouchCombo.Combo> list = combos(c, titleId);
+        return list.isEmpty() ? "无自定义组合键" : list.size() + " 个自定义组合键";
+    }
+
+    private static void saveCombos(Context c, String titleId, List<TouchCombo.Combo> list) {
+        String id = norm(titleId), value = TouchCombo.encode(list);
+        SharedPreferences sp = prefs(c);
+        SharedPreferences.Editor e = sp.edit();
+        if (id == null) e.putString("combos", value);
+        else e.putString(gkey(id, "combos"), value).putBoolean("custom@" + id, true);
+        e.commit();
+    }
+
+    private static void inheritCombos(Context c, String titleId) {
+        String id = norm(titleId);
+        if (id == null) return;
+        SharedPreferences sp = prefs(c);
+        sp.edit().remove(gkey(id, "combos")).commit();
+        pruneCustom(sp, id);
+    }
+
+    private static final class ControlOption {
+        final String id, name;
+        ControlOption(String id, String name) { this.id = id; this.name = name; }
+    }
+
+    private static void option(List<ControlOption> out, int kind, long buttons, int stick, int group, String name) {
+        out.add(new ControlOption(controlKey(kind, buttons, stick, group), name));
+    }
+
+    private static List<ControlOption> controlCatalog(Context c, String titleId) {
+        List<ControlOption> out = new ArrayList<>();
+        option(out, STICK, 0, 0, 0, "左摇杆");
+        option(out, DPAD, UP | DOWN | LEFT | RIGHT, 0, 1, "十字键");
+        option(out, BUTTON, LS, 0, 0, "L3");
+        option(out, BUTTON, A, 0, 2, "A"); option(out, BUTTON, B, 0, 2, "B");
+        option(out, BUTTON, X, 0, 2, "X"); option(out, BUTTON, Y, 0, 2, "Y");
+        option(out, STICK, 0, 1, 3, "右摇杆"); option(out, BUTTON, RS, 0, 3, "R3");
+        option(out, BUTTON, ZL, 0, 4, "ZL"); option(out, BUTTON, L, 0, 4, "L");
+        option(out, BUTTON, MINUS, 0, 4, "−"); option(out, BUTTON, ZR, 0, 5, "ZR");
+        option(out, BUTTON, R, 0, 5, "R"); option(out, BUTTON, PLUS, 0, 5, "+");
+        if (extraSkills(c, titleId)) {
+            option(out, BUTTON, UP | B, 0, 6, "技能2"); option(out, BUTTON, ZL | X, 0, 7, "必杀1");
+            option(out, BUTTON, ZL | UP | X, 0, 8, "必杀2"); option(out, BUTTON, ZL | DOWN | X, 0, 9, "终极技");
+        }
+        for (TouchCombo.Combo combo : combos(c, titleId)) out.add(new ControlOption("combo." + combo.slot, combo.name + "（" + TouchCombo.buttonNames(combo.buttons) + "）"));
+        return out;
+    }
+
+    private static String controlLabel(Context c, String titleId, String id) {
+        for (ControlOption o : controlCatalog(c, titleId)) if (o.id.equals(id)) return o.name;
+        return id == null ? "按键" : id;
+    }
+
+    private static final class ControlConfig {
+        float opacity = 1f, size = 1f, dx, dy;
+        boolean visible = true;
+    }
+
+    private static float parseFloat(String[] values, int i, float fallback) {
+        try { return Float.parseFloat(values[i]); } catch (RuntimeException e) { return fallback; }
+    }
+
+    private static ControlConfig readControlConfig(Context c, String titleId, String id, String profile) {
+        ControlConfig v = new ControlConfig();
+        SharedPreferences sp = prefs(c);
+        String[] common = readString(sp, norm(titleId), "control." + id, "1 1 1").trim().split("\\s+");
+        v.opacity = clamp(parseFloat(common, 0, 1), 0.1f, 1f);
+        try { v.visible = Integer.parseInt(common[1]) != 0; } catch (RuntimeException ignored) { v.visible = true; }
+        v.size = clamp(parseFloat(common, 2, 1), 0.5f, 2f);
+        if (profile != null) {
+            String[] pos = readString(sp, norm(titleId), "control." + id + "@" + profile, "0 0").trim().split("\\s+");
+            v.dx = clamp(parseFloat(pos, 0, 0), -1000, 1000); v.dy = clamp(parseFloat(pos, 1, 0), -1000, 1000);
+        }
+        return v;
+    }
+
+    private static void saveControlConfig(Context c, String titleId, String id, String profile, ControlConfig v) {
+        String game = norm(titleId), common = v.opacity + " " + (v.visible ? 1 : 0) + " " + v.size;
+        SharedPreferences sp = prefs(c); SharedPreferences.Editor e = sp.edit();
+        if (game == null) e.putString("control." + id, common);
+        else e.putString(gkey(game, "control." + id), common).putBoolean("custom@" + game, true);
+        if (profile != null) {
+            String pos = v.dx + " " + v.dy;
+            if (game == null) e.putString("control." + id + "@" + profile, pos);
+            else e.putString(gkey(game, "control." + id + "@" + profile), pos).putBoolean("custom@" + game, true);
+        }
+        e.commit();
+    }
+
+    private static void clearControlPreference(Context c, String titleId, String id) {
+        String game = norm(titleId), common = game == null ? "control." + id : gkey(game, "control." + id);
+        String profilePrefix = (game == null ? "" : "game." + game + ".") + "control." + id + "@";
+        SharedPreferences sp = prefs(c); SharedPreferences.Editor e = sp.edit().remove(common);
+        for (String key : new ArrayList<>(sp.getAll().keySet())) if (key.startsWith(profilePrefix)) e.remove(key);
+        e.commit();
+        if (game != null) pruneCustom(sp, game);
+    }
+
+    static void controlSettingsDialog(Activity a, String titleId, TouchControls view, Runnable done) {
+        List<ControlOption> options = controlCatalog(a, titleId);
+        LinearLayout box = new LinearLayout(a); box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(Ui.small(a, "每个虚拟按键可独立设置显示、透明度和大小；点“编辑位置”进入屏幕编辑器。未覆盖的按键沿用默认。"));
+        AlertDialog[] dialog = new AlertDialog[1];
+        for (ControlOption option : options) {
+            ControlConfig config = readControlConfig(a, titleId, option.id, view == null ? null : view.prof);
+            Button b = new Button(a);
+            b.setText(option.name + (config.visible ? "" : "（隐藏）"));
+            b.setOnClickListener(v -> { dialog[0].dismiss(); controlSettingsDialog(a, titleId, view, option, done); });
+            box.addView(b);
+        }
+        AlertDialog.Builder builder = Ui.sheet(a, "逐键设置", box).setPositiveButton("完成", null);
+        if (titleId != null) builder.setNeutralButton("恢复本游戏逐键设置", (d, w) -> {
+            SharedPreferences sp = prefs(a); SharedPreferences.Editor e = sp.edit();
+            String pfx = "game." + norm(titleId) + ".control.";
+            for (String key : new ArrayList<>(sp.getAll().keySet())) if (key.startsWith(pfx)) e.remove(key);
+            e.commit(); pruneCustom(sp, norm(titleId));
+            if (view != null) view.relayout(); if (done != null) done.run();
+        });
+        dialog[0] = builder.create(); dialog[0].show();
+    }
+
+    private static void controlSettingsDialog(Activity a, String titleId, TouchControls view, ControlOption option, Runnable done) {
+        ControlConfig config = readControlConfig(a, titleId, option.id, view == null ? null : view.prof);
+        LinearLayout box = new LinearLayout(a); box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(Ui.small(a, titleId == null ? "修改全局默认。对单个游戏的调整会覆盖这里的默认值。" : "修改仅保存到当前游戏；其他游戏及全局默认不受影响。"));
+        CheckBox visible = new CheckBox(a); visible.setText("显示此按键"); visible.setChecked(config.visible); box.addView(visible);
+        TextView opacityLabel = Ui.text(a, "透明度 " + Math.round(config.opacity * 100) + "%", 14, R.color.bn_text, 600);
+        SeekBar opacity = new SeekBar(a); opacity.setMax(90); opacity.setProgress(Math.round(config.opacity * 100) - 10); box.addView(opacityLabel); box.addView(opacity);
+        TextView sizeLabel = Ui.text(a, "大小 " + Math.round(config.size * 100) + "%", 14, R.color.bn_text, 600);
+        SeekBar size = new SeekBar(a); size.setMax(150); size.setProgress(Math.round(config.size * 100) - 50); box.addView(sizeLabel); box.addView(size);
+        opacity.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int value, boolean user) { opacityLabel.setText("透明度 " + (value + 10) + "%"); }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int value, boolean user) { sizeLabel.setText("大小 " + (value + 50) + "%"); }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        Button editPosition = view == null ? null : new Button(a);
+        if (editPosition != null) { editPosition.setText("编辑位置…"); box.addView(editPosition); }
+        else box.addView(Ui.small(a, "位置可在游戏内的“编辑按键布局”中打开“单键”模式后拖动。"));
+        AlertDialog.Builder builder = Ui.sheet(a, option.name, box)
+                .setPositiveButton("保存", (d, w) -> {
+                    config.visible = visible.isChecked(); config.opacity = (opacity.getProgress() + 10) / 100f; config.size = (size.getProgress() + 50) / 100f;
+                    if (view != null) for (int i = 0; i < view.n; i++) if (option.id.equals(view.controlId[i])) { config.dx = view.controlDx[i]; config.dy = view.controlDy[i]; break; }
+                    saveControlConfig(a, titleId, option.id, view == null ? null : view.prof, config);
+                    if (view != null) view.relayout(); if (done != null) done.run();
+                })
+                .setNeutralButton("单键恢复默认", (d, w) -> {
+                    clearControlPreference(a, titleId, option.id);
+                    if (view != null) view.relayout(); if (done != null) done.run();
+                })
+                .setNegativeButton("取消", null);
+        AlertDialog dialog = builder.create();
+        if (editPosition != null) editPosition.setOnClickListener(v -> { dialog.dismiss(); view.editButtonPosition(option.id); });
+        dialog.show();
+    }
+
+    static void editCombos(Activity a, String titleId, TouchControls view, Runnable done) {
+        List<TouchCombo.Combo> list = combos(a, titleId);
+        int[] free = {TouchCombo.firstFreeSlot(list)};
+        LinearLayout box = new LinearLayout(a); box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(Ui.small(a, "选择多个 Switch 按键组成同时触发的组合。按住组合键时所有按键一起按下，松开时一起释放；不支持顺序连招。最多 8 组。"));
+        AlertDialog[] owner = new AlertDialog[1];
+        for (TouchCombo.Combo combo : list) {
+            Button b = new Button(a); b.setText(combo.name + "   " + TouchCombo.buttonNames(combo.buttons));
+            b.setOnClickListener(v -> { owner[0].dismiss(); editComboDialog(a, titleId, combo, view, done); });
+            box.addView(b);
+        }
+        Button add = new Button(a); add.setText(free[0] < 0 ? "组合键已达上限（8）" : "添加组合键…"); add.setEnabled(free[0] >= 0);
+        add.setOnClickListener(v -> { owner[0].dismiss(); editComboDialog(a, titleId, new TouchCombo.Combo(free[0], 0, ""), view, done); });
+        box.addView(add);
+        if (titleId != null) {
+            Button inherit = new Button(a); inherit.setText("恢复沿用全局组合键"); inherit.setEnabled(prefs(a).contains(gkey(norm(titleId), "combos")));
+            inherit.setOnClickListener(v -> {
+                inheritCombos(a, titleId); if (view != null) view.relayout(); if (done != null) done.run();
+                owner[0].dismiss(); editCombos(a, titleId, view, done);
+            });
+            box.addView(inherit);
+        }
+        owner[0] = Ui.sheet(a, "自定义组合键", box).setPositiveButton("完成", null).create();
+        owner[0].show();
+    }
+
+    private static void editComboDialog(Activity a, String titleId, TouchCombo.Combo current, TouchControls view, Runnable done) {
+        boolean isNew = current.buttons == 0;
+        LinearLayout box = new LinearLayout(a); box.setOrientation(LinearLayout.VERTICAL);
+        EditText name = new EditText(a); name.setSingleLine(true); name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        name.setHint("组合键名称（最多 6 个字）"); name.setText(isNew ? "" : current.name); box.addView(name);
+        CheckBox[] checks = new CheckBox[TouchCombo.BUTTONS.length];
+        for (int i = 0; i < checks.length; i++) {
+            checks[i] = new CheckBox(a); checks[i].setText(TouchCombo.BUTTONS[i]);
+            checks[i].setChecked((current.buttons & (1L << i)) != 0); box.addView(checks[i]);
+        }
+        AlertDialog.Builder builder = Ui.sheet(a, isNew ? "添加同时触发组合键" : "编辑组合键", box)
+                .setPositiveButton("保存", null).setNegativeButton("取消", null);
+        if (!isNew) builder.setNeutralButton("删除", (d, w) -> {
+            List<TouchCombo.Combo> all = new ArrayList<>(combos(a, titleId));
+            all.removeIf(c -> c.slot == current.slot); saveCombos(a, titleId, all);
+            clearControlPreference(a, titleId, "combo." + current.slot);
+            if (view != null) view.relayout(); if (done != null) done.run(); editCombos(a, titleId, view, done);
+        });
+        AlertDialog dialog = builder.create();
+        dialog.setOnShowListener(x -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            boolean[] selected = new boolean[checks.length]; for (int i = 0; i < checks.length; i++) selected[i] = checks[i].isChecked();
+            long mask = TouchCombo.mask(selected);
+            if (!TouchCombo.validMask(mask)) { Toast.makeText(a, "至少选择两个按键，才能组成同时触发组合", Toast.LENGTH_SHORT).show(); return; }
+            String label = name.getText().toString();
+            List<TouchCombo.Combo> all = new ArrayList<>(combos(a, titleId));
+            TouchCombo.Combo previous = null;
+            for (TouchCombo.Combo c : all) if (c.slot == current.slot) previous = c;
+            if (previous != null && previous.buttons != mask) clearControlPreference(a, titleId, "combo." + current.slot);
+            all.removeIf(c -> c.slot == current.slot);
+            all.add(new TouchCombo.Combo(current.slot, mask, label)); saveCombos(a, titleId, all);
+            if (view != null) view.relayout(); if (done != null) done.run();
+            dialog.dismiss(); editCombos(a, titleId, view, done);
+        }));
+        dialog.show();
     }
 
     /** A gamepad connected (the controls hide) or the last one gone (they come back, unless the user hid them) */
@@ -298,9 +538,17 @@ final class TouchControls extends View {
     }
 
     // ---- Layout: in units of 1/135 inch, scaled by the user's size, anchored to the screen's sides and its bottom, so the controls sit in the letterbox bars as far as they fit ----
+    private static String controlKey(int k, long b, int s, int g) {
+        if (g >= STANDARD_GROUPS + SKILL_GROUPS) return "combo." + (g - STANDARD_GROUPS - SKILL_GROUPS);
+        if (k == STICK) return "stick." + s;
+        if (k == DPAD) return "dpad";
+        return "key." + Long.toHexString(b) + "." + g;
+    }
+
     private int add(int k, long b, int s, int sh, int g, float x, float y, float rad, String lb) {
         if (n >= MAX) return -1;
         kind[n] = k; buttons[n] = b; stick[n] = s; shape[n] = sh; group[n] = g; cx[n] = x; cy[n] = y; r[n] = rad; label[n] = lb;
+        controlId[n] = controlKey(k, b, s, g);
         return n++;
     }
 
@@ -365,6 +613,14 @@ final class TouchControls extends View {
             add(BUTTON, ZL | UP | X, 0, SHAPE_ROUND, 8, sk0X, fy + stepY, rSkill, "必杀2");
             add(BUTTON, ZL | DOWN | X, 0, SHAPE_ROUND, 9, sk1X, fy + stepY, rSkill, "终极技");
         }
+        List<TouchCombo.Combo> userCombos = combos(getContext(), titleId);
+        float rCombo = 23 * d, comboStep = 2.2f * rCombo;
+        for (TouchCombo.Combo combo : userCombos) {
+            int slot = combo.slot, col = slot % 4, row = slot / 4;
+            float x = w * 0.5f + (col - 1.5f) * comboStep;
+            float y = h - m - rCombo - row * comboStep;
+            add(BUTTON, combo.buttons, 0, SHAPE_ROUND, STANDARD_GROUPS + SKILL_GROUPS + slot, x, y, rCombo, combo.name);
+        }
         // Push apart what still overlaps (a large size on a small screen): the later control moves towards the middle
         for (int pass = 0; pass < 4; pass++)
             for (int j = 0; j < n; j++)
@@ -375,11 +631,12 @@ final class TouchControls extends View {
                     cx[j] += cx[j] < w / 2f ? move : -move;
                 }
         groups(w, h, u);
+        applyControlOverrides(w, h, u);
         tr = 10 * u; tx = w / 2f; ty = m + tr;   // small and faint (onDraw); its touch area is larger (onToggle)
         // The host's units: centres normalized to the view, radii in units of its height; a stick's grab ring is its own (input_map.c)
         float[] f = new float[n * 6];
         for (int i = 0; i < n; i++) {
-            f[6 * i] = kind[i]; f[6 * i + 1] = buttons[i]; f[6 * i + 2] = stick[i];
+            f[6 * i] = controlVisible[i] ? kind[i] : -1; f[6 * i + 1] = buttons[i]; f[6 * i + 2] = stick[i];
             f[6 * i + 3] = cx[i] / w; f[6 * i + 4] = cy[i] / h; f[6 * i + 5] = r[i] / h;
         }
         int kept = input ? Native.touchControlsSet(f) : -1;
@@ -414,8 +671,61 @@ final class TouchControls extends View {
         }
     }
 
+    private void loadControlPreference(int i, String profile) {
+        SharedPreferences sp = prefs();
+        String[] common = readString(sp, titleId, "control." + controlId[i], "1 1 1").trim().split("\\s+");
+        try { controlOpacity[i] = clamp(Float.parseFloat(common[0]), 0.1f, 1f); } catch (RuntimeException e) { controlOpacity[i] = 1f; }
+        try { controlVisible[i] = Integer.parseInt(common[1]) != 0; } catch (RuntimeException e) { controlVisible[i] = true; }
+        try { controlScale[i] = clamp(Float.parseFloat(common[2]), 0.5f, 2f); } catch (RuntimeException e) { controlScale[i] = 1f; }
+        String[] pos = readString(sp, titleId, "control." + controlId[i] + "@" + profile, "0 0").trim().split("\\s+");
+        try { controlDx[i] = Float.parseFloat(pos[0]); } catch (RuntimeException e) { controlDx[i] = 0; }
+        try { controlDy[i] = Float.parseFloat(pos[1]); } catch (RuntimeException e) { controlDy[i] = 0; }
+    }
+
+    private void applyControlOverrides(int w, int h, float u) {
+        boolean keepEditingValues = editing && singleButtonMode && Objects.equals(editingProfile, prof);
+        selectedControl = -1;
+        for (int i = 0; i < n; i++) {
+            boolean isSelected = editing && singleButtonMode && selectedControlId != null && selectedControlId.equals(controlId[i]);
+            if (isSelected) selectedControl = i;
+            if (!keepEditingValues || !isSelected) loadControlPreference(i, prof);
+            cx[i] += controlDx[i] * u;
+            cy[i] += controlDy[i] * u;
+            r[i] *= controlScale[i];
+            float maxR = Math.max(1, Math.min(w, h) * 0.45f);
+            r[i] = Math.min(r[i], maxR);
+            cx[i] = Math.max(r[i], Math.min(w - r[i], cx[i]));
+            cy[i] = Math.max(r[i], Math.min(h - r[i], cy[i]));
+        }
+        if (editing && singleButtonMode) editingProfile = prof;
+        for (int g = 0; g < GROUPS; g++) {
+            float x0 = Float.MAX_VALUE, y0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
+            boolean any = false;
+            for (int i = 0; i < n; i++) if (groupOf(i) == g) {
+                any = true; x0 = Math.min(x0, cx[i] - r[i]); y0 = Math.min(y0, cy[i] - r[i]);
+                x1 = Math.max(x1, cx[i] + r[i]); y1 = Math.max(y1, cy[i] + r[i]);
+            }
+            gbox[g] = any ? new RectF(x0, y0, x1, y1) : null;
+        }
+    }
+
+    private static float clamp(float v, float min, float max) { return Math.max(min, Math.min(max, v)); }
+
+    private void saveControlPreference(int i) {
+        if (i < 0 || i >= n || prof == null) return;
+        SharedPreferences sp = prefs();
+        SharedPreferences.Editor e = sp.edit();
+        String common = controlOpacity[i] + " " + (controlVisible[i] ? 1 : 0) + " " + controlScale[i];
+        String pos = controlDx[i] + " " + controlDy[i];
+        if (titleId == null) e.putString("control." + controlId[i], common).putString("control." + controlId[i] + "@" + prof, pos);
+        else e.putString(gkey(titleId, "control." + controlId[i]), common)
+                .putString(gkey(titleId, "control." + controlId[i] + "@" + prof), pos).putBoolean("custom@" + titleId, true);
+        e.commit();
+    }
+
     private boolean custom() {
         for (int g = 0; g < GROUPS; g++) if (gdx[g] != 0 || gdy[g] != 0 || gsc[g] != 1) return true;
+        for (int i = 0; i < n; i++) if (controlDx[i] != 0 || controlDy[i] != 0 || controlScale[i] != 1 || controlOpacity[i] != 1 || !controlVisible[i]) return true;
         return placeX != 0.5f || placeY != defY();
     }
 
@@ -481,16 +791,30 @@ final class TouchControls extends View {
     /** The layout editor: drag a group of controls (or an individual skill button) to move it, pinch to resize, drag the picture into the black bars */
     void startEditLayout() {
         if (editing || prof == null) return;
+        if (!singleButtonMode) { selectedControl = -1; selectedControlId = null; }
         if (onEditStart != null) onEditStart.run();
-        editing = true; shown = true; gamepad = false;
-        Native.note("on-screen controls: the layout editor is open (screen " + prof + ")");
+        editing = true; editingProfile = prof; shown = true; gamepad = false;
+        Native.note("on-screen controls: the " + (singleButtonMode ? "single-button" : "layout") + " editor is open (screen " + prof + ")");
         apply();
     }
 
     private void endEditLayout() {
-        editing = false; dragG = -1; dragId = -1; pinchId = -1;
+        if (singleButtonMode && selectedControl >= 0) saveControlPreference(selectedControl);
+        editing = false; singleButtonMode = false; selectedControl = -1; selectedControlId = null; editingProfile = null;
+        dragG = -1; dragControl = -1; dragId = -1; pinchId = -1;
         saveLayout(); relayout();
         if (onEditEnd != null) onEditEnd.run();
+    }
+
+    private void editButtonPosition(String id) {
+        if (prof == null) return;
+        if (n == 0) relayout();
+        selectedControlId = id;
+        selectedControl = -1;
+        for (int i = 0; i < n; i++) if (id.equals(controlId[i])) { selectedControl = i; break; }
+        if (selectedControl < 0) { selectedControlId = null; return; }
+        singleButtonMode = true;
+        startEditLayout();
     }
 
     private void resetLayout() {
@@ -505,14 +829,24 @@ final class TouchControls extends View {
         e.putFloat("opacity", opacity).putFloat("scale", scale).putBoolean("haptics", haptics);
         e.putInt("mode", mode).putBoolean("button", button);
         if (prof != null) {
-            for (int g = 0; g < STANDARD_GROUPS; g++) e.putString("group" + g + "@" + prof, gdx[g] + " " + gdy[g] + " " + gsc[g]);
+            for (int g = 0; g < GROUPS; g++) e.putString("group" + g + "@" + prof, gdx[g] + " " + gdy[g] + " " + gsc[g]);
             e.putString("picture@" + prof, placeX + " " + placeY);
         }
         if (titleId != null) {
             e.remove(gkey(titleId, "opacity")).remove(gkey(titleId, "scale")).remove(gkey(titleId, "haptics"))
              .remove(gkey(titleId, "mode")).remove(gkey(titleId, "button"));
+            String pfx = "game." + titleId + ".";
+            for (String key : new ArrayList<>(sp.getAll().keySet())) {
+                if (!key.startsWith(pfx)) continue;
+                String setting = key.substring(pfx.length);
+                if (setting.equals("combos") || setting.startsWith("control.")) {
+                    Object value = sp.getAll().get(key);
+                    if (value instanceof String) e.putString(setting, (String) value);
+                    e.remove(key);
+                }
+            }
             if (prof != null) {
-                for (int g = 0; g < STANDARD_GROUPS; g++) e.remove(gkey(titleId, "group" + g + "@" + prof));
+                for (int g = 0; g < GROUPS; g++) e.remove(gkey(titleId, "group" + g + "@" + prof));
                 e.remove(gkey(titleId, "picture@" + prof));
             }
         }
@@ -551,36 +885,55 @@ final class TouchControls extends View {
     }
 
     // ---- The editor's touches ----
+    private int controlAt(float x, float y) {
+        int best = -1; float distance = Float.MAX_VALUE, pad = 8 * unit();
+        for (int i = 0; i < n; i++) {
+            float dx = x - cx[i], dy = y - cy[i], d2 = dx * dx + dy * dy, reach = Math.max(18 * unit(), r[i] * 1.55f) + pad;
+            if (d2 <= reach * reach && d2 < distance) { best = i; distance = d2; }
+        }
+        return best;
+    }
+
     private boolean editTouch(MotionEvent e) {
         int act = e.getActionMasked(), i = e.getActionIndex(), id = e.getPointerId(i);
         float x = e.getX(i), y = e.getY(i);
         switch (act) {
             case MotionEvent.ACTION_DOWN: {
                 for (int k = 0; k < tool.length; k++) if (tool[k] != null && tool[k].contains(x, y)) { toolTap(k); return true; }
-                dragG = -1;
-                float pad = 10 * unit();
-                // Check individual skill buttons (6..9) first so they remain cleanly selectable even if positioned close to A/B/X/Y or R-stick bounds
-                float bestSkillD = Float.MAX_VALUE;
-                for (int g = STANDARD_GROUPS; g < GROUPS; g++) {
-                    if (gbox[g] == null || x < gbox[g].left - pad || x > gbox[g].right + pad || y < gbox[g].top - pad || y > gbox[g].bottom + pad) continue;
-                    float dx = x - gbox[g].centerX(), dy = y - gbox[g].centerY(), d2 = dx * dx + dy * dy;
-                    if (d2 < bestSkillD) { bestSkillD = d2; dragG = g; }
-                }
-                if (dragG < 0) {
-                    float bestD = Float.MAX_VALUE;
-                    for (int g = 0; g < STANDARD_GROUPS; g++) {
+                dragG = -1; dragControl = -1;
+                if (singleButtonMode) {
+                    selectedControl = controlAt(x, y);
+                    selectedControlId = selectedControl < 0 ? null : controlId[selectedControl];
+                    dragControl = selectedControl;
+                } else {
+                    float pad = 10 * unit();
+                    // Check independent skill / chord buttons first so they can be edited even when near a standard group
+                    float bestSkillD = Float.MAX_VALUE;
+                    for (int g = STANDARD_GROUPS; g < GROUPS; g++) {
                         if (gbox[g] == null || x < gbox[g].left - pad || x > gbox[g].right + pad || y < gbox[g].top - pad || y > gbox[g].bottom + pad) continue;
                         float dx = x - gbox[g].centerX(), dy = y - gbox[g].centerY(), d2 = dx * dx + dy * dy;
-                        if (d2 < bestD) { bestD = d2; dragG = g; }
+                        if (d2 < bestSkillD) { bestSkillD = d2; dragG = g; }
                     }
+                    if (dragG < 0) {
+                        float bestD = Float.MAX_VALUE;
+                        for (int g = 0; g < STANDARD_GROUPS; g++) {
+                            if (gbox[g] == null || x < gbox[g].left - pad || x > gbox[g].right + pad || y < gbox[g].top - pad || y > gbox[g].bottom + pad) continue;
+                            float dx = x - gbox[g].centerX(), dy = y - gbox[g].centerY(), d2 = dx * dx + dy * dy;
+                            if (d2 < bestD) { bestD = d2; dragG = g; }
+                        }
+                    }
+                    if (dragG < 0 && x >= picX * getWidth() && x <= (picX + picW) * getWidth() && y >= picY * getHeight() && y <= (picY + picH) * getHeight()) dragG = GROUPS;
                 }
-                if (dragG < 0 && x >= picX * getWidth() && x <= (picX + picW) * getWidth() && y >= picY * getHeight() && y <= (picY + picH) * getHeight()) dragG = GROUPS;
                 dragId = id; lastX = x; lastY = y;
                 invalidate();
                 return true;
             }
             case MotionEvent.ACTION_POINTER_DOWN:
-                if (dragG >= 0 && dragG < GROUPS && pinchId < 0) {
+                if (singleButtonMode && dragControl >= 0 && pinchId < 0) {
+                    int j = e.findPointerIndex(dragId);
+                    if (j < 0) return true;
+                    pinchId = id; pinchD0 = (float) Math.hypot(x - e.getX(j), y - e.getY(j)); pinchS0 = controlScale[dragControl];
+                } else if (dragG >= 0 && dragG < GROUPS && pinchId < 0) {
                     int j = e.findPointerIndex(dragId);
                     if (j < 0) return true;
                     pinchId = id; pinchD0 = (float) Math.hypot(x - e.getX(j), y - e.getY(j)); pinchS0 = gsc[dragG];
@@ -588,17 +941,29 @@ final class TouchControls extends View {
                 return true;
             case MotionEvent.ACTION_MOVE: {
                 int j = e.findPointerIndex(dragId);
-                if (dragG < 0 || j < 0) return true;
+                if (j < 0) return true;
                 float mx = e.getX(j), my = e.getY(j), u = unit();
-                if (pinchId >= 0) {
-                    int q = e.findPointerIndex(pinchId);
-                    if (q >= 0 && pinchD0 > 0) gsc[dragG] = Math.max(0.5f, Math.min(2f, pinchS0 * (float) Math.hypot(mx - e.getX(q), my - e.getY(q)) / pinchD0));
-                } else if (dragG < GROUPS) {
-                    gdx[dragG] += (mx - lastX) / u; gdy[dragG] += (my - lastY) / u;
+                if (singleButtonMode) {
+                    if (dragControl < 0) return true;
+                    if (pinchId >= 0) {
+                        int q = e.findPointerIndex(pinchId);
+                        if (q >= 0 && pinchD0 > 0) controlScale[dragControl] = clamp(pinchS0 * (float) Math.hypot(mx - e.getX(q), my - e.getY(q)) / pinchD0, 0.5f, 2f);
+                    } else {
+                        controlDx[dragControl] = clamp(controlDx[dragControl] + (mx - lastX) / u, -1000, 1000);
+                        controlDy[dragControl] = clamp(controlDy[dragControl] + (my - lastY) / u, -1000, 1000);
+                    }
                 } else {
-                    float fx = getWidth() * (1 - picW), fy = getHeight() * (1 - picH);
-                    if (fx > 1) placeX = snap(placeX + (mx - lastX) / fx);
-                    if (fy > 1) placeY = snap(placeY + (my - lastY) / fy);
+                    if (dragG < 0) return true;
+                    if (pinchId >= 0 && dragG < GROUPS) {
+                        int q = e.findPointerIndex(pinchId);
+                        if (q >= 0 && pinchD0 > 0) gsc[dragG] = clamp(pinchS0 * (float) Math.hypot(mx - e.getX(q), my - e.getY(q)) / pinchD0, 0.5f, 2f);
+                    } else if (dragG < GROUPS) {
+                        gdx[dragG] += (mx - lastX) / u; gdy[dragG] += (my - lastY) / u;
+                    } else {
+                        float fx = getWidth() * (1 - picW), fy = getHeight() * (1 - picH);
+                        if (fx > 1) placeX = snap(placeX + (mx - lastX) / fx);
+                        if (fy > 1) placeY = snap(placeY + (my - lastY) / fy);
+                    }
                 }
                 lastX = mx; lastY = my;
                 relayout();
@@ -606,13 +971,15 @@ final class TouchControls extends View {
             }
             case MotionEvent.ACTION_POINTER_UP:
                 if (id == pinchId) pinchId = -1;
-                else if (id == dragId) { dragG = -1; dragId = -1; pinchId = -1; }
+                else if (id == dragId) { dragG = -1; dragControl = -1; dragId = -1; pinchId = -1; }
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                if (dragG == GROUPS) { placeX = snapEnd(placeX); placeY = snapEnd(placeY); relayout(); }
-                dragG = -1; dragId = -1; pinchId = -1;
-                saveLayout(); invalidate();
+                if (!singleButtonMode && dragG == GROUPS) { placeX = snapEnd(placeX); placeY = snapEnd(placeY); relayout(); }
+                if (singleButtonMode && selectedControl >= 0) saveControlPreference(selectedControl);
+                dragG = -1; dragControl = -1; dragId = -1; pinchId = -1;
+                if (!singleButtonMode) saveLayout();
+                invalidate();
                 return true;
             default:
                 return true;
@@ -630,7 +997,13 @@ final class TouchControls extends View {
         if (haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
         if (k <= 2) { placeY = k * 0.5f; relayout(); saveLayout(); }
         else if (k == 3) resetLayout();
-        else { endEditLayout(); Native.note("on-screen controls: layout kept for screen " + prof + (titleId != null ? " (game " + titleId + ")" : "") + (custom() ? "" : " (the automatic one)")); }
+        else if (k == 4) {
+            singleButtonMode = !singleButtonMode;
+            selectedControl = -1; selectedControlId = null; dragControl = -1;
+            dragG = -1;
+        } else {
+            endEditLayout(); Native.note("on-screen controls: layout kept for screen " + prof + (titleId != null ? " (game " + titleId + ")" : "") + (custom() ? "" : " (the automatic one)"));
+        }
         invalidate();
     }
 
@@ -699,6 +1072,10 @@ final class TouchControls extends View {
 
     // ---- Drawing ----
     private int alpha(float a) { return Math.max(0, Math.min(255, Math.round(255 * a * opacity))); }
+    private int alpha(float a, int i) {
+        float ghost = editing && !controlVisible[i] ? 0.4f : 1f;
+        return Math.max(0, Math.min(255, Math.round(255 * a * opacity * controlOpacity[i] * ghost)));
+    }
 
     @Override protected void onDraw(Canvas c) {
         if (!available || !visible() && !editing) return;
@@ -723,9 +1100,10 @@ final class TouchControls extends View {
 
     private void drawControls(Canvas c) {
         for (int i = 0; i < n; i++) {
+            if (!controlVisible[i] && !editing) continue;
             boolean held = pressed[i] != 0;
-            fill.setColor(held ? Color.argb(alpha(0.55f), 255, 255, 255) : Color.argb(alpha(0.35f), 0, 0, 0));
-            line.setColor(Color.argb(alpha(0.9f), 255, 255, 255));
+            fill.setColor(held ? Color.argb(alpha(0.55f, i), 255, 255, 255) : Color.argb(alpha(0.35f, i), 0, 0, 0));
+            line.setColor(Color.argb(alpha(0.9f, i), 255, 255, 255));
             if (kind[i] == STICK) drawStick(c, i);
             else if (kind[i] == DPAD) drawDpad(c, i);
             else {
@@ -737,7 +1115,7 @@ final class TouchControls extends View {
                     c.drawCircle(cx[i], cy[i], r[i], fill);
                     c.drawCircle(cx[i], cy[i], r[i], line);
                 }
-                text.setColor(held ? Color.argb(alpha(1f), 0, 0, 0) : Color.argb(alpha(1f), 255, 255, 255));
+                text.setColor(held ? Color.argb(alpha(1f, i), 0, 0, 0) : Color.argb(alpha(1f, i), 255, 255, 255));
                 float sz = r[i] * (label[i].length() > 1 ? 0.72f : 0.95f);
                 text.setTextSize(sz);
                 float tw = text.measureText(label[i]), maxW = (shape[i] == SHAPE_SHOULDER ? 1.75f : 1.58f) * r[i];
@@ -762,43 +1140,55 @@ final class TouchControls extends View {
             if (g == dragG) { fill.setColor(Color.argb(60, 255, 210, 60)); c.drawRoundRect(rect, 8 * u, 8 * u, fill); }
             c.drawRoundRect(rect, 8 * u, 8 * u, line);
         }
-        float bw = 74 * u, bh = 34 * u, gap = 8 * u, x = (w - (TOOL.length * bw + (TOOL.length - 1) * gap)) / 2, y = 14 * u;
-        text.setTextSize(15 * u);
-        for (int k = 0; k < TOOL.length; k++, x += bw + gap) {
+        float gap = 6 * u, bw = Math.min(74 * u, Math.max(42 * u, (w - 16 * u - 2 * gap) / 3)), bh = 32 * u;
+        float gridW = 3 * bw + 2 * gap, x0 = (w - gridW) / 2, y0 = 10 * u;
+        text.setTextSize(14 * u);
+        for (int k = 0; k < TOOL.length; k++) {
+            float x = x0 + (k % 3) * (bw + gap), y = y0 + (k / 3) * (bh + gap);
             if (tool[k] == null) tool[k] = new RectF();
             tool[k].set(x, y, x + bw, y + bh);
             boolean cur = k <= 2 && Math.abs(placeY - k * 0.5f) < 0.01f;
-            fill.setColor(k == 4 ? Color.argb(230, 255, 210, 60) : cur ? Color.argb(230, 255, 255, 255) : Color.argb(200, 40, 40, 40));
-            c.drawRoundRect(tool[k], 8 * u, 8 * u, fill);
+            boolean activeTool = k == 4 && singleButtonMode;
+            fill.setColor(activeTool ? Color.argb(235, 255, 210, 60) : cur ? Color.argb(230, 255, 255, 255) : Color.argb(200, 40, 40, 40));
+            c.drawRoundRect(tool[k], 7 * u, 7 * u, fill);
             line.setColor(Color.argb(220, 255, 255, 255));
-            c.drawRoundRect(tool[k], 8 * u, 8 * u, line);
-            text.setColor(k == 4 || cur ? Color.BLACK : Color.WHITE);
+            c.drawRoundRect(tool[k], 7 * u, 7 * u, line);
+            text.setColor(activeTool || cur ? Color.BLACK : Color.WHITE);
             c.drawText(TOOL[k], tool[k].centerX(), tool[k].centerY() - (text.descent() + text.ascent()) / 2, text);
+        }
+        if (singleButtonMode && selectedControl >= 0) {
+            line.setColor(Color.argb(245, 255, 210, 60));
+            line.setStrokeWidth(Math.max(2 * dp, 2 * u));
+            c.drawCircle(cx[selectedControl], cy[selectedControl], r[selectedControl] + 6 * u, line);
+            line.setStrokeWidth(Math.max(1.5f, 1.6f * dp));
         }
         text.setTextSize(13 * u);
         text.setColor(Color.argb(230, 255, 255, 255));
-        String hint = dragG >= 0 && dragG < GROUPS ? GROUP_NAME[dragG] + "：拖动移动，双指捏合缩放（" + Math.round(gsc[dragG] * 100) + "%）"
+        String hint = singleButtonMode
+                ? selectedControl >= 0 ? controlLabel(getContext(), titleId, selectedControlId) + "：拖动移动，双指捏合缩放（" + Math.round(controlScale[selectedControl] * 100) + "%）"
+                    : "单键模式：点选一个按键，再拖动或双指捏合；隐藏按键以淡色显示"
+                : dragG >= 0 && dragG < GROUPS ? GROUP_NAME[dragG] + "：拖动移动，双指捏合缩放（" + Math.round(gsc[dragG] * 100) + "%）"
                 : dragG == GROUPS ? "画面：拖动到黑边区域内调整位置"
-                : titleId != null ? "拖动按键组或画面，双指捏合缩放（保存至当前游戏）"
-                : "拖动按键组或画面；双指捏合按键组调整大小";
-        c.drawText(hint, w / 2f, y + bh + 22 * u, text);
+                : titleId != null ? "拖动按键组或画面；点“单键”可独立移动按键（保存至当前游戏）"
+                : "拖动按键组或画面；点“单键”可独立移动按键";
+        c.drawText(hint, w / 2f, y0 + 2 * (bh + gap) + 15 * u, text);
     }
 
     private void drawStick(Canvas c, int i) {
         float sx = sticks[2 * stick[i]], sy = sticks[2 * stick[i] + 1];
         boolean held = sx != 0 || sy != 0;
-        fill.setColor(Color.argb(alpha(0.25f), 0, 0, 0));
+        fill.setColor(Color.argb(alpha(0.25f, i), 0, 0, 0));
         c.drawCircle(cx[i], cy[i], r[i], fill);
         c.drawCircle(cx[i], cy[i], r[i], line);
         float k = r[i] * 0.55f, kx = cx[i] + sx * k, ky = cy[i] - sy * k;
-        fill.setColor(held ? Color.argb(alpha(0.6f), 255, 255, 255) : Color.argb(alpha(0.4f), 90, 90, 90));
+        fill.setColor(held ? Color.argb(alpha(0.6f, i), 255, 255, 255) : Color.argb(alpha(0.4f, i), 90, 90, 90));
         c.drawCircle(kx, ky, r[i] * 0.45f, fill);
         c.drawCircle(kx, ky, r[i] * 0.45f, line);
     }
 
     private void drawDpad(Canvas c, int i) {
         float x = cx[i], y = cy[i], rr = r[i], w = rr * 0.36f;
-        fill.setColor(Color.argb(alpha(0.25f), 0, 0, 0));
+        fill.setColor(Color.argb(alpha(0.25f, i), 0, 0, 0));
         c.drawCircle(x, y, rr, fill);
         c.drawCircle(x, y, rr, line);
         long[] dirs = {UP, RIGHT, DOWN, LEFT};
@@ -813,7 +1203,7 @@ final class TouchControls extends View {
                 if (j == 0) path.moveTo(x + px, y + py); else path.lineTo(x + px, y + py);
             }
             path.close();
-            fill.setColor(held ? Color.argb(alpha(0.9f), 255, 255, 255) : Color.argb(alpha(0.35f), 255, 255, 255));
+            fill.setColor(held ? Color.argb(alpha(0.9f, i), 255, 255, 255) : Color.argb(alpha(0.35f, i), 255, 255, 255));
             c.drawPath(path, fill);
         }
     }
@@ -914,6 +1304,12 @@ final class TouchControls extends View {
         }
         box.addView(reset);
         box.addView(ed);
+        Button perKey = new Button(ctx); perKey.setText("逐键设置（显示 / 位置 / 大小 / 透明度）…");
+        perKey.setOnClickListener(v -> controlSettingsDialog((Activity) ctx, titleId, this, null));
+        box.addView(perKey);
+        Button chords = new Button(ctx); chords.setText("自定义组合键…（" + comboSummary(ctx, titleId) + "）");
+        chords.setOnClickListener(v -> editCombos((Activity) ctx, titleId, this, null));
+        box.addView(chords);
         if (titleId != null) {
             toGlobal.setText("将当前设置与布局设为全局默认");
             toGlobal.setOnClickListener(v -> {
@@ -949,6 +1345,7 @@ final class TouchControls extends View {
         List<String> parts = new ArrayList<>();
         parts.add(MODE_NAMES[mode(c, id)]);
         if (hasExtraSkills(id) && extraSkills(c, id)) parts.add("含4个技能快捷键");
+        if (!combos(c, id).isEmpty()) parts.add(comboSummary(c, id));
         return (isCustom(c, id) ? "本游戏独立设置" : "沿用全局默认") + "（" + String.join("，", parts) + "）";
     }
 
@@ -1025,8 +1422,12 @@ final class TouchControls extends View {
             LinearLayout.LayoutParams ebp = Ui.fill();
             ebp.topMargin = Ui.dp(a, 12);
             box.addView(eb, ebp);
-            box.addView(Ui.small(a, "技能2 = ↑+B，必杀1 = ZL+X，必杀2 = ZL+↑+X，终极技 = ZL+↓+X；每个按钮可在布局编辑中各自独立拖动和双指缩放。"));
+            box.addView(Ui.small(a, "技能2 = ↑+B，必杀1 = ZL+X，必杀2 = ZL+↑+X，终极技 = ZL+↓+X；每个按钮可独立拖动、缩放、设置透明度和显示状态。"));
         }
+        Button perKey = new Button(a); perKey.setText("逐键设置…");
+        perKey.setOnClickListener(v -> controlSettingsDialog(a, id, null, again)); box.addView(perKey);
+        Button chords = new Button(a); chords.setText("自定义组合键…（" + comboSummary(a, id) + "）");
+        chords.setOnClickListener(v -> editCombos(a, id, null, again)); box.addView(chords);
 
         Ui.sheet(a, "屏幕虚拟按键：" + g.name, box)
                 .setPositiveButton("保存", (d, w) -> {

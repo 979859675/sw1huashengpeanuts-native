@@ -88,10 +88,11 @@ jobs:
       - name: Python packages the build's tools import
         run: python3 -m pip install fonttools
 
-      - name: TOTK save editor assets & JVM tests
+      - name: TOTK save editor assets & touch-control JVM tests
         run: |
           set -o pipefail
           python3 peanuts/tests/test_totk_save_editor.py 2>&1 | tee "$LOGDIR/totk.log"
+          python3 -m unittest peanuts.tests.test_touch_controls_override -v 2>&1 | tee "$LOGDIR/touch-controls.log"
 
       # The stage holds the phone's packer (CPython 3.14 for Android, Capstone, lz4, the translator, SPIRV-Tools, the C helpers): it is the same for
       # every APK built from the same sources, so it is kept between runs; its key is every source it is built from.
