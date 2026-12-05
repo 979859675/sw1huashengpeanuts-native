@@ -1,0 +1,3 @@
+C:\Users\Administrator\AppData\Local\Microsoft\WinGet\Packages\Kitware.CMake_Microsoft.Winget.Source_8wekyb3d8bbwe\cmake-4.4.4-windows-x86_64\bin\cmake.exe -E rm -f CMakeFiles\nximport.dir/objects.a
+C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\nximport.dir/objects.a @CMakeFiles\nximport.dir\objects1.rsp
+C:\msys64\ucrt64\bin\cc.exe -shared -static-libgcc -Wl,-Bstatic -lpthread -lz -Wl,-Bdynamic -o libnximport.dll -Wl,--out-implib,libnximport.dll.a -Wl,--major-image-version,0,--minor-image-version,0 -Wl,--whole-archive CMakeFiles\nximport.dir/objects.a -Wl,--no-whole-archive @CMakeFiles\nximport.dir\linkLibs.rsp
