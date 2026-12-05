@@ -350,9 +350,9 @@ final class TouchControls extends View {
         LinearLayout box = new LinearLayout(a); box.setOrientation(LinearLayout.VERTICAL);
         box.addView(Ui.small(a, titleId == null ? "修改全局默认。对单个游戏的调整会覆盖这里的默认值。" : "修改仅保存到当前游戏；其他游戏及全局默认不受影响。"));
         CheckBox visible = new CheckBox(a); visible.setText("显示此按键"); visible.setChecked(config.visible); box.addView(visible);
-        TextView opacityLabel = Ui.text(a, "透明度 " + Math.round(config.opacity * 100) + "%", 14, R.color.bn_text, 600);
+        TextView opacityLabel = Ui.text(a, "透明度 " + Math.round(config.opacity * 100) + "%", 14, dev.nxnative.android.R.color.bn_text, 600);
         SeekBar opacity = new SeekBar(a); opacity.setMax(90); opacity.setProgress(Math.round(config.opacity * 100) - 10); box.addView(opacityLabel); box.addView(opacity);
-        TextView sizeLabel = Ui.text(a, "大小 " + Math.round(config.size * 100) + "%", 14, R.color.bn_text, 600);
+        TextView sizeLabel = Ui.text(a, "大小 " + Math.round(config.size * 100) + "%", 14, dev.nxnative.android.R.color.bn_text, 600);
         SeekBar size = new SeekBar(a); size.setMax(150); size.setProgress(Math.round(config.size * 100) - 50); box.addView(sizeLabel); box.addView(size);
         opacity.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int value, boolean user) { opacityLabel.setText("透明度 " + (value + 10) + "%"); }
@@ -838,7 +838,7 @@ final class TouchControls extends View {
             String pfx = "game." + titleId + ".";
             for (String key : new ArrayList<>(sp.getAll().keySet())) {
                 if (!key.startsWith(pfx)) continue;
-                String setting = key.substring(pfx.length);
+                String setting = key.substring(pfx.length());
                 if (setting.equals("combos") || setting.startsWith("control.")) {
                     Object value = sp.getAll().get(key);
                     if (value instanceof String) e.putString(setting, (String) value);
